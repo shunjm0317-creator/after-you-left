@@ -2875,7 +2875,7 @@ process.stdin.on('end', () => {
     const res = await executeClientLsTurn({
       workspaceDir: path.join(ROOT, 'cat-workspace'),
       stateDir: path.join(tmpDir, 'defer-fresh-state'),
-      sessionKey: 'qq:group:1139415109',
+      sessionKey: 'qq:group:100000001',
       promptText: '测试 2.43.1 新建会话结束后自动静默归档',
       fetchImpl: deferFetch,
       homeDir: deferHome,

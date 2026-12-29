@@ -170,7 +170,7 @@
       voiceInput.type = 'text';
       voiceInput.value = acc.voiceId || '';
       voiceInput.placeholder = '音色 ID（共用音色留空即可）';
-      voiceInput.title = '留空时自动沿用上方「音色 Voice ID」（如 voc_26qxv9vtxvmu）；仅在该账号用自己克隆的私有音色时才需填写';
+      voiceInput.title = '留空时自动沿用上方「音色 Voice ID」（如 voc_example_voice_id）；仅在该账号用自己克隆的私有音色时才需填写';
       voiceInput.style.width = '185px';
       voiceInput.addEventListener('input', () => { accountsState[idx].voiceId = voiceInput.value.trim(); });
       topRow.appendChild(voiceInput);

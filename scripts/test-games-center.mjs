@@ -745,12 +745,12 @@ async function runTests() {
           method: 'POST',
           headers: { 'content-type': 'application/json', [ipcHdr]: ipcKey },
           body: JSON.stringify({
-            localAgent: { name: '小文汐', avatarUrl: avApiJson.avatarUrl },
+            localAgent: { name: '星辰小猫', avatarUrl: avApiJson.avatarUrl },
             ruleBots: [{ name: '小橘猫', avatarUrl: avApiJson.avatarUrl }],
           }),
         });
         assert.equal(appRes.status, 200);
-        const updatedRoom = await host.waitFor((m) => m.t === 'room' && m.room.seats[1]?.name === '小文汐');
+        const updatedRoom = await host.waitFor((m) => m.t === 'room' && m.room.seats[1]?.name === '星辰小猫');
         assert.equal(updatedRoom.room.seats[1].avatarUrl, avApiJson.avatarUrl);
 
         // 非房主好友尝试导入歌单 -> 服务端必须硬拒绝；但允许在座好友切下一首（0 AI 唤醒）

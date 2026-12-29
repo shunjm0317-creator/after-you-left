@@ -680,7 +680,7 @@ test('9. 方案 A1+B1：防跨零点误锁 + 实测睡眠区间先验 + Borbély
         getStatus: () => ({
           lastBustedAtMs: oldSleepBustMs,
           lastBustedTimeStr: '2026-12-26 19:59:10',
-          lastBustedAction: '跑到群「1139415109」里发消息聊天了',
+          lastBustedAction: '跑到群「100000001」里发消息聊天了',
           learnedSleepStartHour: 4,
           learnedSleepEndHour: 11,
         }),
@@ -700,7 +700,7 @@ test('9. 方案 A1+B1：防跨零点误锁 + 实测睡眠区间先验 + Borbély
       causeSummary: '热聊停在你上一句后 6 分钟未回私聊',
       observedChannel: 'group',
       observedApp: 'group',
-      observedDetail: '跑到群「1139415109」里发消息聊天了',
+      observedDetail: '跑到群「100000001」里发消息聊天了',
       status: 'escalated',
       ttlMs: 6 * 3600_000,
       nowMs: tCatch,
@@ -709,7 +709,7 @@ test('9. 方案 A1+B1：防跨零点误锁 + 实测睡眠区间先验 + Borbély
     assert.ok(snapRecent.latestCatch, '24h 内的失联跨通道抓包必须显示在 latestCatch');
     assert.equal(snapRecent.latestCatch.badge, '失联抓包');
     assert.equal(snapRecent.latestCatch.timeStr, '2026-12-28 03:14:32');
-    assert.ok(snapRecent.latestCatch.summary.includes('1139415109'));
+    assert.ok(snapRecent.latestCatch.summary.includes('100000001'));
     assert.equal(snapRecent.expectationNotebook.length, 0, '超过 6h 的条目不再占用活跃上下文');
     assert.equal(snapRecent.expectationNotebookRecent.length, 1, '超过 6h 但在 24h 内的条目应在近 24h 历史留痕可见');
   } finally {

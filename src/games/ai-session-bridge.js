@@ -800,7 +800,7 @@ export function createGameAiSessionBridge({
 
       rememberRoomNote(roomCode, `${sender}说「${text}」`);
       const roleName = String(ev.agentName || getRoleInfo()?.name || '双子星猫');
-      const addressed = text.includes(roleName) || /(?:文汐|姐姐|妹妹|老婆|妈妈|AI|电脑|机器人|你这牌|炸你|救我)/.test(text);
+      const addressed = text.includes(roleName) || /(?:姐姐|妹妹|老婆|妈妈|AI|电脑|机器人|你这牌|炸你|救我)/.test(text);
       const effectiveExternal = isSandboxLatchedForRoom(roomCode, Boolean(ev.hasExternalHumans));
       const limits = getGuardLimits();
       const replyProb = (!effectiveExternal && p.isOwner)
