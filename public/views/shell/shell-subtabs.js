@@ -26,8 +26,16 @@ function mountLiquidSegmented(track, { itemSelector, activeClass, onPick }) {
     raf: 0, lastT: 0,
     pressed: false, dragging: false, ready: false,
   };
+  const isThumbHiddenByCss = () => {
+    try {
+      return typeof window !== 'undefined' && typeof window.getComputedStyle === 'function' && window.getComputedStyle(thumb)?.display === 'none';
+    } catch {
+      return false;
+    }
+  };
   const isBypassed = () => {
     if (Boolean(typeof __reducedMotionQuery !== 'undefined' && __reducedMotionQuery && __reducedMotionQuery.matches)) return true;
+    if (isThumbHiddenByCss()) return true;
     const root = document.documentElement;
     if (!root) return false;
     if (root.classList?.contains('spring-reduced-motion')) return true;
@@ -337,7 +345,7 @@ function mountLiquidSegmented(track, { itemSelector, activeClass, onPick }) {
   }, true);
 
   track.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0 || !st.ready) return;
+    if (ev.button !== 0 || !st.ready || isThumbHiddenByCss()) return;
     const list = items(true).filter((el) => !el.disabled);
     if (!list.length) return;
     const clickedItem = ev.target?.closest?.(itemSelector);
@@ -691,7 +699,7 @@ function applyPageSubTab(page, targetId, { animate = false } = {}) {
   const matchesSubScope = (el) => {
     const dp = el?.dataset?.page;
     if (!dp) return true;
-    return dp === page || dp === 'channels' || dp === 'ops';
+    return dp === page || dp === 'social-v2' || dp === 'channels' || dp === 'ops';
   };
   const prevShownEls = allIds
     .map((id) => document.getElementById(id))
@@ -781,6 +789,8 @@ window.revealSectionInSubTabs = function (page, sectionOrTargetId) {
   if (page === 'social-v2') {
     if (sectionOrTargetId === 'section-slang') {
       setV2MainTab('slang', { animate: false });
+    } else if (sectionOrTargetId === 'section-whitelist-hub' || sectionOrTargetId === 'section-sessions' || sectionOrTargetId === 'section-sessions-v2-tools') {
+      setV2MainTab('sessions', { animate: false, subTarget: sectionOrTargetId });
     } else if (sectionOrTargetId === 'section-v2-factcheck' || sectionOrTargetId === 'section-v2-trpg' || sectionOrTargetId === 'section-v2-qzone') {
       setV2MainTab('addons', { animate: false });
     }

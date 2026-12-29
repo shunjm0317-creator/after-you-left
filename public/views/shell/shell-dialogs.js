@@ -123,7 +123,24 @@
     ].filter(Boolean);
   }
 
+  function isDialogHostTrulyFloating(host) {
+    if (!host || !host.isConnected || host.hidden || host.classList?.contains('is-closing')) return false;
+    if (host.classList?.contains('modal-overlay') && !host.classList.contains('open')) return false;
+    if (host.id === 'sessionDetailDrawer' && !host.classList.contains('is-open')) return false;
+    try {
+      if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+        const pos = window.getComputedStyle(host).position;
+        if (pos !== 'fixed' && pos !== 'absolute') return false;
+      }
+    } catch {}
+    return true;
+  }
+
   function syncBackgroundInertState() {
+    for (let i = activeDialogStack.length - 1; i >= 0; i -= 1) {
+      const host = activeDialogStack[i]?.host;
+      if (!isDialogHostTrulyFloating(host)) activeDialogStack.splice(i, 1);
+    }
     const shouldInert = activeDialogStack.length > 0;
     for (const node of getBackgroundShellNodes()) {
       if (shouldInert) {
@@ -203,10 +220,15 @@
   for (const extraId of ['sessionDetailDrawer', 'wpGalleryModal']) {
     const extraEl = document.getElementById(extraId);
     if (!extraEl) continue;
-    let extraOpen = !extraEl.hidden && !extraEl.classList.contains('is-closing');
+    const isExtraOpen = () => (
+      extraId === 'sessionDetailDrawer'
+        ? (!extraEl.hidden && extraEl.classList.contains('is-open') && !extraEl.classList.contains('is-closing'))
+        : (!extraEl.hidden && !extraEl.classList.contains('is-closing'))
+    );
+    let extraOpen = isExtraOpen();
     if (extraOpen) pushActiveDialog(extraEl, extraEl);
     new MutationObserver(() => {
-      const nextOpen = !extraEl.hidden && !extraEl.classList.contains('is-closing');
+      const nextOpen = isExtraOpen();
       if (nextOpen === extraOpen) return;
       extraOpen = nextOpen;
       if (nextOpen) pushActiveDialog(extraEl, extraEl);

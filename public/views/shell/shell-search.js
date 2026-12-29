@@ -177,6 +177,8 @@ searchInput.addEventListener('input', () => {
       const v2Panel = entry.target.closest('[data-v2-panel]');
       if (v2Panel && typeof setV2MainTab === 'function') {
         setV2MainTab(v2Panel.dataset.v2Panel);
+      } else if ((hostSec?.id === 'section-whitelist-hub' || hostSec?.id === 'section-sessions' || hostSec?.id === 'section-sessions-v2-tools') && typeof setV2MainTab === 'function') {
+        setV2MainTab('sessions', { subTarget: hostSec.id });
       } else if ((hostSec?.id === 'section-v2-factcheck' || hostSec?.id === 'section-v2-trpg' || hostSec?.id === 'section-v2-qzone') && typeof setV2MainTab === 'function') {
         setV2MainTab('addons');
       }

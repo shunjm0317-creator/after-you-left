@@ -1102,75 +1102,82 @@ function revertWhitelistDraft() {
   showConsoleToast('↩ 已恢复未保存的白名单与管理员修改');
 }
 
+let __contactsFetchPromise = null;
 async function fetchContactsQuietly({ manual = false } = {}) {
-  const btn = document.getElementById('obLoadContactsBtn');
-  const msg = document.getElementById('obContactsMsg');
-  if (manual && btn) btn.disabled = true;
-  if (manual && msg) {
-    msg.textContent = '正在从 OneBot 机器人读取群与好友列表…';
-    msg.className = 'meta';
-  }
-  try {
-    const r = await api('/api/onebot/contacts');
-    if (!r || !r.ok) {
+  if (!manual && __contactsFetchPromise) return __contactsFetchPromise;
+  const run = (async () => {
+    const btn = document.getElementById('obLoadContactsBtn');
+    const msg = document.getElementById('obContactsMsg');
+    if (manual && btn) btn.disabled = true;
+    if (manual && msg) {
+      msg.textContent = '正在从 OneBot 机器人读取群与好友列表…';
+      msg.className = 'meta';
+    }
+    try {
+      const r = await api(manual ? '/api/onebot/contacts' : '/api/onebot/contacts?cached=1');
+      if (!r || !r.ok) {
+        if (manual && msg) {
+          msg.textContent = '⚠️ ' + (r?.error || 'OneBot 尚未连接，当前仅展示已配置白名单与已有会话（也可展开下方手动输入群号）');
+          msg.className = 'meta err';
+        }
+        return;
+      }
+
+      const namePatch = {};
+      for (const g of (r.groups || [])) {
+        const gid = String(g.group_id || '').trim();
+        if (!gid) continue;
+        const plat = g.platform === 'wechat' ? 'wechat' : 'qq';
+        const metaKey = g.contactKey || `${plat}:${gid}`;
+        obLoadedGroupsMeta.set(metaKey, g);
+        if (g.group_name) {
+          namePatch[`${plat}:group:${gid}`] = g.group_name;
+          if (plat === 'qq') namePatch[`group:${gid}`] = g.group_name;
+        }
+      }
+      for (const f of (r.friends || [])) {
+        const uid = String(f.user_id || '').trim();
+        if (!uid) continue;
+        const plat = f.platform === 'wechat' ? 'wechat' : 'qq';
+        if (plat === 'qq' && r.self && String(r.self.user_id) === uid) continue;
+        if (plat === 'wechat' && r.wechatSelf && String(r.wechatSelf.user_id) === uid) continue;
+        const metaKey = f.contactKey || `${plat}:${uid}`;
+        obLoadedFriendsMeta.set(metaKey, f);
+        const fname = f.remark || f.nickname;
+        if (fname) {
+          namePatch[`${plat}:private:${uid}`] = fname;
+          if (plat === 'qq') namePatch[`private:${uid}`] = fname;
+        }
+      }
+      if (typeof applyLiveSessionNames === 'function' && Object.keys(namePatch).length > 0) {
+        applyLiveSessionNames(namePatch);
+      }
+
+      // 新用户尚未配置任何白名单且暂无会话时，自动切到「全部」视图方便直接拨开关勾选
+      if (typeof maybeSwitchSessionsFilterForEmptySetup === 'function') {
+        maybeSwitchSessionsFilterForEmptySetup();
+      }
+      if (typeof evaluateObQuotaRisk === 'function') evaluateObQuotaRisk();
+      if (typeof renderUnifiedSessionsTable === 'function') renderUnifiedSessionsTable();
+
       if (manual && msg) {
-        msg.textContent = '⚠️ ' + (r?.error || 'OneBot 尚未连接，当前仅展示已配置白名单与已有会话（也可展开下方手动输入群号）');
+        const gLen = r.groups?.length || 0;
+        const fLen = r.friends?.length || 0;
+        msg.textContent = `✅ 已同步 ${gLen} 个群聊、${fLen} 位好友（在下方列表切到「未启用」或「全部」即可开启新群白名单）。`;
+        msg.className = 'meta ok';
+      }
+    } catch (err) {
+      if (manual && msg) {
+        msg.textContent = '❌ ' + (err?.message ?? err);
         msg.className = 'meta err';
       }
-      return;
+    } finally {
+      if (manual && btn) btn.disabled = false;
+      if (__contactsFetchPromise === run) __contactsFetchPromise = null;
     }
-
-    const namePatch = {};
-    for (const g of (r.groups || [])) {
-      const gid = String(g.group_id || '').trim();
-      if (!gid) continue;
-      const plat = g.platform === 'wechat' ? 'wechat' : 'qq';
-      const metaKey = g.contactKey || `${plat}:${gid}`;
-      obLoadedGroupsMeta.set(metaKey, g);
-      if (g.group_name) {
-        namePatch[`${plat}:group:${gid}`] = g.group_name;
-        if (plat === 'qq') namePatch[`group:${gid}`] = g.group_name;
-      }
-    }
-    for (const f of (r.friends || [])) {
-      const uid = String(f.user_id || '').trim();
-      if (!uid) continue;
-      const plat = f.platform === 'wechat' ? 'wechat' : 'qq';
-      if (plat === 'qq' && r.self && String(r.self.user_id) === uid) continue;
-      if (plat === 'wechat' && r.wechatSelf && String(r.wechatSelf.user_id) === uid) continue;
-      const metaKey = f.contactKey || `${plat}:${uid}`;
-      obLoadedFriendsMeta.set(metaKey, f);
-      const fname = f.remark || f.nickname;
-      if (fname) {
-        namePatch[`${plat}:private:${uid}`] = fname;
-        if (plat === 'qq') namePatch[`private:${uid}`] = fname;
-      }
-    }
-    if (typeof applyLiveSessionNames === 'function' && Object.keys(namePatch).length > 0) {
-      applyLiveSessionNames(namePatch);
-    }
-
-    // 新用户尚未配置任何白名单且暂无会话时，自动切到「全部」视图方便直接拨开关勾选
-    if (typeof maybeSwitchSessionsFilterForEmptySetup === 'function') {
-      maybeSwitchSessionsFilterForEmptySetup();
-    }
-    if (typeof evaluateObQuotaRisk === 'function') evaluateObQuotaRisk();
-    if (typeof renderUnifiedSessionsTable === 'function') renderUnifiedSessionsTable();
-
-    if (manual && msg) {
-      const gLen = r.groups?.length || 0;
-      const fLen = r.friends?.length || 0;
-      msg.textContent = `✅ 已同步 ${gLen} 个群聊、${fLen} 位好友（在下方列表切到「未启用」或「全部」即可开启新群白名单）。`;
-      msg.className = 'meta ok';
-    }
-  } catch (err) {
-    if (manual && msg) {
-      msg.textContent = '❌ ' + (err?.message ?? err);
-      msg.className = 'meta err';
-    }
-  } finally {
-    if (manual && btn) btn.disabled = false;
-  }
+  })();
+  if (!manual) __contactsFetchPromise = run;
+  return run;
 }
 
 async function saveWhitelistChanges() {
@@ -1365,7 +1372,7 @@ async function runPeriodicConsolePoll() {
       tasks.push(refreshOverviewLivePreview());
     }
     if (currentConsolePage === 'overview' || currentConsolePage === 'live' || (typeof window.isBlueprintSubViewActive === 'function' && window.isBlueprintSubViewActive('sessions'))) {
-      tasks.push(refreshSessions());
+      tasks.push(refreshSessions({ lightweight: true }));
     }
     if ((typeof window.isBlueprintSubViewActive === 'function' ? window.isBlueprintSubViewActive('slang') : currentConsolePage === 'slang') && typeof refreshSlang === 'function') {
       tasks.push(refreshSlang());

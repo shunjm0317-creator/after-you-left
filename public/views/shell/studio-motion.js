@@ -186,25 +186,47 @@
     }
 
     let lastOrbDrawTs = 0;
+    let orbIdleTimer = 0;
+    function scheduleNextOrbFrame(anyThinking) {
+      if (REDUCED_MOTION || orbCanvases.size === 0 || orbRafId || orbIdleTimer) return;
+      if (document.hidden) return;
+      const delayMs = anyThinking ? 32 : 52;
+      orbIdleTimer = setTimeout(() => {
+        orbIdleTimer = 0;
+        if (!document.hidden && !orbRafId && orbCanvases.size > 0) {
+          orbRafId = requestAnimationFrame(renderOrbFrame);
+        }
+      }, delayMs);
+    }
     function renderOrbFrame(ts) {
       orbRafId = 0;
       if (orbCanvases.size === 0) return;
+      let anyThinking = false;
       if (!document.hidden) {
-        let anyThinking = false;
+        const visibleOrbs = [];
         orbCanvases.forEach((c) => {
+          if (!c.isConnected) {
+            orbCanvases.delete(c);
+            return;
+          }
+          if (c.offsetParent === null) return;
+          visibleOrbs.push(c);
           if (c.dataset.orbMode === 'thinking' || c.dataset.orbMode === 'weaving') anyThinking = true;
         });
-        const minInterval = anyThinking ? 16 : 42;
-        if (!lastOrbDrawTs || (ts - lastOrbDrawTs) >= minInterval) {
+        const minInterval = anyThinking ? 28 : 48;
+        if (visibleOrbs.length > 0 && (!lastOrbDrawTs || (ts - lastOrbDrawTs) >= minInterval)) {
           lastOrbDrawTs = ts;
           const t = ts * 0.0022;
-          orbCanvases.forEach((canvas) => drawSingleOrb(canvas, t));
+          for (let i = 0; i < visibleOrbs.length; i += 1) {
+            drawSingleOrb(visibleOrbs[i], t);
+          }
         }
       }
-      if (!REDUCED_MOTION && orbCanvases.size > 0) {
-        orbRafId = requestAnimationFrame(renderOrbFrame);
-      }
+      scheduleNextOrbFrame(anyThinking);
     }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && orbCanvases.size > 0) scheduleNextOrbFrame(false);
+    });
 
     function mountStatusBadgeOrb() {
       const badge = document.getElementById('statusText');

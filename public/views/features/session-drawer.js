@@ -294,8 +294,27 @@ document.getElementById('sdToggleWlBtn')?.addEventListener('click', () => {
   toggleKeyInWhitelistDraft(key);
   const msgEl = document.getElementById('sdActionMsg');
   if (msgEl) {
-    msgEl.textContent = '已更新白名单状态，请点击页面底部「保存白名单」生效';
     msgEl.className = 'meta';
+    msgEl.replaceChildren();
+    const txt = document.createElement('span');
+    txt.textContent = '已更新白名单草稿 ';
+    const saveNowBtn = document.createElement('button');
+    saveNowBtn.type = 'button';
+    saveNowBtn.className = 'small primary';
+    saveNowBtn.id = 'sdQuickSaveWlBtn';
+    saveNowBtn.textContent = '立即保存';
+    saveNowBtn.addEventListener('click', async () => {
+      saveNowBtn.disabled = true;
+      if (typeof saveWhitelistChanges === 'function') {
+        await saveWhitelistChanges();
+        if (msgEl) {
+          msgEl.textContent = '✅ 白名单已保存生效';
+          msgEl.className = 'meta ok';
+        }
+      }
+      saveNowBtn.disabled = false;
+    });
+    msgEl.append(txt, saveNowBtn);
   }
 });
 

@@ -209,11 +209,11 @@ document.getElementById('section-social-v2')?.addEventListener('change', (ev) =>
   if (ev.target?.type === 'checkbox') renderV2FeatureHub();
 });
 
-// 一级 5 标签切换（预设与唤醒 / 功能与工具 / 高级参数 / 扩展玩法 / 黑话词库）
+// 一级 6 标签切换（预设与唤醒 / 群聊白名单 / 功能与工具 / 高级参数 / 扩展玩法 / 黑话词库）
 var currentV2MainTab = currentV2MainTab || 'wake';
 var __v2FeatureHubDeferTimer = 0;
-function setV2MainTab(targetTab, { animate = true } = {}) {
-  const validTabs = ['wake', 'features', 'advanced', 'addons', 'slang'];
+function setV2MainTab(targetTab, { animate = true, subTarget = '' } = {}) {
+  const validTabs = ['wake', 'sessions', 'features', 'advanced', 'addons', 'slang'];
   const prevTab = currentV2MainTab || 'wake';
   const nextTab = validTabs.includes(targetTab) ? targetTab : 'wake';
   const onV2Page = typeof currentConsolePage === 'string' && currentConsolePage === 'social-v2';
@@ -246,6 +246,12 @@ function setV2MainTab(targetTab, { animate = true } = {}) {
   const trpgSec = document.getElementById('section-v2-trpg');
   const qzoneSec = document.getElementById('section-v2-qzone');
   const slangSec = document.getElementById('section-slang');
+  const sessionsJumpNav = document.getElementById('sessionsJumpNav');
+  const wlHubSec = document.getElementById('section-whitelist-hub');
+  const sessSec = document.getElementById('section-sessions');
+  const sessToolsSec = document.getElementById('section-sessions-v2-tools');
+  const wlSaveBar = document.getElementById('wlSaveBar');
+  const sessionsEls = [sessionsJumpNav, wlHubSec, sessSec, sessToolsSec, wlSaveBar];
   const prevPanels = [];
   document.querySelectorAll('#section-social-v2 [data-v2-panel]').forEach((p) => {
     if (!p.hidden) prevPanels.push(p);
@@ -254,15 +260,19 @@ function setV2MainTab(targetTab, { animate = true } = {}) {
   if (trpgSec && !trpgSec.hidden) prevPanels.push(trpgSec);
   if (qzoneSec && !qzoneSec.hidden) prevPanels.push(qzoneSec);
   if (slangSec && !slangSec.hidden) prevPanels.push(slangSec);
+  for (const el of sessionsEls) {
+    if (el && !el.hidden) prevPanels.push(el);
+  }
 
   let shownPanel = null;
+  const showSessions = onV2Page && nextTab === 'sessions';
   const showAddons = onV2Page && nextTab === 'addons';
   const showSlang = onV2Page && nextTab === 'slang';
   const shouldAnim = Boolean(animate && onV2Page && motion.changed && typeof window.transitionSubTabPanels === 'function');
   const applyDom = () => {
     if (v2Sec) {
       v2Sec.dataset.activeV2Tab = nextTab;
-      v2Sec.classList.toggle('is-addons-only', nextTab === 'addons' || nextTab === 'slang');
+      v2Sec.classList.toggle('is-addons-only', nextTab === 'sessions' || nextTab === 'addons' || nextTab === 'slang');
     }
     document.querySelectorAll('#section-social-v2 [data-v2-panel]').forEach((panel) => {
       const match = panel.dataset.v2Panel === nextTab;
@@ -273,6 +283,31 @@ function setV2MainTab(targetTab, { animate = true } = {}) {
     if (trpgSec) trpgSec.hidden = !showAddons;
     if (qzoneSec) qzoneSec.hidden = !showAddons;
     if (slangSec) slangSec.hidden = !showSlang;
+    if (showSessions) {
+      if (subTarget && typeof window.revealSectionInSubTabs === 'function') {
+        window.revealSectionInSubTabs('sessions', subTarget);
+      } else if (typeof window.syncActivePageSubTabs === 'function') {
+        window.syncActivePageSubTabs('sessions');
+      } else {
+        for (const el of sessionsEls) {
+          if (el) el.hidden = el.id === 'section-sessions-v2-tools';
+        }
+      }
+      if (typeof loadWhitelistConfig === 'function') void loadWhitelistConfig();
+      if (typeof refreshSessions === 'function') void refreshSessions({ lightweight: false });
+      if (!window.wlContactsAutoFetched && typeof fetchContactsQuietly === 'function') {
+        window.wlContactsAutoFetched = true;
+        void fetchContactsQuietly({ manual: false });
+      }
+      requestAnimationFrame(() => {
+        if (typeof syncSessTabIndicators === 'function') syncSessTabIndicators({ immediate: true });
+        if (typeof window.syncStudioSubtabInks === 'function') window.syncStudioSubtabInks({ animate: false });
+      });
+    } else {
+      for (const el of sessionsEls) {
+        if (el) el.hidden = true;
+      }
+    }
     if (showSlang) {
       if (typeof refreshSlang === 'function') void refreshSlang();
       if (typeof loadSlangConfig === 'function') void loadSlangConfig();
@@ -301,7 +336,11 @@ function setV2MainTab(targetTab, { animate = true } = {}) {
   if (shouldAnim) {
     window.transitionSubTabPanels({
       prevEls: prevPanels,
-      nextEls: () => (showAddons ? [factSec, qzoneSec, trpgSec].filter(Boolean) : (showSlang ? [slangSec].filter(Boolean) : [shownPanel].filter(Boolean))),
+      nextEls: () => (
+        showSessions
+          ? sessionsEls.filter((el) => el && !el.hidden)
+          : (showAddons ? [factSec, qzoneSec, trpgSec].filter(Boolean) : (showSlang ? [slangSec].filter(Boolean) : [shownPanel].filter(Boolean)))
+      ),
       dir: motion.dir,
       span: motion.span,
       hostCard: null,

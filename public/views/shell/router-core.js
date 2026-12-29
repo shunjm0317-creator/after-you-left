@@ -7,8 +7,8 @@ const consolePages = {
   memory: ['长期记忆', '记住每一份默契，也守住边界。', '分层记忆档案、今日滚动记忆与日志手账、L0 真源与人物档案。'],
   life: ['生活与衣柜', '日常节律与文字衣柜，同屏联动。', '每日日程时间轴、6 标签文字衣柜与自驱作息、思绪夜思统一编排。'],
   persona: ['形象与声音', '赋予角色独特灵魂与声音。', '角色卡与世界书、声线 TTS（配 Voice Glow 试听）、生图锁脸与表情包统一归口。'],
-  'social-v2': ['聊天策略', '自主参与，恰到好处。', '场景预设、分群主动冒泡、工具开关、扩展玩法与黑话词库。'],
-  channels: ['平台接入', '一个入口管理全部外部频道。', 'QQ/微信、B站、抖音、网易云与群聊白名单五合一集中管理。'],
+  'social-v2': ['聊天策略', '自主参与，恰到好处。', '场景预设、群聊白名单、分群主动冒泡、工具开关、扩展玩法与黑话词库。'],
+  channels: ['平台接入', '一个入口管理全部外部频道。', 'QQ/微信、B站、抖音与网易云四合一集中管理。'],
   interact: ['互动桌面', '在桌面与牌桌间随时互动。', 'Live2D 桌宠交互标定与联机小游戏牌桌同台收纳。'],
   usage: ['花费账本', '每一次思考，都算得清楚。', '丝滑曲线滑动查询全天 Token 花费、吞吐量与缓存节省，附单轮 Prompt 构成与模型明细。'],
   ops: ['安全与运维', '明确边界，井然有序。', '22 项动作权限、入群 0-Token 审批、/agy 远程派活与一键环境体检自愈。'],
@@ -19,8 +19,8 @@ const consolePages = {
 
 const consolePageAliases = {
   onboarding: 'channels',
-  sessions: 'channels',
-  whitelist: 'channels',
+  sessions: 'social-v2',
+  whitelist: 'social-v2',
   bilibili: 'channels',
   bili: 'channels',
   douyin: 'channels',
@@ -188,6 +188,10 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
   if (currentConsolePage === 'social-v2' && page !== currentConsolePage && mcPage && !mcPage.hidden) {
     if (typeof closeMusicConfigPage === 'function') closeMusicConfigPage(false);
   }
+  const sessDrawer = document.getElementById('sessionDetailDrawer');
+  if (page !== currentConsolePage && sessDrawer && (!sessDrawer.hidden || sessDrawer.classList.contains('is-open'))) {
+    if (typeof closeSessionDetailDrawer === 'function') closeSessionDetailDrawer();
+  }
   currentConsolePage = page;
   const isExtPage = page.startsWith('ext:');
   const activeExtId = isExtPage ? page.slice(4) : '';
@@ -212,23 +216,31 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
   }
   if (page === 'social-v2' && typeof setV2MainTab === 'function') {
     if (routeHint?.v2Tab) {
-      setV2MainTab(routeHint.v2Tab, { animate: false });
+      setV2MainTab(routeHint.v2Tab, { animate: false, subTarget: resolvedTarget });
     } else if (routeHint?.hubTab === 'slang' || resolvedTarget === 'section-slang') {
       setV2MainTab('slang', { animate: false });
+    } else if (resolvedTarget === 'section-whitelist-hub' || resolvedTarget === 'section-sessions' || resolvedTarget === 'section-sessions-v2-tools') {
+      setV2MainTab('sessions', { animate: false, subTarget: resolvedTarget });
     } else if (resolvedTarget === 'section-v2-factcheck' || resolvedTarget === 'section-v2-trpg' || resolvedTarget === 'section-v2-qzone') {
       setV2MainTab('addons', { animate: false });
     } else {
       setV2MainTab(typeof currentV2MainTab === 'string' ? currentV2MainTab : 'wake', { animate: false });
     }
   } else {
-    const factSec = document.getElementById('section-v2-factcheck');
-    const trpgSec = document.getElementById('section-v2-trpg');
-    const qzoneSec = document.getElementById('section-v2-qzone');
-    const slangSec = document.getElementById('section-slang');
-    if (factSec) factSec.hidden = true;
-    if (trpgSec) trpgSec.hidden = true;
-    if (qzoneSec) qzoneSec.hidden = true;
-    if (slangSec) slangSec.hidden = true;
+    for (const hideId of [
+      'section-v2-factcheck',
+      'section-v2-trpg',
+      'section-v2-qzone',
+      'section-slang',
+      'sessionsJumpNav',
+      'section-whitelist-hub',
+      'section-sessions',
+      'section-sessions-v2-tools',
+      'wlSaveBar',
+    ]) {
+      const el = document.getElementById(hideId);
+      if (el) el.hidden = true;
+    }
   }
   if (page === 'persona' && typeof setPersonaMainTab === 'function') {
     const targetPersonaPanel = routeHint?.personaTab
@@ -294,7 +306,9 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
   if (isExtPage && typeof window.renderExtensionCapsulePage === 'function') {
     window.renderExtensionCapsulePage(activeExtId);
   }
-  if (updateHash && location.hash !== '#' + page) history.pushState({}, '', '#' + page);
+  if (updateHash && location.hash !== '#' + page) {
+    try { history.pushState({}, '', '#' + page); } catch {}
+  }
   if (typeof closeConsoleSearch === 'function') closeConsoleSearch();
   // 所有文本与显隐 DOM 写入已全部完成，集中读取侧栏与主画布几何尺寸（全局单次布局计算）
   if (typeof window.syncPrimaryNavThumb === 'function') {
@@ -318,7 +332,7 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
     });
     if (page === 'overview' && typeof syncLiquidEffortThumb === 'function') syncLiquidEffortThumb({ immediate: true });
     if (page === 'social-v2' && typeof currentV2MainTab === 'string' && currentV2MainTab === 'slang' && typeof syncSlangTabIndicator === 'function') syncSlangTabIndicator();
-    if (page === 'channels' && typeof window.getBlueprintHubTab === 'function' && window.getBlueprintHubTab('channels') === 'sessions' && typeof syncSessTabIndicators === 'function') syncSessTabIndicators({ immediate: true });
+    if (page === 'social-v2' && typeof currentV2MainTab === 'string' && currentV2MainTab === 'sessions' && typeof syncSessTabIndicators === 'function') syncSessTabIndicators({ immediate: true });
     if (typeof window.syncStudioSubtabInks === 'function') window.syncStudioSubtabInks({ animate: false });
     if (page === 'usage' && typeof window.resizeUsageChart === 'function') window.resizeUsageChart();
   });
@@ -361,11 +375,18 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
       if (typeof currentV2MainTab === 'string' && currentV2MainTab === 'slang') {
         if (typeof refreshSlang === 'function') void refreshSlang();
         if (typeof loadSlangConfig === 'function') void loadSlangConfig();
+      } else if (typeof currentV2MainTab === 'string' && currentV2MainTab === 'sessions') {
+        if (typeof loadWhitelistConfig === 'function') void loadWhitelistConfig();
+        if (typeof refreshSessions === 'function') void refreshSessions({ lightweight: false });
+        if (!window.wlContactsAutoFetched && typeof fetchContactsQuietly === 'function') {
+          window.wlContactsAutoFetched = true;
+          void fetchContactsQuietly({ manual: false });
+        }
       } else {
         if (typeof loadVoiceLibrary === 'function') loadVoiceLibrary();
         if (typeof renderV2WakeMonitor === 'function') void renderV2WakeMonitor();
         if (typeof loadSilenceJudge === 'function') void loadSilenceJudge();
-        if (!cgFormInitialized && typeof refreshSessions === 'function') void refreshSessions();
+        if (!cgFormInitialized && typeof refreshSessions === 'function') void refreshSessions({ lightweight: true });
       }
     } else if (page === 'usage') {
       if (typeof refreshUsage === 'function') void refreshUsage();

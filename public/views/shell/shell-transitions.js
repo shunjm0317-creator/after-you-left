@@ -343,12 +343,20 @@ function resolveActivePanelsForSubTabTrack(track) {
   }
   if (id === 'v2MainTabs') {
     const inner = Array.from(document.querySelectorAll('#section-social-v2 [data-v2-panel]')).filter(isSubTabElVisible);
-    const fact = document.getElementById('section-v2-factcheck');
-    const qzone = document.getElementById('section-v2-qzone');
-    const trpg = document.getElementById('section-v2-trpg');
-    if (isSubTabElVisible(fact)) inner.push(fact);
-    if (isSubTabElVisible(qzone)) inner.push(qzone);
-    if (isSubTabElVisible(trpg)) inner.push(trpg);
+    for (const extId of [
+      'sessionsJumpNav',
+      'section-whitelist-hub',
+      'section-sessions',
+      'section-sessions-v2-tools',
+      'wlSaveBar',
+      'section-v2-factcheck',
+      'section-v2-qzone',
+      'section-v2-trpg',
+      'section-slang',
+    ]) {
+      const el = document.getElementById(extId);
+      if (isSubTabElVisible(el)) inner.push(el);
+    }
     return inner;
   }
   if (id === 'slangMainTabs') {

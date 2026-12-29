@@ -23,7 +23,7 @@
         navId: 'channelsMainTabs',
         attr: 'data-channels-tab',
         defaultTab: 'qq',
-        tabs: ['qq', 'bilibili', 'douyin', 'ncm', 'sessions'],
+        tabs: ['qq', 'bilibili', 'douyin', 'ncm'],
       },
       interact: {
         navId: 'interactMainTabs',
@@ -73,8 +73,8 @@
       ncm: { page: 'channels', hubTab: 'ncm' },
       music: { page: 'channels', hubTab: 'ncm' },
       netease: { page: 'channels', hubTab: 'ncm' },
-      sessions: { page: 'channels', hubTab: 'sessions' },
-      whitelist: { page: 'channels', hubTab: 'sessions' },
+      sessions: { page: 'social-v2', v2Tab: 'sessions' },
+      whitelist: { page: 'social-v2', v2Tab: 'sessions' },
       autonomy: { page: 'life', hubTab: 'autonomy' },
       'after-you': { page: 'life', hubTab: 'schedule' },
       pet: { page: 'interact', hubTab: 'pet' },
@@ -131,9 +131,9 @@
       'section-ncm-room': { page: 'channels', hubTab: 'ncm', subTarget: 'section-ncm-stage' },
       'section-ncm-config': { page: 'channels', hubTab: 'ncm', subTarget: 'section-ncm-config' },
       'section-ncm-cards': { page: 'channels', hubTab: 'ncm', subTarget: 'section-ncm-cards' },
-      'section-whitelist-hub': { page: 'channels', hubTab: 'sessions', subTarget: 'section-sessions' },
-      'section-sessions': { page: 'channels', hubTab: 'sessions', subTarget: 'section-sessions' },
-      'section-sessions-v2-tools': { page: 'channels', hubTab: 'sessions', subTarget: 'section-sessions-v2-tools' },
+      'section-whitelist-hub': { page: 'social-v2', v2Tab: 'sessions', subTarget: 'section-sessions' },
+      'section-sessions': { page: 'social-v2', v2Tab: 'sessions', subTarget: 'section-sessions' },
+      'section-sessions-v2-tools': { page: 'social-v2', v2Tab: 'sessions', subTarget: 'section-sessions-v2-tools' },
       'section-pet-center': { page: 'interact', hubTab: 'pet' },
       'section-game-center': { page: 'interact', hubTab: 'games' },
       'section-bot-permissions': { page: 'ops', hubTab: 'permissions' },
@@ -187,7 +187,7 @@
         case 'ncm':
           return cur === 'ncm' || (cur === 'channels' && hubState.channels === 'ncm');
         case 'sessions':
-          return cur === 'sessions' || (cur === 'channels' && hubState.channels === 'sessions');
+          return cur === 'sessions' || (cur === 'social-v2' && globalScope.currentV2MainTab === 'sessions');
         case 'pet':
           return cur === 'pet' || (cur === 'interact' && hubState.interact === 'pet');
         case 'games':
@@ -251,13 +251,6 @@
         'section-ncm-room',
         'section-ncm-config',
         'section-ncm-cards',
-      ],
-      sessions: [
-        'sessionsJumpNav',
-        'section-whitelist-hub',
-        'section-sessions',
-        'section-sessions-v2-tools',
-        'wlSaveBar',
       ],
     };
 
@@ -325,7 +318,7 @@
         } else if (typeof globalScope.syncOnboardingSectionVisibility === 'function') {
           globalScope.syncOnboardingSectionVisibility();
         }
-      } else if (active === 'bilibili' || active === 'douyin' || active === 'ncm' || active === 'sessions') {
+      } else if (active === 'bilibili' || active === 'douyin' || active === 'ncm') {
         if (subTarget && typeof globalScope.revealSectionInSubTabs === 'function') {
           globalScope.revealSectionInSubTabs(active, subTarget);
         } else if (typeof globalScope.syncActivePageSubTabs === 'function') {
@@ -396,13 +389,6 @@
           if (typeof globalScope.refreshNcmAdmin === 'function') {
             void globalScope.refreshNcmAdmin({ fillForm: !globalScope.__ncmFormLoaded });
           }
-        } else if (ch === 'sessions') {
-          if (typeof globalScope.loadOnboardingConfig === 'function') void globalScope.loadOnboardingConfig();
-          if (typeof globalScope.refreshSessions === 'function') void globalScope.refreshSessions();
-          if (!globalScope.wlContactsAutoFetched && typeof globalScope.fetchContactsQuietly === 'function') {
-            globalScope.wlContactsAutoFetched = true;
-            void globalScope.fetchContactsQuietly({ manual: false });
-          }
         }
       } else if (p === 'interact') {
         if (hubState.interact === 'pet') {
@@ -450,9 +436,6 @@
       stopInactiveBlueprintTimers(getCurrentPage());
       if (hydrate && getCurrentPage() === hubKey) {
         hydrateBlueprintHub(hubKey);
-      }
-      if (hubKey === 'channels' && tab === 'sessions' && typeof globalScope.syncSessTabIndicators === 'function') {
-        requestAnimationFrame(() => globalScope.syncSessTabIndicators({ immediate: true }));
       }
     }
 

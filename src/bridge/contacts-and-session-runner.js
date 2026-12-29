@@ -214,6 +214,12 @@ export function createContactsAndSessionRunner({
 
   function persistContactsCacheSnapshot() {
     try {
+      const groupMetaByKey = new Map();
+      for (const g of (memContactsCache.groups || [])) {
+        if (!g) continue;
+        const ck = g.contactKey || contactCompositeKey(g.platform || 'qq', g.group_id);
+        if (ck) groupMetaByKey.set(ck, g);
+      }
       atomicWriteJson(CONTACTS_CACHE_FILE, {
         updatedAt: Date.now(),
         friends: memContactsCache.friends,
@@ -221,9 +227,11 @@ export function createContactsAndSessionRunner({
           const sep = ck.indexOf(':');
           const platform = sep > 0 ? ck.slice(0, sep) : 'qq';
           const group_id = sep > 0 ? ck.slice(sep + 1) : ck;
+          const prevMeta = groupMetaByKey.get(ck);
           return {
             group_id,
             group_name,
+            member_count: Number(prevMeta?.member_count) || 0,
             platform,
             sessionKey: `${platform}:group:${group_id}`,
           };
@@ -314,6 +322,7 @@ export function createContactsAndSessionRunner({
         nextGroups.push({
           group_id: gid,
           group_name: gName,
+          member_count: Number(g?.member_count) || 0,
           platform,
           contactKey: cKey,
           sessionKey: makePlatformKey(platform, 'group', gid),

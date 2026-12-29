@@ -94,11 +94,14 @@
           if (tab === 'slang') {
             callIfFn('refreshSlang');
             callIfFn('loadSlangConfig');
+          } else if (tab === 'sessions') {
+            callIfFn('loadWhitelistConfig');
+            callIfFn('refreshSessions', { lightweight: false });
           } else {
             callIfFn('loadVoiceLibrary');
             callIfFn('renderV2WakeMonitor');
             callIfFn('loadSilenceJudge');
-            if (!globalScope.cgFormInitialized) callIfFn('refreshSessions');
+            if (!globalScope.cgFormInitialized) callIfFn('refreshSessions', { lightweight: true });
           }
           return true;
         },

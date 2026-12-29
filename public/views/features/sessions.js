@@ -611,11 +611,12 @@ function syncSessFilterTabsUi(counts, kindCounts) {
       const active = k === sessUiKind;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', String(active));
-      if (kindLabels[k]) btn.textContent = kindLabels[k];
+      if (kindLabels[k] && btn.textContent !== kindLabels[k]) btn.textContent = kindLabels[k];
     });
   }
   const searchEl = document.getElementById('sessSearchInput');
-  if (searchEl) searchEl.placeholder = sessUiKind === 'group' ? '搜索群名或群号…' : '搜索好友备注、昵称或 QQ 号…';
+  const nextPh = sessUiKind === 'group' ? '搜索群名或群号…' : '搜索好友备注、昵称或 QQ 号…';
+  if (searchEl && searchEl.placeholder !== nextPh) searchEl.placeholder = nextPh;
   const wrap = document.getElementById('sessFilterTabs');
   if (!wrap) return;
   const labels = {
@@ -628,9 +629,9 @@ function syncSessFilterTabsUi(counts, kindCounts) {
     const active = key === sessUiFilter;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', String(active));
-    if (labels[key]) btn.textContent = labels[key];
+    if (labels[key] && btn.textContent !== labels[key]) btn.textContent = labels[key];
   });
-  syncSessTabIndicators();
+  syncSessTabIndicators({ immediate: true });
 }
 
 function renderUnifiedSessionsTable() {
@@ -699,6 +700,7 @@ function ensureSessLiquidTabs() {
         sessUiFilter = nextFilter;
         sessFilterUserTouched = true;
         sessAnimateNextRender = true;
+        renderUnifiedSessionsTable();
       },
     });
   }
@@ -940,53 +942,104 @@ function renderUnifiedSessionsTableCore() {
   }
 }
 
-async function refreshSessions() {
-  try {
-    const [sessRes, wakeRes, roleRes, cfgRes] = await Promise.allSettled([
-      api('/api/sessions'),
-      api('/api/socialV2/states'),
-      api('/api/roles'),
-      api('/api/socialV2/config'),
-    ]);
-    if (roleRes.status === 'fulfilled' && roleRes.value) {
-      allRoleNamesCache = Array.isArray(roleRes.value.roles) ? roleRes.value.roles : [];
-      globalRoleNameCache = String(roleRes.value.current || '');
-      sessionRoleOverridesCache = (roleRes.value.overrides && typeof roleRes.value.overrides === 'object') ? roleRes.value.overrides : {};
-    }
-    if (cfgRes.status === 'fulfilled' && cfgRes.value?.config?.wake) {
-      const w = cfgRes.value.config.wake;
-      sessionWakeOverridesCache = (w.sessionWakeOverrides && typeof w.sessionWakeOverrides === 'object') ? w.sessionWakeOverrides : {};
-    }
-    if (sessRes.status !== 'fulfilled' || !sessRes.value) return;
-    const s = sessRes.value;
-    if (wakeRes.status === 'fulfilled' && Array.isArray(wakeRes.value?.conversations)) {
-      const nextMap = new Map();
-      for (const c of wakeRes.value.conversations) {
-        if (c?.key) nextMap.set(c.key, c);
+let __whitelistLoadPromise = null;
+async function loadWhitelistConfig() {
+  if (__whitelistLoadPromise) return __whitelistLoadPromise;
+  __whitelistLoadPromise = (async () => {
+    try {
+      const w = await api('/api/whitelist');
+      if (w) {
+        if (typeof applySavedWhitelistSnapshot === 'function') {
+          applySavedWhitelistSnapshot(w);
+        } else {
+          const ownerEl = document.getElementById('obOwnerQQ');
+          const gEl = document.getElementById('obAllowGroups');
+          const pEl = document.getElementById('obAllowPrivate');
+          if (ownerEl) ownerEl.value = w.ownerQQ != null ? String(w.ownerQQ) : '';
+          if (gEl) gEl.value = (w.allow?.groups || []).join(', ');
+          if (pEl) pEl.value = (w.allow?.private || []).join(', ');
+        }
+        if (typeof evaluateObQuotaRisk === 'function') evaluateObQuotaRisk();
+        if (typeof syncWlSaveBar === 'function') syncWlSaveBar();
+        renderUnifiedSessionsTable();
       }
-      sessionWakeMapCache = nextMap;
+      return w;
+    } catch {
+      return null;
+    } finally {
+      __whitelistLoadPromise = null;
     }
+  })();
+  return __whitelistLoadPromise;
+}
 
-    if (typeof applyLiveSessionNames === 'function' && Array.isArray(s?.sessions)) {
-      const namePatch = {};
-      for (const x of s.sessions) {
-        if (x?.key && x?.displayName) namePatch[x.key] = x.displayName;
+let __refreshSessionsPromise = null;
+let __lastSessionsMetaLoadedAt = 0;
+
+async function refreshSessions({ lightweight = false } = {}) {
+  if (__refreshSessionsPromise) return __refreshSessionsPromise;
+  __refreshSessionsPromise = (async () => {
+    try {
+      const now = Date.now();
+      const needMeta = !lightweight || __lastSessionsMetaLoadedAt === 0 || (now - __lastSessionsMetaLoadedAt) > 60_000;
+      const reqs = [
+        api('/api/sessions'),
+        api('/api/socialV2/states'),
+      ];
+      if (needMeta) {
+        reqs.push(api('/api/roles'), api('/api/socialV2/config'));
       }
-      applyLiveSessionNames(namePatch);
-    }
-    sessionListCache = Array.isArray(s.sessions) ? s.sessions : [];
-    const cg = s.contextGuard || { maxContextTokens: 80000, maxTurnsPerConv: 25 };
-    lastContextGuardCache = cg;
-    if (!cgFormInitialized && s.contextGuard) fillContextGuardForm(s.contextGuard);
-    else updateContextGuardSummary(cg);
+      const results = await Promise.allSettled(reqs);
+      const [sessRes, wakeRes, roleRes, cfgRes] = results;
+      if (needMeta) {
+        if (roleRes && roleRes.status === 'fulfilled' && roleRes.value) {
+          allRoleNamesCache = Array.isArray(roleRes.value.roles) ? roleRes.value.roles : [];
+          globalRoleNameCache = String(roleRes.value.current || '');
+          sessionRoleOverridesCache = (roleRes.value.overrides && typeof roleRes.value.overrides === 'object') ? roleRes.value.overrides : {};
+        }
+        if (cfgRes && cfgRes.status === 'fulfilled' && cfgRes.value?.config?.wake) {
+          const w = cfgRes.value.config.wake;
+          sessionWakeOverridesCache = (w.sessionWakeOverrides && typeof w.sessionWakeOverrides === 'object') ? w.sessionWakeOverrides : {};
+        }
+        __lastSessionsMetaLoadedAt = now;
+      }
+      if (sessRes.status !== 'fulfilled' || !sessRes.value) return;
+      const s = sessRes.value;
+      if (wakeRes.status === 'fulfilled' && Array.isArray(wakeRes.value?.conversations)) {
+        const nextMap = new Map();
+        for (const c of wakeRes.value.conversations) {
+          if (c?.key) nextMap.set(c.key, c);
+        }
+        sessionWakeMapCache = nextMap;
+      }
 
-    const metricEl = document.getElementById('metricSessions');
-    if (metricEl) metricEl.textContent = sessionListCache.length;
-    maybeSwitchSessionsFilterForEmptySetup();
-    renderUnifiedSessionsTable();
-    if (typeof syncReminderKeyPicker === 'function') syncReminderKeyPicker();
-    if (typeof refreshReminders === 'function') void refreshReminders();
-  } catch {}
+      if (typeof applyLiveSessionNames === 'function' && Array.isArray(s?.sessions)) {
+        const namePatch = {};
+        for (const x of s.sessions) {
+          if (x?.key && x?.displayName) namePatch[x.key] = x.displayName;
+        }
+        applyLiveSessionNames(namePatch);
+      }
+      sessionListCache = Array.isArray(s.sessions) ? s.sessions : [];
+      const cg = s.contextGuard || { maxContextTokens: 80000, maxTurnsPerConv: 25 };
+      lastContextGuardCache = cg;
+      if (!cgFormInitialized && s.contextGuard) fillContextGuardForm(s.contextGuard);
+      else updateContextGuardSummary(cg);
+
+      const metricEl = document.getElementById('metricSessions');
+      if (metricEl) metricEl.textContent = sessionListCache.length;
+      maybeSwitchSessionsFilterForEmptySetup();
+      renderUnifiedSessionsTable();
+      if (typeof syncReminderKeyPicker === 'function') syncReminderKeyPicker();
+      if (!lightweight && typeof refreshReminders === 'function') {
+        const remDetails = document.getElementById('v2RemindersDetails');
+        if (remDetails?.open) void refreshReminders();
+      }
+    } catch {} finally {
+      __refreshSessionsPromise = null;
+    }
+  })();
+  return __refreshSessionsPromise;
 }
 
 document.getElementById('sessionsRefreshBtn')?.addEventListener('click', () => {
@@ -1021,7 +1074,7 @@ document.getElementById('sessSearchInput')?.addEventListener('input', function (
   renderUnifiedSessionsTable();
 });
 
-  const __pub = { fmtCtxTokens, rowMatchesKind, parseWhitelistDraftToken, readDraftIdSetSafe, writeDraftIdSetSafe, parseUnifiedSessionKey, hasPeerPlatformEntity, draftSetHasSessionTarget, toggleKeyInWhitelistDraft, maybeSwitchSessionsFilterForEmptySetup, buildUnifiedTargetRows, fillContextGuardForm, fmtRelativeTs, renderUnifiedSessionsTable, ensureSessLiquidTabs, syncSessTabIndicators, refreshSessions };
+  const __pub = { fmtCtxTokens, rowMatchesKind, parseWhitelistDraftToken, readDraftIdSetSafe, writeDraftIdSetSafe, parseUnifiedSessionKey, hasPeerPlatformEntity, draftSetHasSessionTarget, toggleKeyInWhitelistDraft, maybeSwitchSessionsFilterForEmptySetup, buildUnifiedTargetRows, fillContextGuardForm, fmtRelativeTs, renderUnifiedSessionsTable, ensureSessLiquidTabs, syncSessTabIndicators, loadWhitelistConfig, refreshSessions };
   const __live = [
     ['sessionListCache', () => sessionListCache, (v) => { sessionListCache = v; }],
     ['sessionWakeMapCache', () => sessionWakeMapCache, (v) => { sessionWakeMapCache = v; }],

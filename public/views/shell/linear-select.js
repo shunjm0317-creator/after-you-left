@@ -517,9 +517,12 @@
     const bodyObserver = new MutationObserver((mutations) => {
       for (const m of mutations) {
         if (!m.addedNodes || !m.addedNodes.length) continue;
+        if (m.target && m.target.tagName === 'SELECT') continue;
         for (const n of m.addedNodes) {
           if (n.nodeType !== 1) continue;
-          if (n.tagName === 'SELECT' || (n.querySelector && n.querySelector('select'))) {
+          const tag = n.tagName;
+          if (tag === 'OPTION' || tag === 'OPTGROUP' || tag === 'SPAN' || tag === 'SVG' || tag === 'PATH') continue;
+          if (tag === 'SELECT' || (n.childElementCount > 0 && n.querySelector && n.querySelector('select'))) {
             scheduleScan();
             return;
           }

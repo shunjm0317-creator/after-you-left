@@ -520,6 +520,7 @@ export function buildMcpConsoleHtml() {
   var inFlight = 0;
   var statusInFlight = 0;
   var queue = [];
+  var inFlightGetMap = Object.create(null);
 
   function isStatusProbeTask(task) {
     var m = String((task && task.args && task.args.method) || 'GET').toUpperCase();
@@ -616,7 +617,10 @@ export function buildMcpConsoleHtml() {
     var cleanProbe = String(reqPath || '');
     while (cleanProbe.charAt(0) === '/') cleanProbe = cleanProbe.slice(1);
     var isStatusGet = upperMethod === 'GET' && cleanProbe === 'api/status';
-    return new Promise(function (resolve, reject) {
+    if (upperMethod === 'GET' && !isStatusGet && cleanProbe && inFlightGetMap[cleanProbe]) {
+      return inFlightGetMap[cleanProbe];
+    }
+    var reqPromise = new Promise(function (resolve, reject) {
       var item = {
         toolName: 'qq_cat_api_proxy',
         args: {
@@ -631,6 +635,14 @@ export function buildMcpConsoleHtml() {
       else queue.push(item);
       pumpQueue();
     });
+    if (upperMethod === 'GET' && !isStatusGet && cleanProbe) {
+      inFlightGetMap[cleanProbe] = reqPromise;
+      var clearDedup = function () {
+        if (inFlightGetMap[cleanProbe] === reqPromise) delete inFlightGetMap[cleanProbe];
+      };
+      reqPromise.then(clearDedup, clearDedup);
+    }
+    return reqPromise;
   };
 
   function buildFallbackBridgeUrl() {
@@ -1341,7 +1353,7 @@ export function createConsoleMcpServer() {
       return {
         content: [{
           type: 'text',
-          text: serialized.length > 65536
+          text: serialized.length > 4096
             ? JSON.stringify({ ok: Boolean(res?.ok), status: res?.status ?? 200, _via: 'structuredContent' })
             : serialized,
         }],

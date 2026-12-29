@@ -358,6 +358,30 @@ export function createConsoleAdminTransportsAndRolesRoutes(ctx) {
     if (req.method === 'GET' && url.pathname === '/api/onebot/contacts') {
       const qqAvailable = Boolean(bot.isConnected || cfg.onebot?.httpUrl);
       const wxAvailable = Boolean(ctx.wechatBot?.isConnected);
+      const preferCached = url.searchParams.get('cached') === '1';
+      if (preferCached) {
+        try { ctx.seedContactsCacheFromDisk?.(); } catch {}
+        const cachedGroups = Array.isArray(ctx.memContactsCache?.groups) ? ctx.memContactsCache.groups : [];
+        const cachedFriends = Array.isArray(ctx.memContactsCache?.friends) ? ctx.memContactsCache.friends : [];
+        const hasMemberCounts = cachedGroups.length === 0
+          || cachedGroups.some((g) => Number(g?.member_count) > 0)
+          || Number(ctx.memContactsCache?.at) > 0
+          || (!qqAvailable && !wxAvailable);
+        if ((cachedGroups.length > 0 || cachedFriends.length > 0) && hasMemberCounts) {
+          sendJson({
+            ok: true,
+            cached: true,
+            connected: Boolean(qqAvailable || wxAvailable),
+            qqConnected: Boolean(bot.isConnected),
+            wechatConnected: Boolean(ctx.wechatBot?.isConnected),
+            self: bot.selfInfo || (ctx.selfUserId ? { user_id: ctx.selfUserId, nickname: ctx.selfDisplayName } : null),
+            wechatSelf: ctx.wechatBot?.selfInfo || null,
+            groups: cachedGroups,
+            friends: cachedFriends,
+          });
+          return true;
+        }
+      }
       if (!qqAvailable && !wxAvailable) {
         sendJson({ ok: false, connected: false, error: 'QQ 与微信均尚未连接，请先完成第 2 步连接或启动微信通道后再拉取列表' });
         return true;

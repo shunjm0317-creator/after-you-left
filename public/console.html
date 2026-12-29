@@ -276,7 +276,7 @@
         <button class="metric metric-link" data-view="channels" data-target="section-onboarding-status"><span>OneBot 机器人</span><strong id="metricOnebot">读取中</strong><small id="metricOnebotHint">点击配置接入 ↗</small></button>
         <button class="metric metric-link" data-view="persona"><span>当前角色</span><strong id="metricOverviewRole">—</strong><small id="metricOverviewRoleHint">读取中 · 切换角色 ↗</small></button>
         <button class="metric metric-link" data-view="usage"><span>今日花费</span><strong id="metricOverviewCost">—</strong><small id="metricOverviewCostHint">累计花费读取中 <span aria-hidden="true">↗</span></small></button>
-        <button class="metric metric-link" data-view="channels" data-target="section-sessions"><span>已建立会话</span><strong id="metricSessions">—</strong><small>管理白名单与会话 <span aria-hidden="true">↗</span></small></button>
+        <button class="metric metric-link" data-view="social-v2" data-target="section-sessions"><span>已建立会话</span><strong id="metricSessions">—</strong><small>管理白名单与会话 <span aria-hidden="true">↗</span></small></button>
       </div>
       <!-- Blueprint Unified Hub Primary Sub-Tab Bars -->
       <div id="lifeMainTabs" class="ts-subtabs span-all" data-page="life" role="tablist" aria-label="生活与衣柜分组" hidden>
@@ -289,7 +289,6 @@
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="bilibili" tabindex="-1">B站<span class="ts-tab-badge" id="navBiliBadge">扫码</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="douyin" tabindex="-1">抖音<span class="ts-tab-badge" id="navDouyinBadge">空闲</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="ncm" tabindex="-1">网易云<span class="ts-tab-badge" id="navNcmBadge">扫码</span></button>
-        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="sessions" tabindex="-1">群聊白名单</button>
       </div>
       <div id="interactMainTabs" class="ts-subtabs span-all" data-page="interact" role="tablist" aria-label="互动桌面分组" hidden>
         <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-interact-tab="pet">Live2D 桌宠<span class="ts-tab-badge" id="navPetBadge">未启动</span></button>
@@ -313,11 +312,11 @@
     <!-- @include partials/persona/nai-and-stickers.html -->
     <!-- @include partials/social/social-core.html -->
     <!-- @include partials/social/social-addons.html -->
+    <!-- @include partials/channels/sessions-whitelist.html -->
     <!-- @include partials/channels/qq-onboarding.html -->
     <!-- @include partials/channels/bilibili.html -->
     <!-- @include partials/channels/douyin.html -->
     <!-- @include partials/channels/ncm.html -->
-    <!-- @include partials/channels/sessions-whitelist.html -->
     <!-- @include partials/interact/pet-center.html -->
     <!-- @include partials/interact/game-center.html -->
     <!-- @include partials/usage/usage-ledger.html -->
