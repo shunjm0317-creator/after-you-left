@@ -1,0 +1,247 @@
+<div class="page-jump-nav v2-main-tabs ts-sub-pills span-all" id="accessJumpNav" data-page="ops" data-subtab-scope="access" role="tablist" aria-label="访问与安全快速定位" hidden>
+      <button type="button" class="v2-main-tab is-active" data-jump-target="section-remote-task" role="tab" aria-selected="true"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>远程派活 (/agy)</button>
+      <button type="button" class="v2-main-tab" data-jump-target="section-join-requests" role="tab" aria-selected="false"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>入群与好友审批</button>
+      <button type="button" class="v2-main-tab" data-jump-target="section-bot-permissions" role="tab" aria-selected="false"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>22 项动作权限</button>
+      <button type="button" class="v2-main-tab" data-jump-target="section-security" role="tab" aria-selected="false"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>拦截与钩子</button>
+      <button type="button" class="v2-main-tab" data-jump-target="section-token" role="tab" aria-selected="false"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 3-9.6 9.6M15.5 8.5l2.5 2.5M18.5 5.5 21 8"/></svg>控制台令牌</button>
+      <button type="button" class="v2-main-tab" data-jump-target="section-generic-channel" role="tab" aria-selected="false"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3.5a6 6 0 0 1-12 0Z"/><path d="M12 17.5V21"/></svg>通用桥接</button>
+    </div>
+
+<section id="section-join-requests" data-page="ops" class="card span-all ts-bento-card">
+      <div class="ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">入群与好友申请审批</h2>
+          <p class="ts-bento-sub">本地 0-Token 规则预审与主人私聊指令秒批，验证消息不进大模型防注入。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看私聊审批与群管指令" data-tip="默认物理关闭；开启后验证消息直存本地库，支持暗号预审、手机端已批自动收敛，以及主人私聊 #待审 / #准 J1 / #拒 J1 与 #禁言 / #解禁 / #踢 / #改名片。">?</span></p>
+        </div>
+        <div class="ts-bento-head-actions">
+          <span class="pill b" id="jrStatusBadge">物理已关闭</span>
+          <button type="button" class="small" id="jrSyncBtn" title="向 OneBot 单次拉取 get_group_system_msg 补齐断线期间的未处理加群与邀群请求"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>同步离线申请</button>
+          <button type="button" class="small" id="jrRefreshBtn">刷新队列</button>
+          <button type="button" class="small primary" id="jrSaveBtn">保存审批策略</button>
+        </div>
+      </div>
+
+      <div class="ts-inset-list">
+        <label class="ts-inset-row u-pointer" for="jrEnabled">
+          <div class="ts-inset-row-meta">
+            <strong>启用入群与好友 0-Token 审批（物理总开关）</strong>
+            <span>接管白名单群与好友申请事件；主动群管动作由下方「22 项动作权限」独立门控。</span>
+          </div>
+          <div class="setting-row-ctrl"><input type="checkbox" id="jrEnabled"></div>
+        </label>
+      </div>
+
+      <div id="jrConfigBody" class="ts-stack-12 u-mt-12" style="transition:opacity .18s ease">
+        <div class="ts-recessed-tray u-flex u-flex-col u-gap-10">
+          <div class="row u-gap-12 u-wrap u-items-end u-m-0">
+            <div style="flex:1.35;min-width:195px">
+              <label for="jrGroupMode">加群申请策略</label>
+              <select id="jrGroupMode">
+                <option value="manual">manual（人工审批 / 私聊秒批）</option>
+                <option value="keyword">keyword（命中暗号自动过，未中转人工）</option>
+                <option value="auto_all">auto_all（满足门槛自动同意）</option>
+                <option value="auto_reject">auto_reject（自动拒绝）</option>
+              </select>
+            </div>
+            <div class="u-flex-1 u-minw-170">
+              <label for="jrInviteMode">邀机器人进群策略</label>
+              <select id="jrInviteMode">
+                <option value="manual">manual（人工审批）</option>
+                <option value="auto_all">auto_all（自动同意）</option>
+                <option value="auto_reject">auto_reject（自动拒绝）</option>
+              </select>
+            </div>
+            <div class="u-flex-1 u-minw-170">
+              <label for="jrFriendMode">好友添加策略</label>
+              <select id="jrFriendMode">
+                <option value="manual">manual（人工审批）</option>
+                <option value="keyword">keyword（命中暗号自动过）</option>
+                <option value="auto_all">auto_all（自动同意）</option>
+                <option value="auto_reject">auto_reject（自动拒绝）</option>
+              </select>
+            </div>
+            <div style="flex:0 0 150px">
+              <label for="jrMinQqLevel">最低 QQ 等级门槛</label>
+              <input type="number" id="jrMinQqLevel" min="0" max="256" value="0" placeholder="0 为不限">
+            </div>
+          </div>
+          <div class="row u-gap-12 u-wrap u-items-end u-m-0">
+            <div class="u-flex-1 u-minw-220">
+              <label for="jrApproveKeywords">自动同意暗号关键词（逗号分隔，防伪造仅匹配 <code>答案：</code> 段）</label>
+              <input type="text" id="jrApproveKeywords" placeholder="例如：哈基米, B站粉丝">
+            </div>
+            <div class="u-flex-1 u-minw-220">
+              <label for="jrRejectKeywords">优先拒绝黑名单关键词（逗号分隔，全文扫描一票否决）</label>
+              <input type="text" id="jrRejectKeywords" placeholder="例如：兼职, 刷单, 引流">
+            </div>
+          </div>
+          <div class="row u-gap-12 u-wrap u-items-end u-m-0">
+            <div class="u-flex-1 u-minw-220">
+              <label for="jrDefaultRejectReason">默认拒绝理由（选填）</label>
+              <input type="text" id="jrDefaultRejectReason" placeholder="例如：未填写正确入群暗号">
+            </div>
+            <div class="u-flex-1 u-minw-220">
+              <label for="jrFriendRemarkTemplate">好友通过自动备注模板（选填，支持 <code>{nickname}</code> 与 <code>{qq}</code>）</label>
+              <input type="text" id="jrFriendRemarkTemplate" placeholder="例如：QQ好友-{nickname}">
+            </div>
+          </div>
+        </div>
+
+        <div class="ts-inset-list">
+          <label class="ts-inset-row u-pointer" for="jrNotifyOwner">
+            <div class="ts-inset-row-meta"><strong>待审请求 0-Token 私聊推送主人</strong><span>新申请到达时直接私聊提醒主人审批</span></div>
+            <div class="setting-row-ctrl"><input type="checkbox" id="jrNotifyOwner" checked></div>
+          </label>
+          <label class="ts-inset-row u-pointer" for="jrSyncOnConnect">
+            <div class="ts-inset-row-meta"><strong>重连时单次自动对账离线申请</strong><span>协议端重连后自动拉取离线期间未处理的加群申请</span></div>
+            <div class="setting-row-ctrl"><input type="checkbox" id="jrSyncOnConnect" checked></div>
+          </label>
+        </div>
+
+        <div class="ts-recessed-tray u-flex u-flex-col u-gap-10">
+          <div class="row u-gap-10 u-wrap u-items-center u-justify-between u-m-0">
+            <div class="row u-gap-8 u-wrap u-items-center u-m-0">
+              <select class="u-w-auto" id="jrFilterStatus" style="min-width:130px" aria-label="申请状态筛选">
+                <option value="pending">待审批 (pending)</option>
+                <option value="">全部状态</option>
+                <option value="approved">已同意</option>
+                <option value="rejected">已拒绝</option>
+                <option value="expired">已失效</option>
+              </select>
+              <select class="u-w-auto" id="jrFilterKind" style="min-width:130px" aria-label="申请类型筛选">
+                <option value="">全部类型</option>
+                <option value="group_add">加群申请</option>
+                <option value="group_invite">邀群申请</option>
+                <option value="friend_add">好友申请</option>
+              </select>
+              <input type="text" id="jrFilterSearch" placeholder="搜索 QQ 号 / 群号 / 验证消息…" style="width:210px" aria-label="搜索申请记录">
+            </div>
+            <div class="row u-gap-8 u-wrap u-items-center u-m-0">
+              <span class="meta" id="jrSaveMsg" role="status"></span>
+              <button type="button" class="small" id="jrBatchApproveBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.4 2.4 4.8-5"/></svg>批量同意待审</button>
+              <button type="button" class="small is-subtle-danger" id="jrBatchRejectBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>批量拒绝待审</button>
+              <button type="button" class="small" id="jrClearHandledBtn" title="清理已同意/已拒绝/已失效的历史记录"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>清理已处理</button>
+            </div>
+          </div>
+          <div id="jrListContainer" class="tool-log-table">当前处于物理关闭状态。</div>
+        </div>
+      </div>
+    </section>
+
+<section id="section-bot-permissions" data-page="ops" class="card span-all ts-bento-card">
+      <div class="ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">22 项细粒度动作权限表与防刷屏</h2>
+          <p class="ts-bento-sub">深冻结 22 项动作权限（踢人、禁言、@全体等 6 项高危动作默认锁死），支持单群覆写即时生效。</p>
+        </div>
+        <div class="ts-bento-head-actions">
+          <span class="ts-pill is-green">高危默认锁死</span>
+          <button type="button" class="small primary" id="permSaveBtn">保存权限矩阵</button>
+        </div>
+      </div>
+
+      <div class="ts-recessed-tray">
+        <div class="row u-gap-14 u-wrap u-m-0">
+          <div class="u-flex-1 u-minw-140">
+            <label for="permLimitImages">单轮发图上限（张）</label>
+            <input type="number" id="permLimitImages" min="0" max="20" value="2">
+          </div>
+          <div class="u-flex-1 u-minw-140">
+            <label for="permLimitAts">单条 @ 上限（人）</label>
+            <input type="number" id="permLimitAts" min="0" max="20" value="3">
+          </div>
+          <div class="u-flex-1 u-minw-140">
+            <label for="permLimitPokeSec">拍一拍冷却（秒）</label>
+            <input type="number" id="permLimitPokeSec" min="0" max="3600" value="60">
+          </div>
+        </div>
+      </div>
+
+      <details class="ts-details-bento" open>
+        <summary>展开 22 项全局动作权限矩阵</summary>
+        <div class="ts-details-body">
+          <div class="ts-recessed-tray">
+            <div id="permMatrixTable" class="tool-log-table"><div class="skeleton-list" aria-hidden="true"><div class="skeleton-line is-tall is-full"></div><div class="skeleton-line is-mid"></div></div></div>
+          </div>
+        </div>
+      </details>
+
+      <div class="ts-recessed-tray u-mt-12">
+        <div class="apple-check-chip-grid u-items-center">
+          <input type="text" id="permGroupOverrideId" placeholder="可选：输入群号做单群独立覆写（如 100001）" style="max-width:250px">
+          <label class="apple-check-chip"><input class="u-w-auto u-keep-checkbox" type="checkbox" id="permGroupSendImage" checked><span>允许发图</span></label>
+          <label class="apple-check-chip"><input class="u-w-auto u-keep-checkbox" type="checkbox" id="permGroupSendPoke" checked><span>允许拍一拍</span></label>
+          <label class="apple-check-chip"><input class="u-w-auto u-keep-checkbox" type="checkbox" id="permGroupAtAll"><span>允许 @全体</span></label>
+          <label class="apple-check-chip"><input class="u-w-auto u-keep-checkbox" type="checkbox" id="permGroupMuteMember"><span>允许禁言</span></label>
+          <label class="apple-check-chip"><input class="u-w-auto u-keep-checkbox" type="checkbox" id="permGroupKickMember"><span>允许踢人</span></label>
+          <span class="meta" id="permSaveMsg" role="status"></span>
+        </div>
+        <div id="permGroupOverridesList" class="meta u-mt-8"></div>
+      </div>
+    </section>
+
+<section id="section-security" data-page="ops" class="card span-all ts-bento-card">
+      <div class="ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">拦截与钩子策略</h2>
+          <p class="ts-bento-sub">控制出站拦截提醒、普通对话 PreToolUse 客户端钩子放行策略与本地数据目录权限检查。</p>
+        </div>
+        <div class="ts-bento-head-actions">
+          <button id="secSave" class="small primary">保存安全设置</button>
+        </div>
+      </div>
+      <div class="ts-inset-list">
+        <label class="ts-inset-row u-pointer" for="secInterceptNotify">
+          <div class="ts-inset-row-meta">
+            <strong>拦截时在当前群聊/会话发提示</strong>
+            <span>开启后在当前会话发送拦截提示；推荐关闭保持静默，搭配下方管理员私聊通知。</span>
+          </div>
+          <div class="setting-row-ctrl"><input type="checkbox" id="secInterceptNotify"></div>
+        </label>
+        <label class="ts-inset-row u-pointer" for="secInterceptNotifyOwner">
+          <div class="ts-inset-row-meta">
+            <strong>拦截时私聊通知管理员（ownerQQ）</strong>
+            <span>开启：回复被安全拦截时，自动向已配置的 <code>ownerQQ</code> 发送包含触发会话、拦截原因与脱敏摘要的私聊通知。</span>
+          </div>
+          <div class="setting-row-ctrl"><input type="checkbox" id="secInterceptNotifyOwner" checked></div>
+        </label>
+        <div class="ts-inset-row">
+          <div class="ts-inset-row-meta">
+            <strong>普通对话客户端钩子（PreToolUse）策略</strong>
+            <span>保存在独立数据目录 <code>config.json</code> 中，在线更新不会覆盖；QQ 猫猫会话始终执行最严格的白名单沙箱。</span>
+          </div>
+          <div class="setting-row-ctrl">
+            <select class="u-minw-220" id="secNormalSessionPolicy" aria-label="普通对话客户端钩子策略" style="max-width:340px">
+              <option value="permissive">无感放行（默认：不打扰日常写文件与 MCP，命令遵循客户端缓存）</option>
+              <option value="conservative">严格询问（日常对话写文件与 MCP 均弹窗确认）</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="meta u-mt-6" id="secMsg" role="status"></div>
+      <div id="stateDirWarn" class="lg-callout-banner is-warn" style="display:none">
+        <b><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10.3 3.9-8.1 14a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3l-8.1-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.5M12 17h.01"/></svg>state/ 目录权限未收紧</b>
+        <div class="meta" style="margin:4px 0">Windows 上改文件权限需要管理员身份，本次启动没能收紧 <code id="stateDirPath"></code>。它里面的控制台令牌、OneBot 网关 令牌、各会话令牌与 QQ 聊天记录，本机任何已登录用户都可能读到。</div>
+        <div class="meta">两种做法：① 用<b>管理员身份</b>打开终端执行下面这条命令（一次即可，可复制）；② 或者<b>用管理员身份重启桥接</b>，让它自己收紧。做完点下面的按钮复检。</div>
+        <pre id="stateDirCmd" class="apple-inline-cmd-pre"></pre>
+        <button id="stateDirReharden" class="small">重新检测</button>
+        <span class="meta" id="stateDirMsg"></span>
+      </div>
+    </section>
+
+<section id="section-token" data-page="ops" class="card span-all ts-bento-card">
+      <div class="ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">开发者：本机控制台访问令牌</h2>
+          <p class="ts-bento-sub">仅用于独立浏览器访问或调用管理 API（客户端侧边栏内置面板免填）。</p>
+        </div>
+      </div>
+      <div class="ts-recessed-tray">
+        <div class="row u-wrap u-gap-8 u-m-0">
+          <input type="password" class="u-flex-1-min220" id="consoleTokenInput" placeholder="输入新令牌（至少 16 位），留空则生成随机" autocomplete="new-password">
+          <button id="consoleTokenSave" class="small primary">保存令牌</button>
+          <button id="consoleTokenRandom" class="small">生成随机令牌</button>
+        </div>
+      </div>
+      <div class="meta u-mt-6" id="consoleTokenMsg"></div>
+    </section>

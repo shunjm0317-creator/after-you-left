@@ -1,0 +1,814 @@
+/* Extracted from public/partials/08-access-ops-market.html — Layered into @layer views */
+@layer views {
+/* ============================================================================
+ * Studio Daylight v2.2 · Model Studio (#section-engine), Life & Wardrobe,
+ * Usage Ledger, Slang, After-You & Ops Bento Surface
+ * ============================================================================ */
+
+/* ── 1. Global Silent Switch (#section-silent) & Model Studio (#section-engine) ── */
+#section-silent.ts-bento-card {
+  padding: 16px 20px;
+}
+#section-silent .wake-monitor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin: 0;
+}
+#section-silent .silent-ctrl-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+#section-silent .silent-state-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+#section-engine .ms-icon-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-control);
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+#section-engine .ms-icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+#section-engine .ms-icon-btn > .lg-sf-ico {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+#section-engine .ms-left-card,
+#section-engine .ms-right-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#section-engine .ms-model-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#section-engine .ms-model-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+#section-engine .ms-vendor-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+#section-engine .ms-vendor-group-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-muted);
+  letter-spacing: 0.015em;
+}
+#section-engine .ms-vendor-group-logo,
+#section-engine .ms-vendor-logo {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: block;
+}
+#section-engine .ms-vendor-group-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#section-engine .ms-model-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 6px;
+  min-height: 74px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 150ms ease, box-shadow 180ms ease, transform 200ms var(--ease-spring), background-color 140ms ease;
+}
+#section-engine .ms-model-card:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--bg-canvas);
+  transform: translateY(-1.5px);
+  box-shadow: 0 8px 18px -10px rgba(15, 23, 42, 0.16);
+}
+#section-engine .ms-model-card:active:not(:disabled) {
+  transform: scale(0.985);
+}
+#section-engine .ms-model-card.is-selected {
+  border-color: var(--ln-border-selected);
+  background: var(--ln-seg-active-bg);
+  box-shadow: 0 0 0 1px #111827, 0 8px 18px -10px rgba(15, 23, 42, 0.22);
+}
+#section-engine .ms-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+#section-engine .ms-card-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+#section-engine .ms-model-logo {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  display: block;
+}
+#section-engine .ms-model-name {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#section-engine .ms-check-dot {
+  display: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+  background: var(--btn-primary-bg);
+  color: #FFFFFF;
+}
+#section-engine .ms-model-card.is-selected .ms-check-dot {
+  display: inline-flex;
+}
+#section-engine .ms-model-desc {
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: var(--text-muted);
+}
+
+/* Thinking Effort Continuous Pill Track */
+#section-engine .ms-effort-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+#section-engine .ms-step-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+#section-engine .ms-effort-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+  border: 0;
+}
+#section-engine .ms-effort-track > .ms-lg-thumb,
+#section-engine .ms-effort-track > .lg-seg-thumb {
+  display: none !important;
+}
+#section-engine button.ms-effort-pill {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: none;
+  transform: none !important;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 150ms ease;
+}
+#section-engine button.ms-effort-pill:hover:not(:disabled) {
+  color: var(--text-primary);
+  background: var(--ln-surface-hover);
+}
+#section-engine button.ms-effort-pill.is-selected {
+  background: var(--ln-seg-active-bg);
+  color: var(--text-primary);
+  font-weight: 620;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.11), 0 0 0 1px rgba(15, 23, 42, 0.05);
+}
+#section-engine button.ms-effort-pill:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+#section-engine button.ms-effort-pill strong {
+  font-weight: inherit;
+  display: inline-flex;
+  align-items: center;
+}
+#section-engine .ms-effort-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+#section-engine .ms-effort-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--tone-amber-soft);
+  color: var(--tone-amber-fg, #B45309);
+  font-size: 10px;
+  font-weight: 600;
+  margin-left: 2px;
+  line-height: 1.4;
+}
+#section-engine .ms-effort-hint {
+  width: 100%;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#section-engine .ms-effort-hint:empty,
+#section-engine .ms-save-row:empty {
+  display: none;
+}
+#section-engine .ms-route-code-pill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  align-self: flex-start;
+}
+#section-engine .ms-engine-select-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#section-engine .ms-engine-select-row select {
+  flex: 1;
+  min-width: 190px;
+}
+#section-engine [hidden],
+#section-after-you-life [hidden],
+#section-usage[hidden] {
+  display: none !important;
+}
+.ts-stack-8:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ts-stack-12:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ── 2. Life & Wardrobe Bento Cards (#section-after-you-life) ── */
+#section-after-you-life .ay-life-topbar {
+  padding: 13px 18px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#section-after-you-life .ay-life-topbar-copy {
+  min-width: 0;
+  flex: 1;
+}
+#section-after-you-life .ay-life-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+#section-after-you-life .ay-life-day-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+}
+#section-after-you-life .ay-life-day-seg > button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0 !important;
+  border-radius: 999px;
+  background: transparent !important;
+  color: var(--text-muted) !important;
+  font-size: 12px;
+  font-weight: 550;
+  box-shadow: none !important;
+}
+#section-after-you-life .ay-life-day-seg > button:is(.primary, .active) {
+  background: var(--ln-seg-active-bg) !important;
+  color: var(--text-primary) !important;
+  font-weight: 620;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.11), 0 0 0 1px rgba(15, 23, 42, 0.05) !important;
+}
+#section-after-you-life .ay-life-empty {
+  padding: 14px 8px;
+  text-align: center;
+  font-size: 12px;
+}
+#section-after-you-life .ay-tl-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#section-after-you-life .ay-tl-title {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--text-primary);
+}
+#section-after-you-life .ay-tl-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+#section-after-you-life .ay-tl-badges .ts-pill {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+#section-after-you-life .ay-tl-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 3px;
+  line-height: 1.45;
+}
+#section-after-you-life .ay-tl-wear strong {
+  color: var(--tone-purple-fg, #6D28D9);
+  font-weight: 620;
+}
+#section-after-you-life .ay-wear-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  background: var(--bg-subtle, #F8F9FB);
+  border: 1px solid var(--border-hairline);
+}
+#section-after-you-life .ay-wear-strip-copy {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+#section-after-you-life .ay-wear-strip-copy strong {
+  color: var(--text-primary);
+  margin-right: 4px;
+}
+#section-after-you-life .ay-tag-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+#section-after-you-life .ay-tag-chip {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+#section-after-you-life .ay-outfit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#section-after-you-life .ay-outfit-state {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  font-weight: 550;
+}
+#section-after-you-life .ay-outfit-state.is-worn {
+  color: var(--tone-purple-fg, #6D28D9);
+  font-weight: 650;
+}
+#section-after-you-life .ay-outfit-name {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+#section-after-you-life .ay-outfit-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.42;
+}
+#section-after-you-life .ay-outfit-desc.is-muted {
+  opacity: 0.65;
+}
+#section-after-you-life .ay-outfit-nai {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#section-after-you-life .ay-outfit-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-hairline);
+}
+#section-after-you-life .ts-outfit-card.is-wearing-busy {
+  opacity: 0.68;
+  pointer-events: none;
+}
+
+/* ── 3. Usage Ledger Bento (#section-usage) ── */
+#section-usage.ts-bento-shell:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+#section-usage .usage-top-bar {
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#section-usage .usage-summary-bento {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+#section-usage .usage-summary-bento .metric {
+  background: var(--bg-canvas);
+  border: 0 !important;
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: var(--ring-card);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  transition: box-shadow 200ms var(--ease-soft), transform 220ms var(--ease-spring);
+}
+#section-usage .usage-summary-bento .metric:hover {
+  background: var(--bg-canvas);
+  box-shadow: var(--ring-card-hover);
+  transform: translateY(-2px);
+}
+#section-usage .usage-summary-bento .metric span {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+#section-usage .usage-summary-bento .metric strong {
+  font-size: 26px;
+  font-weight: 680;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0;
+}
+#section-usage .usage-summary-bento .metric small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Lock BoardUI Weather-Style Cost Hero against range-switch layout jump */
+#section-usage .usage-battery-card.ts-cost-hero {
+  margin-top: 0;
+}
+#section-usage .ts-cost-hero .usage-battery-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 36px;
+}
+#section-usage .ts-cost-hero .usage-chart-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+#section-usage .ts-cost-hero .usage-chart-head strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#section-usage .ts-cost-hero .ub-kpi-item {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#section-usage .ts-cost-hero .usage-battery-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+  min-height: 22px;
+}
+#section-usage .ts-cost-hero .usage-battery-note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  text-align: right;
+}
+#section-usage .usage-scrub-callout {
+  background: var(--bg-canvas) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Blueprint 14px 4-Color Prompt Breakdown Bar */
+#section-usage .ts-prompt-audit-visual {
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--bg-subtle, #F8F9FB);
+  border: 1px solid var(--border-hairline);
+}
+#section-usage .ts-prompt-audit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+#section-usage .ts-prompt-cap-bar {
+  height: 14px !important;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+#section-usage .ts-prompt-cap-bar .ts-cap-seg {
+  border-radius: 6px;
+}
+#section-usage .tool-log-table,
+#section-usage #usageTurns {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  box-shadow: none;
+  overflow-x: auto;
+}
+#section-usage .tool-log-table thead th,
+#section-usage .tool-log-table th {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border-hairline);
+}
+#section-usage .usage-key-button {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+}
+#section-usage .usage-key-button:hover,
+#section-usage .usage-key-button[aria-pressed="true"] {
+  background: var(--tone-blue-soft);
+  border-color: #93C5FD;
+  color: var(--tone-blue-fg);
+  box-shadow: none;
+}
+#section-usage .usage-bar-track {
+  background: var(--bg-muted);
+}
+#section-usage .usage-bar-fill {
+  background: var(--tone-blue);
+}
+.apple-empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 14px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.apple-empty-state > .lg-sf-ico {
+  width: 18px;
+  height: 18px;
+  opacity: 0.65;
+}
+.apple-empty-title {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* ── 4. Slang Dictionary Bento (#section-slang) ── */
+#section-slang .slang-quick.v2-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+#section-slang .slang-toolbar-tray {
+  margin-top: 10px;
+}
+#section-slang .slang-batch-bar {
+  background: var(--tone-blue-soft);
+  border: 1px solid #BFDBFE;
+  border-radius: 10px;
+  color: var(--tone-blue-fg);
+  padding: 8px 12px;
+  margin-top: 8px;
+}
+#section-slang .slang-batch-count {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#section-slang .slang-scroll {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-canvas);
+}
+#section-slang .slang-scroll thead th {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border-hairline);
+}
+#section-slang .slang-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+}
+
+/* ── 5. Shared Bento Helpers for After-You, Security & Ops ── */
+.ts-bento-card .ts-bento-head + .ts-inset-list,
+.ts-bento-card .ts-bento-head + .ts-recessed-tray {
+  margin-top: 2px;
+}
+.ts-bento-card .setting-row-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ts-bento-card .ob-copy-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+}
+.apple-check-chip-grid {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.apple-check-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.apple-check-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+.apple-check-chip input[type="checkbox"] {
+  accent-color: #111827;
+  margin: 0;
+}
+.apple-inline-cmd-pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  overflow-x: auto;
+}
+#section-after-you-breeze-accounts .ts-recessed-tray > #ayBreezeAccountsList {
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+}
+.overview-footnote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ── 6. Responsive Breakpoints ── */
+@media (max-width: 1024px) {
+  #section-usage .usage-summary-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  #section-engine .ms-vendor-group-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #section-usage .ts-cost-hero .usage-battery-foot {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 520px) {
+  #section-usage .usage-summary-bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+}

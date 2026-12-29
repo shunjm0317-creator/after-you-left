@@ -1,0 +1,1 @@
+function e(e){return Math.abs(e)>=1e5?`${(e/1e3).toFixed(0)}k`:Math.abs(e)>=1e4?`${(e/1e3).toFixed(1).replace(/\.0$/,``)}k`:e.toLocaleString(`en-US`)}function t(e){return e>0?`+${e}`:`${e}`}export{t as n,e as t};

@@ -1,0 +1,830 @@
+/* Extracted from public/partials/05-persona-studio.html — Layered into @layer views */
+@layer views {
+/* ============================================================================
+ * Persona Studio, Voice TTS, Group Styles & Sticker Ops — Studio Daylight v2.2 Bento
+ * Strictly scoped to #personaSubNavWrap, #personaMainTabs, #section-persona,
+ * #section-voice-tts, #section-group-styles, #section-sticker-ops.
+ * ============================================================================ */
+
+/* ── Hidden Guard ── */
+:is(
+  #personaSubNavWrap,
+  #personaMainTabs,
+  #section-persona,
+  #section-voice-tts,
+  #section-group-styles,
+  #section-sticker-ops
+)[hidden],
+:is(
+  #personaSubNavWrap,
+  #personaMainTabs,
+  #section-persona,
+  #section-voice-tts,
+  #section-group-styles,
+  #section-sticker-ops
+) [hidden] {
+  display: none !important;
+}
+
+/* ── Main Underline Sub-Tabs (#personaMainTabs) ── */
+#personaSubNavWrap {
+  margin: 0 0 20px !important;
+}
+
+#personaMainTabs {
+  margin: 0;
+  gap: 22px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+#personaMainTabs .v2-main-tab {
+  height: 38px;
+  font-size: 13px;
+}
+
+/* ── Outer Pure-White Ceramic Bento Cards (HeroUI 1px Ring) ── */
+:is(
+  #section-persona,
+  #section-voice-tts,
+  #section-group-styles,
+  #section-sticker-ops
+) {
+  position: relative;
+  background: var(--bg-canvas);
+  border: 0;
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: var(--ring-card);
+  color: var(--text-primary);
+  margin: 0 0 20px;
+  min-width: 0;
+}
+
+#section-sticker-ops {
+  margin-bottom: 0;
+}
+
+:is(
+  #section-persona,
+  #section-voice-tts,
+  #section-group-styles,
+  #section-sticker-ops
+) .bili-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+:is(
+  #section-persona,
+  #section-voice-tts,
+  #section-group-styles,
+  #section-sticker-ops
+) .bili-section-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:is(
+  #section-persona,
+  #section-voice-tts,
+  #section-group-styles,
+  #section-sticker-ops
+) .meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+:is(
+  #section-persona,
+  #section-voice-tts,
+  #section-group-styles,
+  #section-sticker-ops
+) .pill.b {
+  background: var(--tone-blue-soft);
+  color: var(--tone-blue-fg, #1D4ED8);
+}
+
+:is(
+  #section-persona,
+  #section-voice-tts,
+  #section-group-styles,
+  #section-sticker-ops
+) code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-recessed, #F2F4F7);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+}
+
+/* ── Shared Bencho Recessed Trays & Collapsible Bento Details ── */
+:is(#section-persona, #section-group-styles, #section-sticker-ops) .lg-inset-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+}
+
+:is(#section-persona, #section-voice-tts) details.ts-details-bento {
+  margin-top: 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+  overflow: hidden;
+}
+
+:is(#section-persona, #section-voice-tts) details.ts-details-bento > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: background-color 140ms ease;
+}
+
+:is(#section-persona, #section-voice-tts) details.ts-details-bento > summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(#section-persona, #section-voice-tts) details.ts-details-bento > summary:hover {
+  background: var(--bg-hover, #F8F9FB);
+}
+
+:is(#section-persona, #section-voice-tts) details.ts-details-bento > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1.8px solid var(--text-muted);
+  border-bottom: 1.8px solid var(--text-muted);
+  transform: rotate(45deg);
+  transition: transform 200ms var(--ease-spring);
+  flex-shrink: 0;
+}
+
+:is(#section-persona, #section-voice-tts) details.ts-details-bento[open] > summary {
+  background: var(--bg-subtle, #FAFAFC);
+}
+
+:is(#section-persona, #section-voice-tts) details.ts-details-bento[open] > summary::after {
+  transform: rotate(225deg);
+}
+
+:is(#section-persona, #section-voice-tts) details.ts-details-bento > .ts-details-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-subtle, #FAFAFC);
+}
+
+:is(#section-persona, #section-voice-tts) .ts-details-summary-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+/* ── Persona Selector Grid (#section-persona) ── */
+#section-persona h3 {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+  letter-spacing: -0.015em;
+}
+
+#section-persona .ts-persona-grid-tray {
+  margin: 8px 0 12px;
+}
+
+#section-persona .persona-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(242px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+#section-persona .persona-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 180ms ease, transform 200ms var(--ease-spring);
+}
+
+#section-persona .persona-item:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-canvas);
+  transform: translateY(-1.5px);
+  box-shadow: 0 8px 18px -10px rgba(15, 23, 42, 0.14);
+}
+
+#section-persona .persona-item.active {
+  border-color: var(--ln-border-selected);
+  background: var(--ln-seg-active-bg);
+  box-shadow: 0 0 0 1px #111827, 0 8px 18px -10px rgba(15, 23, 42, 0.20);
+}
+
+#section-persona .persona-item.editing:not(.active) {
+  border-color: var(--tone-blue);
+  background: var(--bg-subtle);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25);
+}
+
+#section-persona .persona-item-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+#section-persona .persona-item-head strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+#section-persona .persona-item small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#section-persona .persona-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tone-green-soft, #ECFDF5);
+  color: var(--tone-green-fg, #047857);
+}
+
+#section-persona .persona-badge.warn {
+  background: var(--tone-amber-soft, #FFFBEB);
+  color: var(--tone-amber-fg, #B45309);
+}
+
+#section-persona .persona-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+/* ── Flat Daylight Role Editor ── */
+#section-persona .role-editor-wrap {
+  position: relative;
+  border-radius: 12px;
+  border: 1px solid var(--border-control);
+  background: var(--bg-canvas);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  overflow: hidden;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+#section-persona .role-editor-wrap:focus-within {
+  border-color: var(--tone-blue);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+#section-persona .role-editor-backdrop,
+#section-persona textarea.role-editor {
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.7;
+  border-radius: 12px;
+}
+
+#section-persona textarea.role-editor {
+  border: 0;
+  color: var(--text-primary);
+  caret-color: var(--text-primary);
+}
+
+#section-persona textarea.role-editor:focus {
+  box-shadow: none;
+}
+
+#section-persona .role-filter-panel {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--tone-red-border);
+  background: var(--tone-red-soft);
+}
+
+#section-persona .role-filter-panel.is-info {
+  border-color: #BFDBFE;
+  background: var(--tone-blue-soft);
+}
+
+#section-persona .role-filter-item {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+}
+
+#section-persona .sm-entry-item,
+#section-persona .v20-row-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+}
+
+#section-persona .v20-stack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#section-persona textarea#simPromptText.code-area {
+  width: 100%;
+  min-height: 200px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.65;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-control);
+  border-radius: 10px;
+  color: var(--text-secondary);
+}
+
+#section-persona textarea#simPromptText.code-area.editing {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+/* ── Voice & TTS Studio (#section-voice-tts — Libraries.dev Voice Glow Stage) ── */
+#section-voice-tts.ts-voice-stage {
+  position: relative;
+  overflow: hidden;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: var(--bg-canvas);
+  box-shadow: var(--ring-card);
+}
+
+#section-voice-tts.ts-voice-stage > .ts-voice-glow-aura {
+  opacity: 0.24;
+  transform: scaleY(0.76);
+}
+
+#section-voice-tts.ts-voice-stage.is-voice-glow-active > .ts-voice-glow-aura {
+  opacity: 0.94;
+  transform: scaleY(1.18);
+}
+
+#section-voice-tts > .ts-voice-stage-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#section-voice-tts .ts-voice-audition-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+#section-voice-tts .ts-voice-audition-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#section-voice-tts .ts-voice-eq-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  box-shadow: var(--ring-card);
+  flex-shrink: 0;
+}
+
+#section-voice-tts .ts-eq-bars .ts-eq-bar:nth-child(1) { height: 7px; }
+#section-voice-tts .ts-eq-bars .ts-eq-bar:nth-child(2) { height: 12px; }
+#section-voice-tts .ts-eq-bars .ts-eq-bar:nth-child(3) { height: 17px; }
+#section-voice-tts .ts-eq-bars .ts-eq-bar:nth-child(4) { height: 11px; }
+#section-voice-tts .ts-eq-bars .ts-eq-bar:nth-child(5) { height: 19px; }
+#section-voice-tts .ts-eq-bars .ts-eq-bar:nth-child(6) { height: 13px; }
+#section-voice-tts .ts-eq-bars .ts-eq-bar:nth-child(7) { height: 8px; }
+
+#section-voice-tts .setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+#section-voice-tts .setting-row-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+#section-voice-tts .setting-row-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+#section-voice-tts :is(
+  #v2TtsEdgePanel,
+  #v2TtsDoubaoPanel,
+  #v2TtsGeminiPanel,
+  #v2TtsGoogleCloudPanel,
+  #v2TtsBreezePanel,
+  #v2TtsFishPanel,
+  #v2TtsOpenaiPanel,
+  #v2TtsGptPanel
+) {
+  margin-top: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+}
+
+#section-voice-tts :is(
+  #v2TtsEdgePanel,
+  #v2TtsDoubaoPanel,
+  #v2TtsGeminiPanel,
+  #v2TtsGoogleCloudPanel,
+  #v2TtsBreezePanel,
+  #v2TtsFishPanel,
+  #v2TtsOpenaiPanel,
+  #v2TtsGptPanel
+) > .row + .row {
+  margin-top: 10px;
+}
+
+#section-voice-tts .ts-tts-sliders-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px 16px;
+  margin-top: 10px;
+}
+
+#section-voice-tts .ts-tts-sliders-grid .wake-slider-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  box-shadow: var(--ring-card);
+}
+
+#section-voice-tts .wake-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+}
+
+#section-voice-tts :is(#v2TtsRateVal, #v2TtsPitchVal) {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+:is(#section-voice-tts, #section-sticker-ops) input[type="range"].lg-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg-muted);
+  accent-color: var(--btn-primary-bg);
+  cursor: pointer;
+}
+
+:is(#section-voice-tts, #section-sticker-ops) input[type="range"].lg-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg-canvas);
+  border: 2px solid var(--btn-primary-bg);
+  box-shadow: var(--shadow-sm);
+}
+
+:is(#section-voice-tts, #section-sticker-ops) input[type="range"].lg-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg-canvas);
+  border: 2px solid var(--btn-primary-bg);
+  box-shadow: var(--shadow-sm);
+}
+
+#section-voice-tts .btn-secondary {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-control);
+  color: var(--text-primary);
+}
+
+#section-voice-tts .btn-secondary:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+#section-voice-tts #v2TtsPreviewAudio {
+  width: 100%;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+}
+
+/* ── Group Styles (#section-group-styles) ── */
+#section-group-styles .ts-gs-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+#section-group-styles .mem-filter-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--ln-surface-hover);
+  border: 1px solid var(--border-hairline);
+  width: fit-content;
+  max-width: 100%;
+}
+
+#section-group-styles .mem-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 550;
+  box-shadow: none;
+}
+
+#section-group-styles .mem-filter-pill:hover {
+  background: var(--ln-seg-active-bg);
+  color: var(--text-primary);
+}
+
+#section-group-styles .mem-filter-pill.is-active {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-weight: 600;
+}
+
+#section-group-styles .mem-fact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+/* ── Sticker Ops & Visual Manager (#section-sticker-ops) ── */
+#section-sticker-ops .ts-sticker-divider {
+  border: 0;
+  border-top: 1px solid var(--border-hairline);
+  margin: 16px 0;
+}
+
+#section-sticker-ops .ts-kaomoji-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+#section-sticker-ops .ts-kaomoji-controls {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+}
+
+#section-sticker-ops #officialStickerPacksBox {
+  margin-top: 14px;
+  padding: 14px;
+}
+
+#section-sticker-ops #officialStickerPacksGrid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr)) !important;
+  gap: 10px !important;
+}
+
+#section-sticker-ops #officialStickerPacksGrid .official-pack-card {
+  background: var(--bg-canvas) !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  padding: 13px 14px !important;
+  box-shadow: var(--ring-card);
+  transition: box-shadow 180ms ease, transform 180ms var(--ease-spring);
+}
+
+#section-sticker-ops #officialStickerPacksGrid .official-pack-card:hover {
+  box-shadow: var(--ring-card-hover);
+  transform: translateY(-1.5px);
+}
+
+#section-sticker-ops .ts-sticker-upload-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#section-sticker-ops #stickerDropZone {
+  padding: 16px !important;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-canvas);
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+#section-sticker-ops #stickerDropZone:hover {
+  border-color: var(--tone-blue);
+  background: var(--tone-blue-soft);
+  color: var(--text-primary);
+}
+
+#section-sticker-ops #stickerOpsResult.tool-log-table {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+}
+
+#section-sticker-ops .ts-sticker-filter-tray {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+#section-sticker-ops #stickerBatchBar {
+  padding: 9px 12px !important;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  box-shadow: none;
+}
+
+#section-sticker-ops :is(#stickerManageStats, #stickerSelCount, #kaomojiProbHint) {
+  font-variant-numeric: tabular-nums;
+}
+
+#section-sticker-ops #stickerManageGrid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(172px, 100%), 1fr)) !important;
+  gap: 12px !important;
+}
+
+#section-sticker-ops #stickerManageGrid .sticker-mgr-card {
+  background: var(--bg-canvas) !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  padding: 10px !important;
+  box-shadow: var(--ring-card);
+  transition: box-shadow 180ms ease, transform 180ms var(--ease-spring), background-color 140ms ease;
+}
+
+#section-sticker-ops #stickerManageGrid .sticker-mgr-card:hover {
+  box-shadow: var(--ring-card-hover);
+  transform: translateY(-1.5px);
+}
+
+#section-sticker-ops #stickerManageGrid .sticker-mgr-card.is-selected {
+  background: var(--bg-subtle) !important;
+  box-shadow: 0 0 0 1.5px #111827, 0 8px 18px -10px rgba(15, 23, 42, 0.18) !important;
+}
+
+#section-sticker-ops #stickerManagePager {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Focus & Responsive Guardrails ── */
+:is(
+  #personaMainTabs,
+  #section-persona,
+  #section-voice-tts,
+  #section-group-styles,
+  #section-sticker-ops
+) :is(button, summary, a):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  :is(
+    #section-persona,
+    #section-voice-tts,
+    #section-group-styles,
+    #section-sticker-ops
+  ) {
+    padding: 16px;
+  }
+  #section-voice-tts :is(
+    #v2TtsEdgePanel,
+    #v2TtsDoubaoPanel,
+    #v2TtsGeminiPanel,
+    #v2TtsGoogleCloudPanel,
+    #v2TtsBreezePanel,
+    #v2TtsFishPanel,
+    #v2TtsOpenaiPanel,
+    #v2TtsGptPanel
+  ) > .row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 640px) {
+  #section-persona .persona-list,
+  #section-sticker-ops #officialStickerPacksGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #section-sticker-ops #stickerManageGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    #section-persona,
+    #section-voice-tts,
+    #section-group-styles,
+    #section-sticker-ops
+  ) * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+}

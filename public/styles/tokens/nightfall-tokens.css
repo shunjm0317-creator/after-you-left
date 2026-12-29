@@ -1,0 +1,11 @@
+/* ============================================================================
+ * Nightfall Dark Theme Tokens — Reserved Slot (public/styles/tokens/nightfall-tokens.css)
+ *
+ * 二期深色模式（Nightfall）独立变量槽位：
+ * 当 html[data-theme="dark"] 启用时，仅在此文件覆写语义变量，
+ * layout / components / views 全站零硬编码色值即可自动切换。
+ * ============================================================================ */
+
+@layer tokens {
+  /* Phase E: populate html[data-theme="dark"] tokens here when Daylight layout is finalized. */
+}

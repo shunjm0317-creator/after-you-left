@@ -1,0 +1,203 @@
+<section id="section-silent" data-page="overview" class="card span-all ts-bento-card">
+      <div class="wake-monitor-head">
+        <div class="silent-head-info" title="开启后所有群聊立即暂停自动回复，仅主人私聊与管理员指令可用。">
+          <h2 class="ts-bento-title">全局静默总闸</h2>
+          <p class="ts-bento-sub">暂停全部群聊自动接话，保留主人私聊</p>
+        </div>
+        <div class="silent-ctrl-row">
+          <span class="silent-state-label" id="silentStateText">正常接话</span>
+          <label class="v2-switch" title="切换静默模式"><input type="checkbox" role="switch" id="silentToggle" aria-label="切换静默模式"><span></span></label>
+          <button id="silentOn" class="small" hidden>开启静默</button>
+          <button id="silentOff" class="small" hidden>恢复正常</button>
+        </div>
+      </div>
+    </section>
+
+<section id="section-engine" data-page="overview" class="card span-all ts-bento-shell">
+      <div class="ts-grid-2-asymm">
+        <!-- 左卡：基座模型与思考强度 -->
+        <div class="ts-bento-card ms-left-card">
+          <div class="ts-bento-head u-mb-0">
+            <div class="u-inline-flex u-items-center u-gap-8 u-wrap u-minw-0">
+              <h2 id="engineSectionTitle" class="ts-bento-title">基座模型与思考强度</h2>
+              <span class="ts-pill is-blue" title="当前推理引擎提供方"><span id="dshProviderText">客户端引擎</span></span>
+            </div>
+            <div class="ts-bento-head-actions">
+              <select id="msScopeSelect" class="ts-scope-select" aria-label="选择模型生效范围">
+                <option value="">全局默认</option>
+              </select>
+              <button id="msScopeResetGlobal" type="button" class="small" hidden>恢复跟随全局</button>
+              <button id="dshModelRefresh" type="button" class="ms-icon-btn" title="刷新模型库" aria-label="刷新模型库"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+            </div>
+          </div>
+
+          <!-- 原左侧范围栏与兼容信息隐藏挂载，保持 100% DOM ID 向后兼容 -->
+          <div hidden aria-hidden="true">
+            <span id="msScopeCount">0 个聊天</span>
+            <div id="msScopeTargetList" class="ms-scope-list" role="listbox" aria-label="群聊与私聊列表"></div>
+            <span class="ms-scope-current-name" id="msScopeActiveBadge">全局默认</span>
+            <span id="dshModelText">读取中…</span>
+            <span id="msActiveEffortChip">思考：—</span>
+            <div class="ms-vendor-tabs ms-vendor-sidebar" id="msVendorTabs">
+              <button type="button" data-ms-vendor="all" class="active">全部</button>
+              <button type="button" data-ms-vendor="gemini"><img class="ms-vendor-logo" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cdefs%3E%3CclipPath%20id%3D%22g%22%3E%3Cpath%20d%3D%22M12%201C12.35%206.8%2017.2%2011.65%2023%2012C17.2%2012.35%2012.35%2017.2%2012%2023C11.65%2017.2%206.8%2012.35%201%2012C6.8%2011.65%2011.65%206.8%2012%201Z%22%2F%3E%3C%2FclipPath%3E%3CradialGradient%20id%3D%22gr%22%20cx%3D%22.5%22%20cy%3D%22.08%22%20r%3D%22.65%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23EA4335%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23EA4335%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22gy%22%20cx%3D%22.08%22%20cy%3D%22.5%22%20r%3D%22.65%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23FBBC04%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23FBBC04%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22gg%22%20cx%3D%22.5%22%20cy%3D%22.92%22%20r%3D%22.65%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%2334A853%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2334A853%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22gb%22%20cx%3D%22.92%22%20cy%3D%22.5%22%20r%3D%22.65%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234285F4%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234285F4%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Cg%20clip-path%3D%22url(%23g)%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22%234285F4%22%2F%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22url(%23gy)%22%2F%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22url(%23gg)%22%2F%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22url(%23gr)%22%2F%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22url(%23gb)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" alt="" aria-hidden="true"><span>Gemini</span></button>
+              <button type="button" data-ms-vendor="claude"><img class="ms-vendor-logo" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23D97757%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M12%202.2V8.2M12%2015.8V21.8M2.2%2012H8.2M15.8%2012H21.8M5.1%205.1L9.3%209.3M14.7%2014.7L18.9%2018.9M18.9%205.1L14.7%209.3M9.3%2014.7L5.1%2018.9M8.3%203.1L10.5%208.5M13.5%2015.5L15.7%2020.9M20.9%208.3L15.5%2010.5M8.5%2013.5L3.1%2015.7M15.7%203.1L13.5%208.5M10.5%2015.5L8.3%2020.9M20.9%2015.7L15.5%2013.5M8.5%2010.5L3.1%208.3%22%2F%3E%3C%2Fsvg%3E" alt="" aria-hidden="true"><span>Claude</span></button>
+              <button type="button" data-ms-vendor="other">◎ 其他</button>
+            </div>
+          </div>
+
+          <div class="ts-recessed-tray ms-model-tray">
+            <div id="msModelGrid" class="ms-model-rows" role="radiogroup" aria-label="选择基座模型"><div class="skeleton-list" aria-hidden="true"><div class="skeleton-line is-tall is-full"></div><div class="skeleton-line is-mid"></div></div></div>
+          </div>
+
+          <div class="ms-effort-row">
+            <div class="ms-step-title"><span>思考强度</span></div>
+            <div id="msEffortTrack" class="ms-effort-track" role="radiogroup" aria-label="选择思考程度"></div>
+            <div class="meta u-m-0 ms-effort-hint">
+              <span class="meta u-m-0" id="dshEffortMsg"></span>
+              <span id="msEffortSupportHint"></span>
+            </div>
+          </div>
+
+          <input type="hidden" id="dshModelSelect" value="">
+          <input type="hidden" id="dshEffortSelect" value="">
+
+          <div class="ms-save-row u-flex u-items-center u-wrap u-gap-8">
+            <button id="dshEffortSave" type="button" class="primary" hidden>应用全局模型与思考程度</button>
+            <span class="meta u-m-0 u-text-11" id="dshEffortNote" style="opacity:0.82"></span>
+            <span class="meta u-m-0 u-text-11" id="dshEffortSideEffect"></span>
+          </div>
+        </div>
+
+        <!-- 右卡：底层推理引擎与备用 API -->
+        <div class="ts-bento-card ms-right-card">
+          <div class="u-flex u-flex-col u-gap-8">
+            <div class="ts-bento-head u-mb-0 u-nowrap">
+              <h2 class="ts-bento-title u-nowrap-text">底层推理引擎与备用 API</h2>
+              <button type="button" class="small primary u-shrink-0" id="obSaveAgyBinBtn">检测并保存</button>
+            </div>
+            <span class="ts-pill is-neutral ms-route-code-pill" title="当前合成路由 ID"><code class="u-p-0" id="msResolvedIdPreview" style="background:transparent;font-size:inherit">—</code></span>
+          </div>
+
+          <div class="ts-inset-list">
+            <div class="ts-inset-row">
+              <div class="ts-inset-row-meta">
+                <strong>主推理路由</strong>
+                <span id="obAgyBinStatus">检测中…</span>
+              </div>
+              <span class="ts-pill is-green">热同步</span>
+            </div>
+            <label class="ts-inset-row u-pointer" id="obQuotaFallbackToggleRow" for="obAutoFallbackOnQuota">
+              <div class="ts-inset-row-meta">
+                <strong>429 配额自动降级</strong>
+                <span>反重力限流或额度耗尽时无感切换备用 API，冷却结束后自动恢复。</span>
+              </div>
+              <div class="setting-row-ctrl"><input type="checkbox" id="obAutoFallbackOnQuota"></div>
+            </label>
+            <label class="ts-inset-row u-pointer" for="obBotAgyHomeEnabled">
+              <div class="ts-inset-row-meta">
+                <strong>botAgyHome 目录隔离 (CLI)</strong>
+                <span>独立登录态与工作区，避免第三方插件与主目录串台。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看隔离机制详情" data-tip="重定向后台 agy 暖池进程的 HOME / .gemini，不再拉起桌面端安装的其它第三方 MCP 插件与 hooks.json，且后台会话轨迹不会写入主目录被重复索引。">?</span></span>
+              </div>
+              <div class="setting-row-ctrl"><input type="checkbox" id="obBotAgyHomeEnabled"></div>
+            </label>
+          </div>
+
+          <details class="ts-details-bento ms-engine-details u-mt-0" id="obAgyEngineDetails">
+            <summary><span class="u-inline-flex u-items-center u-gap-6"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>高级 · 切换推理引擎与 CLI 路径</span></summary>
+            <div class="ts-details-body u-flex u-flex-col u-gap-10">
+              <div class="ms-engine-select-row">
+                <label class="u-text-12 u-fw-600" for="obAgyBackendMode" style="color:var(--text-secondary)">引擎模式</label>
+                <select id="obAgyBackendMode" class="ms-engine-select">
+                  <option value="auto">自动（优先使用客户端内置引擎 · 免装 CLI）</option>
+                  <option value="client-ls">仅用反重力客户端内置引擎（纯客户端模式 · 无需 CLI）</option>
+                  <option value="agy-cli">仅用独立 agy CLI 命令行引擎（关掉客户端也可后台运行）</option>
+                  <option value="openai-compat">OpenAI 兼容 API（DeepSeek / OpenAI / 硅基流动 / Ollama）</option>
+                  <option value="gemini-api">Google Gemini 官方 API（AI Studio Key 直连）</option>
+                </select>
+              </div>
+              <div id="obCliPathRow" hidden>
+                <label class="u-block u-text-12 u-mb-4" for="obAgyBinInput">agy CLI 可执行路径（留空自动探测本机 <code>agy</code> / <code>agy.exe</code>）</label>
+                <input class="u-w-full" type="text" id="obAgyBinInput" placeholder="留空自动探测本机 agy / agy.exe">
+              </div>
+            </div>
+          </details>
+
+          <div id="obExternalApiBox" class="ts-recessed-tray ts-stack-8" hidden>
+            <div class="row u-wrap u-gap-8 u-items-center u-m-0" id="obFallbackProviderRow" hidden>
+              <label class="u-no-shrink" for="obFallbackProvider"><b>备用接管通道</b></label>
+              <select class="u-flex-1 u-minw-200" id="obFallbackProvider">
+                <option value="openai-compat">OpenAI 兼容 API（DeepSeek / OpenAI / 硅基流动 / Ollama）</option>
+                <option value="gemini-api">Google Gemini 官方 API（AI Studio Key 直连）</option>
+              </select>
+            </div>
+            <div id="obOpenaiFields" class="ts-stack-8">
+              <div class="row u-wrap u-gap-6 u-items-center u-m-0">
+                <span class="meta u-m-0">快捷预设：</span>
+                <button type="button" class="small" data-ext-preset="deepseek">DeepSeek</button>
+                <button type="button" class="small" data-ext-preset="openai">OpenAI</button>
+                <button type="button" class="small" data-ext-preset="siliconflow">硅基流动</button>
+                <button type="button" class="small" data-ext-preset="openrouter">OpenRouter</button>
+                <button type="button" class="small" data-ext-preset="ollama">本地 Ollama</button>
+              </div>
+              <div class="row u-wrap u-gap-8 u-items-center u-m-0">
+                <label class="u-no-shrink u-minw-74" for="obOpenaiBaseUrl">Base URL</label>
+                <input class="u-flex-1-min220" type="url" id="obOpenaiBaseUrl" placeholder="https://api.openai.com/v1（自动补齐 /chat/completions）">
+              </div>
+              <div class="row u-wrap u-gap-8 u-items-center u-m-0">
+                <label class="u-no-shrink u-minw-74" for="obOpenaiApiKey">API Key</label>
+                <input class="u-flex-1-min220" type="password" id="obOpenaiApiKey" autocomplete="new-password" placeholder="sk-...（不修改请留空，本地 Ollama 可免填）">
+                <label class="meta u-m-0 u-pointer u-inline-flex u-items-center u-gap-4"><input type="checkbox" class="u-keep-checkbox" id="obClearOpenaiKey"> 清空</label>
+              </div>
+              <div class="meta u-m-0" id="obOpenaiKeyBadge">尚未保存 API Key</div>
+              <div class="row u-wrap u-gap-8 u-items-center u-m-0">
+                <label class="u-no-shrink u-minw-74" for="obOpenaiModel">默认模型</label>
+                <input class="u-flex-1-min220" type="text" id="obOpenaiModel" placeholder="例如 deepseek-chat / gpt-4o-mini">
+              </div>
+            </div>
+            <div id="obGeminiFields" class="ts-stack-8" hidden>
+              <div class="row u-wrap u-gap-8 u-items-center u-m-0">
+                <label class="u-no-shrink u-minw-74" for="obGeminiBaseUrl">API 端点</label>
+                <input class="u-flex-1-min220" type="url" id="obGeminiBaseUrl" placeholder="https://generativelanguage.googleapis.com">
+              </div>
+              <div class="row u-wrap u-gap-8 u-items-center u-m-0">
+                <label class="u-no-shrink u-minw-74" for="obGeminiApiKey">API Key</label>
+                <input class="u-flex-1-min220" type="password" id="obGeminiApiKey" autocomplete="new-password" placeholder="AIza...（不修改请留空）">
+                <label class="meta u-m-0 u-pointer u-inline-flex u-items-center u-gap-4"><input type="checkbox" class="u-keep-checkbox" id="obClearGeminiKey"> 清空</label>
+              </div>
+              <div class="meta u-m-0" id="obGeminiKeyBadge">尚未保存 Gemini API Key</div>
+              <div class="row u-wrap u-gap-8 u-items-center u-m-0">
+                <label class="u-no-shrink u-minw-74" for="obGeminiModel">默认模型</label>
+                <input class="u-flex-1-min220" type="text" id="obGeminiModel" placeholder="例如 gemini-2.5-flash / gemini-2.5-pro">
+              </div>
+            </div>
+            <div class="row u-wrap u-gap-8 u-items-center u-justify-between u-m-0">
+              <label class="meta u-m-0 u-pointer u-inline-flex u-items-center u-gap-6"><input type="checkbox" class="u-keep-checkbox" id="obExtVisionEnabled" checked> 多模态看图</label>
+              <div class="u-flex u-items-center u-gap-8 u-wrap">
+                <button type="button" class="small" id="obTestExtApiBtn">测试 API 连通性</button>
+                <span class="meta u-m-0" id="obExtApiTestMsg"></span>
+              </div>
+            </div>
+            <div class="meta u-text-11" style="opacity:0.84">保留全部角色卡、世界书与猫的记忆，修改后点击右上「检测并保存」生效。</div>
+          </div>
+
+          <div id="obBotAgyHomeBox" class="ts-recessed-tray ts-stack-8" hidden>
+            <div class="row u-wrap u-gap-8 u-items-center u-m-0">
+              <label class="u-no-shrink" for="obBotAgyHomeInput">隔离目录路径</label>
+              <input class="u-flex-1-min220" type="text" id="obBotAgyHomeInput" placeholder="留空默认使用数据目录下的 bot-agy-home">
+            </div>
+            <div class="meta u-m-0" id="obBotAgyHomeCredStatus">正在检测隔离目录登录凭据状态…</div>
+            <div class="row u-wrap u-gap-6 u-items-center u-m-0">
+              <button type="button" class="small" id="obSyncBotHomeCredsBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>同步凭据</button>
+              <button type="button" class="small" id="obLaunchBotHomeLoginBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.9 12.1 9.1-9.1M17 6l2.5 2.5M14.5 8.5 17 11"/></svg>引导登录</button>
+              <button type="button" class="small ts-copy-btn" id="obCopyBotHomeLoginCmdBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4.5" width="12" height="16" rx="2.2"/><path d="M9 4.5V3.4h6v1.1M9 10h6M9 14h4"/></svg>复制命令</button>
+            </div>
+            <div class="ob-copy-box" id="obBotAgyHomeCmdWrap">
+              <code class="u-fw-500" id="obBotAgyHomeLoginCmd" style="font-size:11.5px">agy login</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+<div class="overview-footnote span-all" id="overviewFootnote" data-page="overview" hidden><span id="accessSummary">正在读取访问范围…</span><button class="text-button" data-view="channels" data-target="section-sessions">管理访问范围 →</button></div>

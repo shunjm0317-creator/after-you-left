@@ -1,0 +1,425 @@
+<section id="section-voice-tts" data-page="persona" data-persona-panel="voice" class="card span-all ts-bento-card ts-voice-stage ts-voice-glow-host">
+      <div class="ts-voice-glow-aura" aria-hidden="true"></div>
+      <div class="ts-voice-stage-inner">
+        <div>
+          <div class="bili-section-head">
+            <h2><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>声线与语音 (TTS · Voice Glow)</h2>
+            <span class="pill" id="v2TtsStatusPill"><span class="lg-status-dot is-idle" aria-hidden="true"></span>未启用 · Edge-TTS</span>
+          </div>
+          <p class="meta u-mt-4 u-mb-0">为角色配置合成声线并在线试听，播放试听时自动唤醒声波辉光舞台。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看支持引擎" data-tip="默认内置免费 Edge-TTS，同时支持火山豆包、Fish Audio Drama 3、Gemini 3.8 TTS、Google Cloud、BreezeBlue 与本地 GPT-SoVITS。">?</span></p>
+        </div>
+
+        <div class="setting-list ts-inset-list">
+          <label class="setting-row ts-inset-row u-pointer">
+            <div class="setting-row-info ts-inset-row-meta">
+              <strong class="setting-row-title">启用 AI 语音条合成（<code>qq_speak</code>）</strong>
+              <span class="setting-row-desc">开启后允许猫猫把口语短句直接念成 QQ 语音条发出（零 Python 依赖，默认 Edge-TTS 开箱即用）。</span>
+            </div>
+            <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="v2TtsEnabled"></div>
+          </label>
+          <div class="ts-inset-row">
+            <div class="ts-inset-row-meta">
+              <label class="u-m-0 u-text-125 u-fw-600" for="v2TtsEngine" style="color:var(--text-primary)">语音合成引擎</label>
+              <span>按需切换免 Key 默认引擎或高拟真云端 / 本地克隆音色</span>
+            </div>
+            <select class="u-minw-220" style="flex:0 1 360px" id="v2TtsEngine">
+              <option value="edge">Edge-TTS（免费免 Key · 推荐默认）</option>
+              <option value="doubao">豆包语音 · 火山引擎（高拟真情感 · 需 Key）</option>
+              <option value="system">系统自带语音（Windows / macOS 离线兜底）</option>
+              <option value="gemini">Gemini 3.8 Flash TTS（高拟真情感 · 需 Key）</option>
+              <option value="googlecloud">Google Cloud TTS（独立配额 · 普通话/粤语 · 需 Key）</option>
+              <option value="breeze">BreezeBlue 云端语音（原生 xi-api-key · breeze-tts-2）</option>
+              <option value="fish">Fish Audio · Drama 3（官方高表现力 · 需 Key）</option>
+              <option value="openai">OpenAI 兼容 TTS（硅基流动 / 中转）</option>
+              <option value="gptsovits">本地 GPT-SoVITS / CosyVoice（HTTP 克隆音色）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ts-recessed-tray ts-voice-audition-tray">
+          <div class="ts-voice-audition-bar">
+            <div class="ts-voice-eq-wrap" aria-hidden="true" title="声波均衡器（播放试听时自动跳动并触发底部 Voice Glow 呼吸光晕）">
+              <div class="ts-eq-bars">
+                <span class="ts-eq-bar"></span>
+                <span class="ts-eq-bar"></span>
+                <span class="ts-eq-bar"></span>
+                <span class="ts-eq-bar"></span>
+                <span class="ts-eq-bar"></span>
+                <span class="ts-eq-bar"></span>
+                <span class="ts-eq-bar"></span>
+              </div>
+            </div>
+            <input class="u-flex-1-min220" type="text" id="v2TtsPreviewText" value="主人好呀，这是一条测试语音，听起来自然吗？" placeholder="输入试听文本…">
+            <button type="button" class="btn-secondary" id="v2TtsPreviewBtn">网页试听</button>
+            <button type="button" class="primary" id="v2TtsSaveBtn">保存语音设置</button>
+          </div>
+          <audio id="v2TtsPreviewAudio" controls hidden></audio>
+          <div id="v2TtsMsg" class="meta"></div>
+        </div>
+
+        <div id="v2TtsEdgePanel" class="ts-recessed-tray">
+          <div class="row">
+            <label class="u-flex-1">Edge-TTS 音色</label>
+            <select class="u-flex-2" id="v2TtsEdgeVoice">
+              <option value="zh-CN-XiaoyiNeural">晓伊 · 活泼少女（推荐默认）</option>
+              <option value="zh-CN-XiaoxiaoNeural">晓晓 · 温暖自然</option>
+              <option value="zh-CN-YunxiNeural">云希 · 阳光少年</option>
+              <option value="zh-CN-YunyangNeural">云扬 · 沉稳播音</option>
+              <option value="zh-CN-liaoning-XiaobeiNeural">晓北 · 东北幽默</option>
+              <option value="zh-CN-shaanxi-XiaoniNeural">晓妮 · 陕西特色</option>
+              <option value="zh-TW-HsiaoChenNeural">晓臻 · 台湾软萌</option>
+            </select>
+          </div>
+          <div class="wake-slider-bar ts-tts-sliders-grid">
+            <div class="wake-slider-item">
+              <div class="wake-slider-head">
+                <label class="u-m-0-bold" for="v2TtsRate">语速调节</label>
+                <strong class="u-accent" id="v2TtsRateVal">+0%</strong>
+              </div>
+              <input type="range" id="v2TtsRate" class="lg-slider" min="-50" max="100" step="5" value="0">
+              <div class="meta u-sub-note">慢速 -50% ← 标准 +0% → 快速 +100%</div>
+            </div>
+            <div class="wake-slider-item">
+              <div class="wake-slider-head">
+                <label class="u-m-0-bold" for="v2TtsPitch">音调高低</label>
+                <strong class="u-accent" id="v2TtsPitchVal">+0Hz</strong>
+              </div>
+              <input type="range" id="v2TtsPitch" class="lg-slider" min="-50" max="50" step="2" value="0">
+              <div class="meta u-sub-note">低沉 -50Hz ← 标准 +0Hz → 清脆 +50Hz</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="v2TtsDoubaoPanel" class="ts-recessed-tray" hidden>
+          <div class="row">
+            <label class="u-flex-1">火山语音 API Key</label><input class="u-flex-2" type="password" id="v2TtsDoubaoKey" placeholder="语音技术 → 设置 → API Key（与方舟 Key 不通用）">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">常用音色预设</label>
+            <select class="u-flex-2" id="v2TtsDoubaoVoicePreset">
+              <option value="zh_female_vv_uranus_bigtts">Vivi 2.0 · 自然通用女声（推荐默认）</option>
+              <option value="zh_female_sajiaoxuemei_uranus_bigtts">撒娇学妹 2.0 · 角色扮演</option>
+              <option value="zh_female_qiaopinv_uranus_bigtts">俏皮女声 2.0 · 灵动活泼</option>
+              <option value="zh_female_kailangjiejie_uranus_bigtts">开朗姐姐 2.0 · 亲和热情</option>
+              <option value="zh_female_qinqienv_uranus_bigtts">亲切女声 2.0 · 温柔自然</option>
+              <option value="zh_female_gufengshaoyu_uranus_bigtts">古风少御 2.0 · 角色扮演</option>
+              <option value="zh_female_xiaohe_uranus_bigtts">小何 2.0 · 清新女声</option>
+              <option value="zh_female_shuangkuaisisi_moon_bigtts">爽快思思 1.0 · 清脆口语</option>
+              <option value="zh_male_yangguangqingnian_moon_bigtts">阳光青年 1.0 · 少年音</option>
+            </select>
+          </div>
+          <div class="row">
+            <label class="u-flex-1">音色 ID（可填自定义）</label><input class="u-flex-2" type="text" id="v2TtsDoubaoVoice" value="zh_female_vv_uranus_bigtts">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">资源版本（留空自动匹配）</label><input class="u-flex-1" type="text" id="v2TtsDoubaoResourceId" placeholder="自动：uranus走2.0 / 其余走1.0">
+            <label class="u-flex-1">语速倍率</label><input class="u-w-90" type="number" id="v2TtsDoubaoSpeed" min="0.5" max="2.0" step="0.1" value="1.0">
+          </div>
+        </div>
+
+        <div id="v2TtsGeminiPanel" class="ts-recessed-tray" hidden>
+          <div class="row">
+            <label class="u-flex-1">Gemini API Key</label><input class="u-flex-2" type="password" id="v2TtsGeminiKey" placeholder="输入 Gemini API Key（留空保留已存）">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">Base URL（可留空）</label><input class="u-flex-2" type="text" id="v2TtsGeminiBaseUrl" placeholder="https://generativelanguage.googleapis.com">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">TTS 模型</label>
+            <select class="u-flex-2" id="v2TtsGeminiModel">
+              <option value="gemini-3.8-flash-lite-tts">Gemini 3.8 Flash-Lite TTS（极速低成本 · 推荐默认）</option>
+              <option value="gemini-3.8-flash-tts">Gemini 3.8 Flash TTS（旗舰高表现力）</option>
+            </select>
+          </div>
+          <div class="row">
+            <label class="u-flex-1">常用音色预设</label>
+            <select class="u-flex-2" id="v2TtsGeminiVoicePreset">
+              <option value="Kore">Kore · 坚定清亮（推荐默认）</option>
+              <option value="Leda">Leda · 青春少女</option>
+              <option value="Aoede">Aoede · 轻快微风</option>
+              <option value="Zephyr">Zephyr · 明快清澈</option>
+              <option value="Puck">Puck · 活泼元气</option>
+              <option value="Sulafat">Sulafat · 温暖亲切</option>
+              <option value="Vindemiatrix">Vindemiatrix · 温柔轻柔</option>
+              <option value="Achernar">Achernar · 柔和细腻</option>
+              <option value="Callirrhoe">Callirrhoe · 随性自然</option>
+              <option value="Autonoe">Autonoe · 明亮爽朗</option>
+              <option value="Despina">Despina · 丝滑顺耳</option>
+              <option value="Sadachbia">Sadachbia · 灵动生动</option>
+              <option value="Fenrir">Fenrir · 热情张力</option>
+              <option value="Charon">Charon · 沉稳知性</option>
+              <option value="Orus">Orus · 稳重有力</option>
+              <option value="Enceladus">Enceladus · 气声低沉</option>
+            </select>
+          </div>
+          <div class="row">
+            <label class="u-flex-1">音色 Name/ID（可填自定义）</label><input class="u-flex-2" type="text" id="v2TtsGeminiVoice" value="Kore" placeholder="选择上方预设或粘贴 voice_... 自定义音色 ID">
+          </div>
+        </div>
+
+        <div id="v2TtsGoogleCloudPanel" class="ts-recessed-tray" hidden>
+          <div class="row">
+            <label class="u-flex-1">Google Cloud API Key</label><input class="u-flex-2" type="password" id="v2TtsGcKey" placeholder="输入 Google Cloud Text-to-Speech API Key（留空保留已存）">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">Base URL（可留空）</label><input class="u-flex-2" type="text" id="v2TtsGcBaseUrl" placeholder="https://texttospeech.googleapis.com">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">常用音色预设</label>
+            <select class="u-flex-2" id="v2TtsGcVoicePreset">
+              <optgroup label="普通话 (cmn-CN · Wavenet)">
+                <option value="cmn-CN-Wavenet-A" data-lang="cmn-CN">cmn-CN-Wavenet-A · 普通话女声 A（推荐默认）</option>
+                <option value="cmn-CN-Wavenet-D" data-lang="cmn-CN">cmn-CN-Wavenet-D · 普通话女声 D（清晰自然）</option>
+                <option value="cmn-CN-Wavenet-B" data-lang="cmn-CN">cmn-CN-Wavenet-B · 普通话男声 B</option>
+                <option value="cmn-CN-Wavenet-C" data-lang="cmn-CN">cmn-CN-Wavenet-C · 普通话男声 C</option>
+              </optgroup>
+              <optgroup label="普通话 (cmn-CN · Chirp3-HD 高清)">
+                <option value="cmn-CN-Chirp3-HD-Aoede" data-lang="cmn-CN">cmn-CN-Chirp3-HD-Aoede · 普通话高清女声 Aoede</option>
+                <option value="cmn-CN-Chirp3-HD-Leda" data-lang="cmn-CN">cmn-CN-Chirp3-HD-Leda · 普通话高清少女 Leda</option>
+                <option value="cmn-CN-Chirp3-HD-Kore" data-lang="cmn-CN">cmn-CN-Chirp3-HD-Kore · 普通话高清女声 Kore</option>
+                <option value="cmn-CN-Chirp3-HD-Puck" data-lang="cmn-CN">cmn-CN-Chirp3-HD-Puck · 普通话高清男声 Puck</option>
+              </optgroup>
+              <optgroup label="台湾国语 (cmn-TW · Wavenet)">
+                <option value="cmn-TW-Wavenet-A" data-lang="cmn-TW">cmn-TW-Wavenet-A · 台湾国语女声 A</option>
+                <option value="cmn-TW-Wavenet-B" data-lang="cmn-TW">cmn-TW-Wavenet-B · 台湾国语男声 B</option>
+                <option value="cmn-TW-Wavenet-C" data-lang="cmn-TW">cmn-TW-Wavenet-C · 台湾国语男声 C</option>
+              </optgroup>
+              <optgroup label="粤语 (yue-HK · Standard)">
+                <option value="yue-HK-Standard-A" data-lang="yue-HK">yue-HK-Standard-A · 粤语女声 A</option>
+                <option value="yue-HK-Standard-C" data-lang="yue-HK">yue-HK-Standard-C · 粤语女声 C</option>
+                <option value="yue-HK-Standard-B" data-lang="yue-HK">yue-HK-Standard-B · 粤语男声 B</option>
+                <option value="yue-HK-Standard-D" data-lang="yue-HK">yue-HK-Standard-D · 粤语男声 D</option>
+              </optgroup>
+            </select>
+          </div>
+          <div class="row">
+            <label class="u-flex-1">音色 Name（可自定义）</label><input class="u-flex-2" type="text" id="v2TtsGcVoice" value="cmn-CN-Wavenet-A" placeholder="如 cmn-CN-Wavenet-A / yue-HK-Standard-A">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">语言代码</label><input class="u-flex-1" type="text" id="v2TtsGcLang" value="cmn-CN" placeholder="cmn-CN / cmn-TW / yue-HK">
+            <label class="u-flex-1">语速倍率 (0.25~4.0)</label><input class="u-w-90" type="number" id="v2TtsGcRate" min="0.25" max="4" step="0.05" value="1">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">音调半音 (-20~20)</label><input class="u-w-90" type="number" id="v2TtsGcPitch" min="-20" max="20" step="0.5" value="0">
+            <label class="u-flex-1">音量增益 dB (-96~16)</label><input class="u-w-90" type="number" id="v2TtsGcVolumeGain" min="-96" max="16" step="1" value="0">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">设备音效预设</label>
+            <select class="u-flex-2" id="v2TtsGcEffectsProfile">
+              <option value="">默认无音效预设</option>
+              <option value="headphone-class-device">headphone-class-device · 耳机听感优化（推荐）</option>
+              <option value="handset-class-device">handset-class-device · 手机外放听筒优化</option>
+              <option value="small-bluetooth-speaker-class-device">small-bluetooth-speaker-class-device · 小型音箱优化</option>
+              <option value="medium-bluetooth-speaker-class-device">medium-bluetooth-speaker-class-device · 中型音箱优化</option>
+            </select>
+          </div>
+          <div class="meta u-mt-4">注：Chirp3-HD 系列音色不支持调整音调（pitch），选用 Chirp3-HD 时插件会自动忽略 pitch 参数以免报错。</div>
+        </div>
+
+        <div id="v2TtsBreezePanel" class="ts-recessed-tray" hidden>
+          <div class="row">
+            <label class="u-flex-1">BreezeBlue API Key (xi-api-key)</label><input class="u-flex-2" type="password" id="v2TtsBreezeApiKey" placeholder="输入 brz_...（留空保持已存 Key）">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">音色 Voice ID *</label><input class="u-flex-2" type="text" id="v2TtsBreezeVoiceId" placeholder="必填，如 voc_8rsb3nhb7645">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">模型 Model ID</label><input class="u-flex-1" type="text" id="v2TtsBreezeModelId" value="breeze-tts-2" placeholder="breeze-tts-2 或 breeze-tts-2-multilingual">
+            <label style="flex:0 0 auto">输出格式</label>
+            <select id="v2TtsBreezeOutputFormat" style="width:100px">
+              <option value="mp3">mp3</option>
+              <option value="wav">wav</option>
+            </select>
+          </div>
+          <div class="row">
+            <label class="u-flex-1">指令引导强度 guidance_scale (1~10)</label><input class="u-w-90" type="number" id="v2TtsBreezeGuidanceScale" min="1" max="10" step="0.5" value="1">
+            <label class="u-inline-flex u-items-center u-gap-8 u-m-0 u-cursor-pointer u-text-125">
+              <span>音色增强 (use_speaker_boost)</span>
+              <input class="u-w-auto" type="checkbox" role="switch" id="v2TtsBreezeSpeakerBoost" checked>
+            </label>
+          </div>
+          <div class="row">
+            <label class="u-flex-1">自然语言表演指令（可选）</label><input class="u-flex-2" type="text" id="v2TtsBreezeInstructions" placeholder="如：Speak warmly and cheerfully like a playful friend">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">Base URL（可留空）</label><input class="u-flex-2" type="text" id="v2TtsBreezeBaseUrl" placeholder="默认 https://api.breeze.blue/v1">
+          </div>
+        </div>
+
+        <div id="v2TtsFishPanel" class="ts-recessed-tray" hidden>
+          <div class="row">
+            <label class="u-flex-1">Fish Audio API Key *</label><input class="u-flex-2" type="password" id="v2TtsFishKey" autocomplete="new-password" placeholder="输入 Fish Audio Bearer API Key（留空保持已存 Key）">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">音色 ID (reference_id) *</label><input class="u-flex-2" type="text" id="v2TtsFishVoice" maxlength="100" placeholder="必填：在 fish.audio 音色详情页复制 reference_id">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">默认语气指令（可选）</label><input class="u-flex-2" type="text" id="v2TtsFishInstructions" maxlength="300" placeholder="如：温柔带一点撒娇地小声说（自动包装为 [指令] 前缀）">
+          </div>
+          <div class="meta u-mt-4">官方 <code>drama-3</code> 模型直连 <code>api.fish.audio/v1/tts</code>，支持台词内联 <code>[笑]</code> 等舞台动作与 <code>&lt;whisper&gt;...&lt;/whisper&gt;</code>、<code>&lt;emphasis&gt;...&lt;/emphasis&gt;</code> 情绪标签（按 Fish Audio 账户 API 额度计费）。</div>
+        </div>
+
+        <div id="v2TtsOpenaiPanel" class="ts-recessed-tray" hidden>
+          <div class="row">
+            <label class="u-flex-1">Base URL</label><input class="u-flex-2" type="text" id="v2TtsOpenaiBaseUrl" placeholder="https://api.siliconflow.cn/v1">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">API Key</label><input class="u-flex-2" type="password" id="v2TtsOpenaiKey" placeholder="Bearer Key（留空保留已存）">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">模型</label><input class="u-flex-1" type="text" id="v2TtsOpenaiModel" value="tts-1">
+            <label class="u-flex-1">音色 Voice</label><input class="u-flex-1" type="text" id="v2TtsOpenaiVoice" value="alloy">
+          </div>
+        </div>
+
+        <div id="v2TtsGptPanel" class="ts-recessed-tray" hidden>
+          <div class="row">
+            <label class="u-flex-1">服务地址</label><input class="u-flex-2" type="text" id="v2TtsGptUrl" value="http://127.0.0.1:9880/tts">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">参考音频路径</label><input class="u-flex-2" type="text" id="v2TtsGptRefAudio" placeholder="本地或服务端参考 wav 路径">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">参考文本</label><input class="u-flex-2" type="text" id="v2TtsGptPromptText" placeholder="参考音频对应台词（可选）">
+          </div>
+          <div class="row">
+            <label class="u-flex-1">短句切分策略</label>
+            <select class="u-flex-2" id="v2TtsGptSplitMethod">
+              <option value="cut0" selected>cut0 · 整句直出不切分（推荐：防聊天短句吞尾音/停顿碎裂）</option>
+              <option value="cut1">cut1 · 凑齐四句切分</option>
+              <option value="cut2">cut2 · 凑满 50 字切分</option>
+              <option value="cut3">cut3 · 按中文句号切分</option>
+              <option value="cut4">cut4 · 按英文句号切分</option>
+              <option value="cut5">cut5 · 按全部标点符号切分</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ts-inset-list">
+          <label class="ts-inset-row u-pointer">
+            <div class="ts-inset-row-meta">
+              <strong>Edge-TTS 异常时回退系统语音</strong>
+              <span>免费网络语音超时或受限时，自动兜底调用本地系统语音合成。</span>
+            </div>
+            <input type="checkbox" role="switch" id="v2TtsFallbackSystem" checked>
+          </label>
+          <label class="ts-inset-row u-pointer">
+            <div class="ts-inset-row-meta">
+              <strong>合成彻底失败时降级改发文字</strong>
+              <span>保障对话不中断，语音不可用时自动以文字发出本轮内容。</span>
+            </div>
+            <input type="checkbox" role="switch" id="v2TtsFallbackText" checked>
+          </label>
+          <label class="ts-inset-row u-pointer">
+            <div class="ts-inset-row-meta">
+              <strong>严格角色音色保护</strong>
+              <span>禁止系统机械音兜底，未绑定专属声线的角色自动防串音降级为纯文字。</span>
+            </div>
+            <input type="checkbox" role="switch" id="v2TtsStrictRoleVoice">
+          </label>
+        </div>
+
+        <details class="ts-details-bento u-mt-0" id="v2TtsRoleBindingDetails">
+          <summary class="u-summary-title"><span class="ts-details-summary-main"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="10.5" r="5.5"/><circle cx="15.5" cy="13.5" r="4.8"/><path d="M7.5 11.8c.6.7 1.4.7 2 0"/></svg>角色专属声线绑定</span></summary>
+          <div class="ts-details-body">
+            <div class="meta">为不同角色卡绑定专属引擎与音色；开启「严格音色保护」后未绑定角色自动降级为纯文字防串音。</div>
+            <div class="row u-row-wrap-mt u-gap-8">
+              <input class="u-flex-1-min160" type="text" id="v2TtsRoleBindName" placeholder="角色卡名称（如 丰川祥子 / 哈基米）">
+              <select class="u-flex-1-min160" id="v2TtsRoleBindEngine">
+                <option value="">跟随全局引擎</option>
+                <option value="edge">Edge-TTS</option>
+                <option value="doubao">火山豆包</option>
+                <option value="gemini">Gemini TTS</option>
+                <option value="googlecloud">Google Cloud</option>
+                <option value="breeze">Breeze</option>
+                <option value="fish">Fish Audio (Drama 3)</option>
+                <option value="openai">OpenAI TTS</option>
+                <option value="gptsovits">GPT-SoVITS</option>
+              </select>
+              <input class="u-flex-1-min180" type="text" id="v2TtsRoleBindVoice" placeholder="专属音色 ID（Edge/豆包/Gemini/OpenAI 等）">
+            </div>
+            <div class="row u-row-wrap-mt u-gap-8">
+              <input class="u-flex-1-min180" type="text" id="v2TtsRoleBindGptRef" placeholder="GPT-SoVITS 专属参考音频路径（可选）">
+              <input class="u-flex-1-min180" type="text" id="v2TtsRoleBindGptPrompt" placeholder="GPT-SoVITS 参考文本（可选）">
+              <button type="button" class="small" id="v2TtsRoleBindAddBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>绑定/更新角色声线</button>
+            </div>
+            <div id="v2TtsRoleBindList" class="meta u-mt-6">当前尚未配置角色专属声线绑定。</div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+<section id="section-after-you-voice" data-page="persona" data-persona-panel="voice" class="card span-all ts-bento-card">
+        <div class="ts-bento-head">
+          <div>
+            <h2 class="ts-bento-title">BreezeBlue 日语语音增强</h2>
+            <p class="ts-bento-sub">原生直连优先避开代理 TLS 断连、固定日语参数、中译字幕与每 N 轮必语音节奏（<code>guidance_scale</code> 已统一合并至上方「声线与语音」面板）。</p>
+          </div>
+          <span class="pill g" id="ayVoiceStatusPill">已启用</span>
+        </div>
+        <div class="ts-inset-list">
+          <label class="ts-inset-row u-pointer" for="ayBvEnabled">
+            <div class="ts-inset-row-meta">
+              <strong>启用 BreezeBlue 定制增强</strong>
+              <span>总开关，关闭后 BreezeBlue 恢复原厂默认行为。</span>
+            </div>
+            <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayBvEnabled" checked></div>
+          </label>
+          <label class="ts-inset-row u-pointer" for="ayBvForceJa">
+            <div class="ts-inset-row-meta">
+              <strong>强制日语合成 (<code>language_code: "ja"</code>)</strong>
+              <span>向 BreezeBlue API 显式指定日语语言码，避免发音漂移。</span>
+            </div>
+            <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayBvForceJa" checked></div>
+          </label>
+          <label class="ts-inset-row u-pointer" for="ayBvDirectFetch">
+            <div class="ts-inset-row-meta">
+              <strong>优先原生直连（防代理 TLS 断连降级）</strong>
+              <span>优先直连 <code>api.breeze.blue</code>，仅在直连失败时回退系统代理。</span>
+            </div>
+            <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayBvDirectFetch" checked></div>
+          </label>
+          <label class="ts-inset-row u-pointer" for="ayBvStripSub">
+            <div class="ts-inset-row-meta">
+              <strong>语音中译字幕去标点 (<code>zhText</code>)</strong>
+              <span>发出语音条后自动补充发送 <code>zhText</code> 中译字幕，并剥离生硬标点。</span>
+            </div>
+            <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayBvStripSub" checked></div>
+          </label>
+          <div class="ts-inset-row">
+            <div class="ts-inset-row-meta">
+              <strong>每 N 轮必发一条语音（私聊与群聊）</strong>
+              <span>每个会话独立计数，默认每 <code>3</code> 轮自动触发一次强制语音条；填 <code>0</code> 关闭自动触发。</span>
+            </div>
+            <div class="setting-row-ctrl">
+              <input type="number" class="u-w-90" id="ayBvEveryN" min="0" max="20" step="1" value="3">
+            </div>
+          </div>
+        </div>
+      </section>
+
+<section id="section-after-you-breeze-accounts" data-page="persona" data-persona-panel="voice" class="card span-all ts-bento-card">
+        <div class="ts-bento-head">
+          <div>
+            <h2 class="ts-bento-title">Breeze 多账号池 &amp; 每日 400 积分窗口调出</h2>
+            <p class="ts-bento-sub">为多个 Google 一键登录账号分别绑定本机 Chrome / Edge 浏览器配置，一键调出未领窗口去 <code>breezeblue.ai</code> 领 400 积分，支持一键切换当前生效 API Key（不存任何密码）。</p>
+          </div>
+          <div class="ts-bento-head-actions">
+            <span class="pill" id="ayBreezeClaimPill">今日已领 0/0</span>
+            <button type="button" class="small" id="ayScanProfilesBtn">扫描本机浏览器配置</button>
+            <button type="button" class="small primary" id="ayOpenUnclaimedWinBtn">调出全部未领窗口</button>
+          </div>
+        </div>
+        <div id="ayBreezeProfilesHint" class="meta u-mb-8" style="display:none"></div>
+        <div class="ts-recessed-tray">
+          <div id="ayBreezeAccountsList" class="setting-list"></div>
+        </div>
+        <div class="row u-mt-12 u-gap-8 u-justify-between u-wrap">
+          <div class="row u-gap-8 u-wrap u-m-0">
+            <button type="button" class="small" id="ayAddBreezeAccBtn">+ 添加 Breeze 账号</button>
+            <button type="button" class="small" id="ayOpenAllWinBtn">调出全部账号窗口</button>
+            <button type="button" class="small" id="ayMarkAllClaimedBtn">全部标记今日已领</button>
+          </div>
+          <button type="button" class="small primary" id="aySaveAccountsBtn">保存多账号配置</button>
+        </div>
+      </section>

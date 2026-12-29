@@ -1,0 +1,75 @@
+<section id="section-live" data-page="live" class="card span-all ts-bento-card ts-border-beam">
+      <div class="ts-bento-head">
+        <div class="live-orb-head">
+          <canvas class="ts-thinking-orb" id="liveThinkingOrb" data-orb-mode="breathing" data-orb-color="#3B82F6" width="56" height="56" style="width:28px;height:28px" aria-hidden="true"></canvas>
+          <div class="live-orb-copy">
+            <h2 class="ts-bento-title">实时认知流</h2>
+            <p class="ts-bento-sub"><strong class="live-orb-state" id="liveOrbStateText">待机呼吸</strong></p>
+          </div>
+        </div>
+        <div class="ts-bento-head-actions">
+          <span id="liveConnBadge" class="live-conn-badge" role="status">未连接</span>
+          <div id="liveViewModeGroup" class="v2-main-tabs live-mode-switch" role="tablist" aria-label="实时围观显示模式">
+            <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-live-mode="simple"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>简洁围观</button>
+            <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-live-mode="debug"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="17" r="2.2"/></svg>调试详情</button>
+          </div>
+        </div>
+      </div>
+      <div class="live-toolbar u-gap-6">
+        <select class="u-w-auto" id="liveSessionFilter" style="min-width:118px;max-width:168px" aria-label="实时围观会话筛选">
+          <option value="">全部会话</option>
+        </select>
+        <span id="liveCurrentModel" class="live-model-chip" title="当前生效模型与思考强度">模型读取中…</span>
+        <span class="live-toolbar-spacer"></span>
+        <label class="live-autoscroll"><input type="checkbox" id="liveExpandThinking" checked> 展开思考</label>
+        <label class="live-autoscroll" title="自动将英文思考过程翻译为中文显示，取消勾选可瞬时切回英文原文"><input type="checkbox" id="liveTranslateThinking" checked> 思考中译</label>
+        <label class="live-autoscroll"><input type="checkbox" id="liveAutoScroll" checked> 锁定底部</label>
+        <button id="liveAbortBtn" type="button" class="small is-subtle-danger is-live-idle">中止</button>
+        <button id="liveClearBtn" type="button" class="small">清屏</button>
+      </div>
+      <div id="liveSessionChips" class="live-sessions-bar" aria-label="活跃 QQ 会话状态">
+        <span class="meta">暂无活跃会话，等待 QQ 消息或下方管理员插话…</span>
+      </div>
+      <div id="liveOutcomeBar" class="live-outcome-bar" role="group" aria-label="按决策结果筛选">
+        <button type="button" class="live-outcome-chip is-active" data-live-outcome="all">全部</button>
+        <button type="button" class="live-outcome-chip" data-live-outcome="spoke"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14.5a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>发言</button>
+        <button type="button" class="live-outcome-chip" data-live-outcome="silent"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 6 0"/><path d="M2 17c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 6 0"/></svg>潜水</button>
+        <button type="button" class="live-outcome-chip" data-live-outcome="error"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10.3 3.9-8.1 14a2 2 0 0 0 1.7 3h16.2a2 2 0 0 0 1.7-3l-8.1-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>异常</button>
+        <span id="liveOutcomeStats" class="live-outcome-stats">发言 0 · 潜水 0</span>
+      </div>
+      <div class="ts-recessed-tray live-stage-tray">
+        <div id="liveTimeline" class="live-timeline" data-view-mode="simple" aria-live="polite" aria-label="实时直播时间线">
+          <div id="liveEmptyState" class="empty-state">
+            <div class="empty-state-icon" aria-hidden="true"><svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg></div>
+            <strong>等待实时事件</strong>
+            <p>简洁围观聚焦触发消息、思考摘要与最终回复；排查底层调用可切至「调试详情」。</p>
+          </div>
+        </div>
+      </div>
+      <div class="live-inject-bar lg-imessage-composer">
+        <div class="live-inject-capsule">
+          <select id="liveInjectSelect" aria-label="选择插话目标会话">
+            <option value="">选择目标会话…</option>
+            <option value="__custom__">手动输入会话 key…</option>
+          </select>
+          <input type="text" id="liveInjectKey" placeholder="目标会话 key（如 qq:group:123456）" aria-label="插话目标会话 key" hidden>
+          <textarea id="liveInjectText" rows="1" placeholder="给这个群或好友发一句管理员插话指令（Enter 发送，Shift+Enter 换行）…" aria-label="管理员插话指令内容"></textarea>
+          <button id="liveInjectSend" type="button" class="small primary">发送插话</button>
+        </div>
+        <span class="meta live-inject-feedback" id="liveInjectMsg" role="status"></span>
+      </div>
+    </section>
+
+<section id="section-activity" data-page="live" class="span-all ts-bento-shell">
+      <details class="ts-details-bento live-activity-details">
+        <summary>
+          <span class="u-inline-flex u-items-center u-gap-8">
+            <h2 class="ts-bento-title">活动日志</h2>
+            <span class="ts-pill is-neutral">运行明细</span>
+          </span>
+        </summary>
+        <div class="ts-details-body">
+          <pre id="activity">（空）</pre>
+        </div>
+      </details>
+    </section>

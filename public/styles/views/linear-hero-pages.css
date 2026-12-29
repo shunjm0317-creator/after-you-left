@@ -1,0 +1,839 @@
+/* ============================================================================
+ * Linear Precision Flagship Hero Pages (public/styles/views/linear-hero-pages.css)
+ *
+ * 位于 @layer views（加载于所有旧视图样式之后，精确接管 3 个最高频旗舰页）：
+ * 1. Overview 运行总览 + 模型与引擎 (#section-observability, #section-engine, #section-silent)
+ * 2. Live Watch 实时围观认知舞台 (#section-live, #section-activity)
+ * 3. Social V2 聊天策略控制台 (#section-social-v2)
+ *
+ * 设计铁律：
+ * - 视觉优先、数据高对比、零刺眼白块、零死黑边框
+ * - Obsidian Dark 默认旗舰态 + Porcelain Light 瓷白态 100% 双主题无缝统一
+ * - 所有微交互仅使用 transform / opacity / box-shadow（120fps GPU 合成）
+ * ============================================================================ */
+
+@layer views {
+  /* ══════════════════════════════════════════════════════════════════════════
+   * HERO 1: OVERVIEW (运行总览 · 指标 / 模块稳态 / 图表 / 动态流 / 引擎)
+   * ══════════════════════════════════════════════════════════════════════════ */
+  #section-observability .ts-ov-panel {
+    gap: 24px;
+  }
+
+  #section-observability .ts-section-head {
+    margin-bottom: 12px;
+  }
+  #section-observability .ts-section-title {
+    font-size: 12px;
+    font-weight: 580;
+    letter-spacing: 0.025em;
+    color: var(--ln-text-secondary);
+    text-transform: uppercase;
+  }
+  #section-observability .ts-section-meta {
+    font-size: 11.5px;
+    color: var(--ln-text-muted);
+    font-family: var(--font-mono);
+  }
+  #section-observability #ovWorkloadMeta {
+    display: none;
+  }
+
+  /* 1.1 Interactive Sparkline KPI Cards (Machined Linear Surface + Spotlight) */
+  #section-observability .ts-kpi-grid {
+    gap: 16px;
+  }
+  #section-observability .ts-kpi-card {
+    position: relative;
+    padding: 20px 22px 17px;
+    gap: 14px;
+    background: var(--ln-bg-surface);
+    border: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--ln-card-shadow);
+    color: var(--ln-text-primary);
+    overflow: hidden;
+    transition: box-shadow 200ms var(--ln-ease-out), transform 220ms var(--ln-ease-out), background 180ms ease;
+  }
+  #section-observability .ts-kpi-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 0%), var(--ln-spotlight-color), transparent 72%);
+    transition: opacity 220ms ease;
+    z-index: 0;
+  }
+  #section-observability .ts-kpi-card:hover {
+    background: var(--ln-bg-elevated);
+    box-shadow: var(--ln-card-shadow-hover);
+    transform: translateY(-2px);
+  }
+  #section-observability .ts-kpi-card:hover::after {
+    opacity: 1;
+  }
+  #section-observability .ts-kpi-card > * {
+    position: relative;
+    z-index: 1;
+  }
+  #section-observability .ts-kpi-label {
+    font-size: 12.5px;
+    font-weight: 520;
+    color: var(--ln-text-secondary);
+    letter-spacing: -0.01em;
+  }
+  #section-observability .ts-kpi-ico {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid var(--ln-border-subtle);
+    box-shadow: var(--ln-rim-top);
+  }
+  #section-observability .ts-kpi-val {
+    font-size: 30px;
+    font-weight: 620;
+    letter-spacing: -0.036em;
+    color: var(--ln-text-primary);
+    line-height: 1.08;
+  }
+  #section-observability .ts-kpi-unit {
+    font-size: 12.5px;
+    font-weight: 480;
+    color: var(--ln-text-muted);
+    margin-left: 2px;
+  }
+  html[data-theme="dark"] #section-observability .ts-kpi-spark {
+    filter: drop-shadow(0 0 7px rgba(96, 165, 250, 0.28));
+  }
+  #section-observability .ts-kpi-foot {
+    padding-top: 12px;
+    border-top: 1px solid var(--ln-border-subtle);
+  }
+  #section-observability .ts-kpi-cta {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ln-text-muted);
+    transition: color 150ms ease, transform 180ms var(--ln-ease-out);
+  }
+  #section-observability .ts-kpi-card:hover .ts-kpi-cta {
+    color: var(--ln-accent-bright);
+    transform: translateX(3px);
+  }
+  #section-observability .ts-delta-chip {
+    padding: 2px 8px;
+    border: 1px solid transparent;
+    font-weight: 540;
+  }
+  #section-observability .ts-delta-chip.is-up {
+    background: var(--tone-green-soft);
+    border-color: rgba(52, 211, 153, 0.22);
+    color: var(--tone-green-fg);
+  }
+  #section-observability .ts-delta-chip.is-blue {
+    background: var(--tone-blue-soft);
+    border-color: rgba(96, 165, 250, 0.22);
+    color: var(--tone-blue-fg);
+  }
+  #section-observability .ts-delta-chip.is-purple {
+    background: var(--tone-purple-soft);
+    border-color: rgba(167, 139, 250, 0.22);
+    color: var(--tone-purple-fg);
+  }
+  #section-observability .ts-delta-chip.is-amber {
+    background: var(--tone-amber-soft);
+    border-color: rgba(251, 191, 36, 0.22);
+    color: var(--tone-amber-fg);
+  }
+
+  /* 1.2 4-Column Module Ring Strip (Zero White Leak + Spotlight) */
+  #section-observability .ts-ring-strip {
+    gap: 14px;
+  }
+  #section-observability .ts-ring-card {
+    position: relative;
+    padding: 14px 16px;
+    gap: 12px;
+    border-radius: var(--radius-lg);
+    background: var(--ln-bg-surface);
+    box-shadow: var(--ln-card-shadow);
+    color: var(--ln-text-primary);
+    overflow: hidden;
+    transition: box-shadow 200ms var(--ln-ease-out), transform 220ms var(--ln-ease-out), background 180ms ease;
+  }
+  #section-observability .ts-ring-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), var(--ln-spotlight-color), transparent 72%);
+    transition: opacity 220ms ease;
+    z-index: 0;
+  }
+  #section-observability .ts-ring-card:hover {
+    background: var(--ln-bg-elevated);
+    box-shadow: var(--ln-card-shadow-hover);
+    transform: translateY(-2px);
+  }
+  #section-observability .ts-ring-card:hover::after {
+    opacity: 1;
+  }
+  #section-observability .ts-ring-card > * {
+    position: relative;
+    z-index: 1;
+  }
+  #section-observability .ts-ring-card-title {
+    font-size: 13px;
+    font-weight: 560;
+    color: var(--ln-text-primary);
+    letter-spacing: -0.01em;
+    transition: color 140ms ease;
+  }
+  #section-observability .ts-ring-card:hover .ts-ring-card-title {
+    color: var(--ln-accent-bright);
+  }
+  #section-observability .ts-ring-card-sub {
+    font-size: 11.5px;
+    color: var(--ln-text-muted);
+  }
+
+  /* 1.3 Dual Micro-Charts & Activity Feed */
+  #section-observability .ts-charts-grid {
+    gap: 16px;
+  }
+  #section-observability .ts-chart-card {
+    padding: 20px 22px;
+    background: var(--ln-bg-surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--ln-card-shadow);
+  }
+  #section-observability .ts-chart-card:hover {
+    box-shadow: var(--ln-card-shadow-hover);
+  }
+  #section-observability .ts-cap-num {
+    font-size: 26px;
+    font-weight: 620;
+    letter-spacing: -0.03em;
+  }
+  #section-observability .ts-cap-seg.is-muted {
+    background: var(--ln-bg-control);
+  }
+
+  #section-observability .ts-activity-card {
+    background: var(--ln-bg-surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--ln-card-shadow);
+  }
+  #section-observability .ts-activity-head {
+    padding: 13px 18px;
+    border-bottom-color: var(--ln-border-subtle);
+  }
+  #section-observability #ovActivityFilters.ts-activity-filters {
+    background: var(--ln-bg-recessed);
+    box-shadow: var(--ln-inset-shadow);
+    padding: 3px;
+  }
+  #section-observability #ovActivityFilters .ts-activity-filter {
+    color: var(--ln-text-muted);
+  }
+  #section-observability #ovActivityFilters .ts-activity-filter:hover {
+    color: var(--ln-text-primary);
+    background: var(--ln-bg-hover);
+  }
+  #section-observability #ovActivityFilters .ts-activity-filter.is-active {
+    background: var(--ln-bg-elevated);
+    color: var(--ln-text-primary);
+    box-shadow: var(--ln-rim-top), 0 1px 3px rgba(0, 0, 0, 0.25);
+  }
+  #section-observability .ts-activity-row {
+    padding: 11px 18px;
+    border-bottom-color: var(--ln-border-subtle);
+    position: relative;
+  }
+  #section-observability .ts-activity-row:hover {
+    background: var(--ln-bg-hover);
+  }
+  #section-observability .ts-act-avatar.is-blue { background: var(--tone-blue-soft); color: var(--tone-blue-fg); }
+  #section-observability .ts-act-avatar.is-green { background: var(--tone-green-soft); color: var(--tone-green-fg); }
+  #section-observability .ts-act-avatar.is-amber { background: var(--tone-amber-soft); color: var(--tone-amber-fg); }
+  #section-observability .ts-act-avatar.is-purple { background: var(--tone-purple-soft); color: var(--tone-purple-fg); }
+  #section-observability .ts-act-avatar.is-red { background: var(--tone-red-soft); color: var(--tone-red-fg); }
+  #section-observability .ts-act-model-tag {
+    background: var(--ln-bg-control);
+    border: 1px solid var(--ln-border-subtle);
+    color: var(--ln-text-muted);
+  }
+
+  /* 1.4 Overview Diagnostics, Concurrency & Model Engine Panel */
+  #section-observability .ts-ov-stat-extra .ov-stat-chip,
+  #section-observability .ov-stat-chip,
+  #section-observability .apple-check-chip {
+    background: var(--ln-bg-surface);
+    border: 1px solid var(--ln-border-subtle);
+    box-shadow: var(--ln-rim-top);
+    color: var(--ln-text-secondary);
+  }
+  #section-observability #ovLoadCards > div {
+    background: var(--ln-bg-surface) !important;
+    box-shadow: var(--ln-card-shadow) !important;
+  }
+  #section-observability .ts-ov-live-pill.is-live {
+    color: var(--tone-red-fg);
+  }
+
+  #section-silent.ts-bento-card {
+    margin-bottom: 16px;
+    padding: 15px 20px;
+  }
+
+  #section-engine .ts-scope-select,
+  #section-engine .ms-icon-btn {
+    background: var(--ln-bg-control);
+    border: 1px solid var(--ln-border-default);
+    color: var(--ln-text-primary);
+    box-shadow: var(--ln-rim-top);
+  }
+  #section-engine .ts-scope-select:hover,
+  #section-engine .ms-icon-btn:hover:not(:disabled) {
+    background: var(--ln-bg-elevated);
+    border-color: var(--ln-border-strong);
+  }
+  #section-engine .ms-icon-btn {
+    color: var(--ln-text-secondary);
+  }
+  #section-engine .ms-icon-btn:hover:not(:disabled) {
+    color: var(--ln-text-primary);
+  }
+
+  #section-engine .ms-model-card {
+    background: var(--ln-bg-surface);
+    border: 1px solid var(--ln-border-subtle);
+    box-shadow: var(--ln-rim-top);
+    color: var(--ln-text-primary);
+    overflow: hidden;
+  }
+  #section-engine .ms-model-card:hover:not(:disabled) {
+    background: var(--ln-bg-elevated);
+    border-color: var(--ln-border-strong);
+    box-shadow: var(--ln-card-shadow-hover);
+  }
+  #section-engine .ms-model-card.is-selected {
+    background: linear-gradient(180deg, var(--ln-accent-soft) 0%, var(--ln-bg-elevated) 100%);
+    border-color: var(--ln-accent-border);
+    box-shadow: var(--ln-accent-glow);
+  }
+  #section-engine .ms-check-dot {
+    background: var(--ln-accent);
+    color: var(--ln-accent-fg);
+    box-shadow: 0 0 10px -2px var(--ln-accent);
+  }
+  #section-engine .ms-effort-track {
+    background: var(--ln-bg-recessed);
+    box-shadow: var(--ln-inset-shadow);
+  }
+  #section-engine button.ms-effort-pill {
+    color: var(--ln-text-muted);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  #section-engine button.ms-effort-pill:hover:not(:disabled) {
+    color: var(--ln-text-primary);
+    background: var(--ln-bg-hover);
+  }
+  #section-engine button.ms-effort-pill.is-selected {
+    background: var(--ln-accent);
+    color: var(--ln-accent-fg);
+    box-shadow: var(--ln-accent-glow);
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════════
+   * HERO 2: LIVE WATCH (实时围观 · 精密遥测舞台 + 流式思维链 + 命令行插话条)
+   * ══════════════════════════════════════════════════════════════════════════ */
+  #section-live {
+    background: var(--ln-bg-surface);
+    border-radius: var(--radius-lg);
+    padding: 20px 22px;
+    box-shadow: var(--ln-card-shadow);
+    margin-bottom: 16px;
+  }
+
+  #section-live .live-orb-copy h2 {
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ln-text-primary);
+  }
+  #section-live .live-orb-state {
+    color: var(--ln-accent-bright);
+    font-weight: 560;
+  }
+
+  #section-live #liveConnBadge.live-conn-badge {
+    background: var(--ln-bg-control);
+    border-color: var(--ln-border-subtle);
+    color: var(--ln-text-secondary);
+  }
+  #section-live #liveConnBadge.live-conn-badge.online {
+    background: var(--tone-green-soft);
+    border-color: rgba(52, 211, 153, 0.24);
+    color: var(--tone-green-fg);
+  }
+  #section-live #liveConnBadge.live-conn-badge.online::before {
+    box-shadow: 0 0 8px var(--tone-green);
+  }
+  #section-live #liveConnBadge.live-conn-badge.connecting {
+    background: var(--tone-amber-soft);
+    border-color: rgba(251, 191, 36, 0.24);
+    color: var(--tone-amber-fg);
+  }
+  #section-live #liveConnBadge.live-conn-badge.offline {
+    background: var(--tone-red-soft);
+    border-color: rgba(248, 113, 113, 0.24);
+    color: var(--tone-red-fg);
+  }
+
+  /* Segmented Simple/Debug Switch (Override legacy #FFFFFF !important & subtab underline) */
+  #section-live #liveViewModeGroup.v2-main-tabs.live-mode-switch {
+    background: var(--ln-bg-recessed);
+    border: 1px solid var(--ln-border-subtle);
+    box-shadow: var(--ln-inset-shadow);
+    border-radius: 9px;
+    padding: 3px;
+    margin: 0;
+  }
+  #section-live #liveViewModeGroup.live-mode-switch .ts-subtabs-ink {
+    display: none !important;
+  }
+  #section-live #liveViewModeGroup.live-mode-switch .v2-main-tab {
+    color: var(--ln-text-muted);
+    border: 0 !important;
+    border-bottom: 0 !important;
+    border-radius: 6px;
+    margin-bottom: 0;
+  }
+  #section-live #liveViewModeGroup.live-mode-switch .v2-main-tab::after {
+    display: none;
+  }
+  #section-live #liveViewModeGroup.live-mode-switch .v2-main-tab.is-active {
+    background: var(--ln-bg-elevated) !important;
+    border-bottom: 0 !important;
+    color: var(--ln-text-primary);
+    box-shadow: var(--ln-rim-top), 0 1px 3px rgba(0, 0, 0, 0.24) !important;
+  }
+
+  #section-live .live-toolbar {
+    padding: 0 0 12px;
+    border-bottom-color: var(--ln-border-subtle);
+  }
+  #section-live .live-model-chip {
+    background: var(--ln-bg-control);
+    border-color: var(--ln-border-subtle);
+    color: var(--ln-text-secondary);
+  }
+
+  #section-live .live-session-chip {
+    background: var(--ln-bg-control);
+    border-color: var(--ln-border-subtle);
+    color: var(--ln-text-secondary);
+    box-shadow: var(--ln-rim-top);
+  }
+  #section-live .live-session-chip:hover {
+    background: var(--ln-bg-elevated);
+    border-color: var(--ln-border-strong);
+    color: var(--ln-text-primary);
+  }
+  #section-live .live-session-chip.active {
+    background: var(--ln-accent-soft);
+    border-color: var(--ln-accent-border);
+    color: var(--ln-text-primary);
+    box-shadow: 0 0 0 1px var(--ln-accent-border);
+  }
+  #section-live .live-session-chip .live-chip-state {
+    background: var(--ln-accent-soft);
+    color: var(--ln-accent-bright);
+  }
+
+  #section-live .live-outcome-chip {
+    background: var(--ln-bg-control);
+    border-color: var(--ln-border-subtle);
+    color: var(--ln-text-secondary);
+  }
+  #section-live .live-outcome-chip:hover {
+    background: var(--ln-bg-elevated);
+    color: var(--ln-text-primary);
+  }
+  #section-live .live-outcome-chip.is-active {
+    background: var(--ln-accent);
+    border-color: var(--ln-accent);
+    color: var(--ln-accent-fg);
+    box-shadow: var(--ln-accent-glow);
+  }
+
+  /* Recessed Telemetry Timeline Stage */
+  #section-live .live-stage-tray {
+    padding: 14px;
+    background: var(--ln-bg-recessed);
+    box-shadow: var(--ln-inset-shadow);
+    border-radius: 12px;
+  }
+  #section-live #liveTimeline.live-timeline {
+    height: clamp(310px, calc(100vh - 385px), 540px);
+    gap: 12px;
+  }
+  #section-live .live-turn {
+    background: var(--ln-bg-surface);
+    border-left: 2.5px solid var(--ln-border-strong);
+    border-radius: 11px;
+    padding: 14px 16px;
+    box-shadow: var(--ln-card-shadow);
+    transition: box-shadow 180ms ease, background 160ms ease;
+  }
+  #section-live .live-turn:hover {
+    background: var(--ln-bg-elevated);
+    box-shadow: var(--ln-card-shadow-hover);
+  }
+  #section-live .live-turn.is-running { border-left-color: var(--ln-accent-bright); }
+  #section-live .live-turn.is-done { border-left-color: var(--tone-green); }
+  #section-live .live-turn.is-error { border-left-color: var(--tone-red); }
+  #section-live .live-turn.is-aborted { border-left-color: var(--tone-amber); }
+
+  #section-live .live-turn-head code {
+    background: var(--ln-bg-control);
+    border-color: var(--ln-border-subtle);
+    color: var(--ln-text-secondary);
+  }
+  #section-live .live-trigger-badge {
+    background: var(--ln-accent-soft);
+    color: var(--ln-accent-bright);
+    border: 1px solid var(--ln-accent-border);
+  }
+  #section-live .live-prompt-preview {
+    background: var(--ln-bg-recessed);
+    border-color: var(--ln-border-subtle);
+    color: var(--ln-text-primary);
+  }
+  #section-live .live-block-thinking {
+    background: var(--ln-bg-recessed);
+    border-color: var(--ln-border-subtle);
+    border-left: 2px solid var(--ln-border-strong);
+  }
+  #section-live .live-block-thinking.is-thinking {
+    background: var(--ln-accent-soft);
+    border-color: var(--ln-accent-border);
+    border-left-color: var(--ln-accent-bright);
+  }
+  #section-live .live-block-thinking.is-thinking .live-thinking-title {
+    color: var(--ln-accent-bright);
+  }
+  #section-live .live-decision-box {
+    background: var(--ln-bg-recessed);
+    border-color: var(--ln-border-subtle);
+  }
+  #section-live .live-decision-box.is-spoke {
+    background: var(--tone-green-soft);
+    border-color: rgba(52, 211, 153, 0.24);
+    border-left: 2.5px solid var(--tone-green);
+  }
+  #section-live .live-decision-box.is-aborted {
+    background: var(--tone-red-soft);
+    border-color: rgba(248, 113, 113, 0.24);
+    border-left: 2.5px solid var(--tone-red);
+  }
+  #section-live .live-decision-box.is-pending {
+    background: var(--ln-accent-soft);
+    border-color: var(--ln-accent-border);
+    border-left: 2.5px solid var(--ln-accent-bright);
+  }
+  #section-live .live-decision-box .live-decision-item {
+    background: var(--ln-bg-surface);
+    border-color: var(--ln-border-subtle);
+    color: var(--ln-text-primary);
+  }
+  #section-live .live-block-text {
+    background: var(--ln-accent-soft);
+    border-color: var(--ln-accent-border);
+    color: var(--ln-text-primary);
+  }
+  #section-live .live-tool-card {
+    background: var(--ln-bg-recessed);
+    border-color: var(--ln-border-subtle);
+  }
+  #section-live .live-tool-card.is-error {
+    background: var(--tone-red-soft);
+    border-color: rgba(248, 113, 113, 0.26);
+  }
+
+  /* Sleek Linear Command Composer Bar */
+  #section-live .live-inject-bar.lg-imessage-composer {
+    border-top-color: var(--ln-border-subtle);
+  }
+  #section-live .live-inject-bar.lg-imessage-composer > .live-inject-capsule {
+    background: var(--ln-bg-recessed);
+    border: 1px solid var(--ln-border-default);
+    border-radius: 11px;
+    padding: 7px 9px;
+    box-shadow: var(--ln-inset-shadow);
+  }
+  #section-live .live-inject-bar.lg-imessage-composer > .live-inject-capsule:focus-within {
+    border-color: var(--ln-accent-bright);
+    box-shadow: 0 0 0 3px var(--ln-accent-soft);
+  }
+  #section-live .live-inject-bar.lg-imessage-composer #liveInjectSelect,
+  #section-live .live-inject-bar.lg-imessage-composer #liveInjectKey,
+  #section-live .live-inject-bar.lg-imessage-composer #liveInjectText {
+    background: var(--ln-bg-surface);
+    border-color: var(--ln-border-subtle);
+    color: var(--ln-text-primary);
+  }
+  #section-activity pre#activity {
+    background: var(--log-bg);
+    border-color: var(--ln-border-subtle);
+    color: var(--log-fg);
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════════
+   * HERO 3: SOCIAL V2 (聊天策略 · Token 预算表 / 5 档位工艺卡 / 节奏与开关)
+   * ══════════════════════════════════════════════════════════════════════════ */
+  #section-social-v2 .v2-main-panel {
+    gap: 20px;
+  }
+
+  #section-social-v2 .v2-run-pill {
+    background: var(--ln-bg-control);
+    border: 1px solid var(--ln-border-subtle);
+    color: var(--ln-text-secondary);
+  }
+  #section-social-v2 .v2-run-pill.is-running {
+    background: var(--tone-green-soft);
+    border-color: rgba(52, 211, 153, 0.24);
+    color: var(--tone-green-fg);
+  }
+  #section-social-v2 .v2-run-pill.is-paused {
+    background: var(--tone-red-soft);
+    border-color: rgba(248, 113, 113, 0.24);
+    color: var(--tone-red-fg);
+  }
+
+  /* 3.1 Token Overhead Telemetry Hero Card (exact double-ID specificity to override social-engine.css) */
+  #section-social-v2 #v2PromptOverheadCard.v2-overhead-card {
+    background: var(--ln-bg-surface);
+    border: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--ln-card-shadow);
+    padding: 20px 22px;
+  }
+  #section-social-v2 #v2PromptOverheadCard .v2-oh-head {
+    color: var(--ln-text-secondary);
+  }
+  #section-social-v2 #v2PromptOverheadCard .v2-oh-unit,
+  #section-social-v2 #v2PromptOverheadCard .v2-oh-legend {
+    color: var(--ln-text-muted);
+  }
+
+  /* Secondary Onboarding/Channels Dark Surface Guard (zero blinding white cards on auxiliary tabs) */
+  html[data-theme="dark"] :is(
+    #section-onboarding-status,
+    #section-onboarding-wizard,
+    #section-onboarding-checklist,
+    #section-onboarding-status .ob-status-card,
+    .ob-card,
+    .ob-check-card
+  ) {
+    background: var(--ln-bg-surface) !important;
+    color: var(--ln-text-primary);
+    box-shadow: var(--ln-card-shadow);
+  }
+  #section-social-v2 .v2-oh-num {
+    font-size: 32px;
+    font-weight: 640;
+    letter-spacing: -0.036em;
+    color: var(--ln-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  #section-social-v2 .v2-oh-live {
+    background: var(--tone-green-soft);
+    border: 1px solid rgba(52, 211, 153, 0.24);
+    color: var(--tone-green-fg);
+  }
+  #section-social-v2 .v2-oh-tag {
+    background: var(--ln-accent-soft);
+    border: 1px solid var(--ln-accent-border);
+    color: var(--ln-accent-bright);
+  }
+  #section-social-v2 .v2-oh-track {
+    height: 7px;
+    background: var(--ln-bg-recessed);
+    box-shadow: var(--ln-inset-shadow);
+  }
+  #section-social-v2 .v2-oh-fill {
+    background: var(--grad-progress);
+    box-shadow: 0 0 12px -2px rgba(94, 106, 210, 0.65);
+  }
+  #section-social-v2 .v2-oh-stats {
+    background: var(--ln-bg-recessed);
+    box-shadow: var(--ln-inset-shadow);
+  }
+  #section-social-v2 .v2-oh-stat {
+    background: var(--ln-bg-surface);
+    box-shadow: var(--ln-card-shadow);
+  }
+
+  /* 3.2 5-Card Scenario Preset Selector (Machined Linear Tiles) */
+  #section-social-v2 .quota-preset-bar {
+    background: var(--ln-bg-surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--ln-card-shadow);
+    padding: 20px 22px;
+    gap: 16px;
+  }
+  #section-social-v2 .eco-seg {
+    background: var(--ln-bg-recessed);
+    box-shadow: var(--ln-inset-shadow);
+    padding: 10px;
+    gap: 10px;
+  }
+  #section-social-v2 .eco-seg .v2-preset-card {
+    background: var(--ln-bg-surface);
+    border: 1px solid var(--ln-border-subtle);
+    box-shadow: var(--ln-rim-top);
+    color: var(--ln-text-primary);
+    border-radius: 11px;
+    padding: 14px 14px 12px;
+    min-height: 108px;
+    overflow: hidden;
+    transition: border-color 160ms ease, background 160ms ease, box-shadow 200ms var(--ln-ease-out), transform 200ms var(--ln-ease-out);
+  }
+  #section-social-v2 .eco-seg .v2-preset-card:hover:not(:disabled) {
+    background: var(--ln-bg-elevated);
+    border-color: var(--ln-border-strong);
+    box-shadow: var(--ln-card-shadow-hover);
+    transform: translateY(-2px);
+  }
+  #section-social-v2 .eco-seg .v2-preset-card:is(.is-active, .primary) {
+    background: linear-gradient(180deg, var(--ln-accent-soft) 0%, var(--ln-bg-elevated) 100%);
+    border: 1px solid var(--ln-accent-border);
+    box-shadow: var(--ln-accent-glow);
+    color: var(--ln-text-primary);
+  }
+  #section-social-v2 .eco-seg .v2-preset-card:is(.is-active, .primary):hover:not(:disabled) {
+    background: linear-gradient(180deg, var(--ln-accent-soft-strong) 0%, var(--ln-bg-elevated) 100%);
+    border-color: var(--ln-accent-bright);
+  }
+  #section-social-v2 .v2-preset-badge {
+    background: var(--ln-bg-control);
+    border: 1px solid var(--ln-border-subtle);
+    color: var(--ln-text-muted);
+  }
+  #section-social-v2 .eco-seg .v2-preset-card:is(.is-active, .primary) .v2-preset-badge {
+    background: var(--ln-accent-soft-strong);
+    border-color: var(--ln-accent-border);
+    color: var(--ln-accent-bright);
+  }
+  #section-social-v2 .v2-preset-foot {
+    border-top-color: var(--ln-border-subtle);
+  }
+  #section-social-v2 .v2-preset-action {
+    background: var(--ln-bg-control);
+    border-color: var(--ln-border-subtle);
+    color: var(--ln-text-secondary);
+  }
+  #section-social-v2 .eco-seg .v2-preset-card:is(.is-active, .primary) .v2-preset-action {
+    background: var(--ln-accent);
+    border-color: var(--ln-accent);
+    color: var(--ln-accent-fg);
+  }
+
+  /* 3.3 Reply Speed Segmented Control */
+  #section-social-v2 .v2-speed-bar {
+    background: var(--ln-bg-recessed);
+    box-shadow: var(--ln-inset-shadow);
+    padding: 12px 15px;
+  }
+  #section-social-v2 .v2-speed-pills {
+    background: var(--ln-bg-surface);
+    border: 1px solid var(--ln-border-subtle);
+    padding: 3px;
+  }
+  #section-social-v2 .v2-speed-pill {
+    color: var(--ln-text-secondary);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  #section-social-v2 .v2-speed-pill:hover:not(:disabled) {
+    background: var(--ln-bg-hover);
+    border-color: transparent;
+    color: var(--ln-text-primary);
+  }
+  #section-social-v2 .v2-speed-pill.is-active {
+    background: var(--ln-accent);
+    border-color: var(--ln-accent);
+    color: var(--ln-accent-fg);
+    box-shadow: var(--ln-accent-glow);
+  }
+
+  /* 3.4 Bento Cards, Sliders, Monitors & Feature Hub Dark/Light Unification */
+  #section-social-v2 .ts-v2-quick-card,
+  #section-social-v2 .wake-slider-bar,
+  #section-social-v2 .sc-sliders-card,
+  #section-social-v2 .sc-rhythm-card,
+  #section-social-v2 .wake-monitor-panel {
+    background: var(--ln-bg-surface);
+    border: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--ln-card-shadow);
+  }
+  #section-social-v2 .wake-monitor-item,
+  #section-social-v2 .v2-feat {
+    background: var(--ln-bg-surface);
+    border-color: var(--ln-border-subtle);
+    box-shadow: var(--ln-rim-top);
+  }
+  #section-social-v2 .v2-feat:hover {
+    background: var(--ln-bg-elevated);
+    border-color: var(--ln-border-strong);
+  }
+  #section-social-v2 .v2-feat.is-off {
+    background: var(--ln-bg-recessed);
+    opacity: 0.84;
+  }
+  #section-social-v2 .wake-slider-head strong,
+  #section-social-v2 .sc-slider-val {
+    color: var(--ln-accent-bright);
+  }
+  #section-social-v2 input[type="range"].lg-slider {
+    background: linear-gradient(
+      90deg,
+      var(--ln-accent) 0%,
+      var(--ln-accent-bright) var(--pct, 0%),
+      var(--ln-bg-control) var(--pct, 0%),
+      var(--ln-bg-control) 100%
+    );
+  }
+  #section-social-v2 input[type="range"].lg-slider::-webkit-slider-thumb {
+    background: #F4F6FA;
+    border: 2px solid var(--ln-accent);
+    box-shadow: 0 0 10px rgba(94, 106, 210, 0.45);
+  }
+  #section-social-v2 input[type="range"].lg-slider::-moz-range-thumb {
+    background: #F4F6FA;
+    border: 2px solid var(--ln-accent);
+    box-shadow: 0 0 10px rgba(94, 106, 210, 0.45);
+  }
+  :is(#section-social-v2, #slangQuickSwitches) .v2-feat-cost.high { background: var(--tone-red-soft); color: var(--tone-red-fg); }
+  :is(#section-social-v2, #slangQuickSwitches) .v2-feat-cost.mid { background: var(--tone-amber-soft); color: var(--tone-amber-fg); }
+  :is(#section-social-v2, #slangQuickSwitches) .v2-feat-cost.low { background: var(--tone-blue-soft); color: var(--tone-blue-fg); }
+  :is(#section-social-v2, #slangQuickSwitches) .v2-feat-cost.zero { background: var(--tone-green-soft); color: var(--tone-green-fg); }
+  #section-social-v2 #v2HubTabs .v2-hub-tab:hover {
+    background: var(--ln-bg-hover);
+  }
+  #section-social-v2 #v2HubTabs .v2-hub-tab.is-active {
+    background: var(--ln-bg-elevated);
+    border-color: var(--ln-border-default);
+    box-shadow: var(--ln-rim-top);
+  }
+}

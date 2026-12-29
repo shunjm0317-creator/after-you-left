@@ -1,0 +1,423 @@
+<section id="section-observability" data-page="overview" class="card span-all ts-ov-shell">
+  <!-- Flat underline Sub-Tabs (immediately under Page Heading — 1:1 Studio Daylight Blueprint) -->
+  <div id="ovMainTabs" class="ts-subtabs" role="tablist" aria-label="运行总览视图">
+    <button type="button" role="tab" id="ovTabBtnSummary" class="is-active" data-ov-tab="summary" aria-selected="true" aria-controls="ovPanelSummary">概览</button>
+    <button type="button" role="tab" id="ovTabBtnEngine" data-ov-tab="engine" aria-selected="false" aria-controls="section-engine" tabindex="-1">模型与引擎</button>
+    <button type="button" role="tab" id="ovTabBtnDiagnostics" data-ov-tab="diagnostics" aria-selected="false" aria-controls="ovPanelDiagnostics" tabindex="-1">测速与并发</button>
+  </div>
+
+  <!-- Panel 1: Summary (1:1 Studio Daylight Blueprint) -->
+  <div id="ovPanelSummary" class="ts-ov-panel" role="tabpanel" aria-labelledby="ovTabBtnSummary" data-ov-panel="summary">
+    <!-- Row 1: 3-Column Interactive Sparkline KPI Grid -->
+    <div class="ts-section">
+      <div class="ts-section-head">
+        <h3 class="ts-section-title">核心指标</h3>
+        <span class="ts-section-meta">24H · LIVE</span>
+      </div>
+      <div class="ts-kpi-grid" aria-label="核心运行指标">
+        <button type="button" class="ts-kpi-card is-interactive" data-view="channels" title="OneBot 连通与活跃会话">
+          <div class="ts-kpi-top">
+            <span class="ts-kpi-label">活跃会话</span>
+            <span class="ts-kpi-ico is-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5v5M15 2.5v5"/><path d="M6 7.5h12v3.5a6 6 0 0 1-12 0z"/><path d="M12 17v4.5"/></svg>
+            </span>
+          </div>
+          <div class="ts-kpi-mid">
+            <div class="ts-kpi-val"><span id="ovKpiSessionsVal">—</span> <span class="ts-kpi-unit">活跃</span></div>
+            <span id="ovKpiSparkConn" class="ts-kpi-spark-slot"></span>
+          </div>
+          <div class="ts-kpi-foot">
+            <span class="ts-delta-chip is-up" id="ovKpiConnPill">检测连接中</span>
+            <span class="ts-kpi-cta">频道 →</span>
+          </div>
+        </button>
+
+        <button type="button" class="ts-kpi-card is-interactive" data-view="live" title="今日回复回合与首泡耗时">
+          <div class="ts-kpi-top">
+            <span class="ts-kpi-label">今日回复</span>
+            <span class="ts-kpi-ico is-amber" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+            </span>
+          </div>
+          <div class="ts-kpi-mid">
+            <div class="ts-kpi-val"><span id="ovKpiReplyVal">0</span> <span class="ts-kpi-unit">轮</span></div>
+            <span id="ovKpiSparkReply" class="ts-kpi-spark-slot"></span>
+          </div>
+          <div class="ts-kpi-foot">
+            <span class="ts-delta-chip is-blue" id="ovKpiReplyDelta">回复率 — · 等待采样</span>
+            <span class="ts-kpi-cta">围观 →</span>
+          </div>
+        </button>
+
+        <button type="button" class="ts-kpi-card is-interactive" data-view="usage" title="长期记忆与今日 Token 花费">
+          <div class="ts-kpi-top">
+            <span class="ts-kpi-label">今日花费</span>
+            <span class="ts-kpi-ico is-purple" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/><path d="M4 11.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/></svg>
+            </span>
+          </div>
+          <div class="ts-kpi-mid">
+            <div class="ts-kpi-val" id="ovKpiCostVal">—</div>
+            <span id="ovKpiSparkCost" class="ts-kpi-spark-slot"></span>
+          </div>
+          <div class="ts-kpi-foot">
+            <span class="ts-delta-chip is-purple" id="ovKpiMemDelta">长期记忆读取中</span>
+            <span class="ts-kpi-cta">账本 →</span>
+          </div>
+        </button>
+      </div>
+      <!-- Legacy KPI compat nodes (kept mounted & hidden for zero null errors) -->
+      <span id="ovKpiLatVal" hidden></span>
+      <span id="ovKpiLatDelta" hidden></span>
+      <span id="ovKpiMemVal" hidden></span>
+    </div>
+
+    <!-- Row 2: 4-Column Compact Ring Strip (Single Horizontal Row!) -->
+    <div class="ts-section">
+      <div class="ts-section-head">
+        <h3 class="ts-section-title">模块稳态</h3>
+        <span class="ts-section-meta" id="ovWorkloadMeta"></span>
+      </div>
+      <div class="ts-ring-strip">
+        <button type="button" id="ovPresetTile" class="ts-ring-card" data-view="social-v2" title="点击配置聊天策略与工具开关">
+          <span class="ts-wl-ring-slot" id="ovPresetRing" aria-hidden="true"></span>
+          <div class="ts-ring-card-body">
+            <div class="ts-ring-card-title">发言档位 · <span id="ovPresetName">读取中</span></div>
+            <div class="ts-ring-card-sub" id="ovPresetTools">工具加载中</div>
+          </div>
+        </button>
+
+        <button type="button" id="ovAutonomyTile" class="ts-ring-card" data-view="life" data-target="section-autonomy-center" title="点击进入生活与自驱作息">
+          <span class="ts-wl-ring-slot" id="ovAutonomyRing" aria-hidden="true"></span>
+          <div class="ts-ring-card-body">
+            <div class="ts-ring-card-title" id="ovAutonomyTitle">自驱作息 · 就绪</div>
+            <div class="ts-ring-card-sub" id="ovAutonomySub">节律感知 · 正常心跳</div>
+          </div>
+        </button>
+
+        <button type="button" id="ovChannelsTile" class="ts-ring-card" data-view="channels" title="点击管理全部外部频道">
+          <span class="ts-wl-ring-slot" id="ovChannelsRing" aria-hidden="true"></span>
+          <div class="ts-ring-card-body">
+            <div class="ts-ring-card-title" id="ovChannelsTitle">扩展频道在线</div>
+            <div class="ts-ring-card-sub" id="ovChannelsSub">QQ · B站 · 抖音 · 网易云</div>
+          </div>
+        </button>
+
+        <button type="button" id="ovModelTile" class="ts-ring-card" data-ov-jump-engine="1" title="点击切换模型与思考强度">
+          <span class="ts-wl-ring-slot" id="ovModelRing" aria-hidden="true"></span>
+          <div class="ts-ring-card-body">
+            <div class="ts-ring-card-title" id="ovModelTitle">推理引擎就绪</div>
+            <div class="ts-ring-card-sub" id="ovModelSub">点击配置模型与思考强度</div>
+          </div>
+        </button>
+      </div>
+      <!-- Legacy hidden compat spans for zero null breakage -->
+      <div hidden aria-hidden="true">
+        <i id="ovPresetDot"></i><span id="ovPresetMeta"></span><span id="ovPresetSummary"></span>
+        <span id="ovPresetQuotaText"></span><i id="ovPresetQuotaFill"></i>
+        <span id="ovFlagSticker"></span><span id="ovFlagKaomoji"></span><span id="ovFlagTts"></span>
+        <span id="ovFlagProactive"></span><span id="ovFlagSlang"></span><span id="ovFlagWait"></span>
+        <div id="ovMemoryTile"><span id="ovMemoryRing"></span><span id="ovMemoryMeta"></span><i id="ovMemoryDot"></i><span id="ovMemoryMain"></span><span id="ovMemoryState"></span><span id="ovMemFlagFacts"></span><span id="ovMemFlagWiki"></span><span id="ovMemFlagEvents"></span></div>
+        <span id="ovChannelsSummary"></span>
+        <span id="ovChBiliChip"><i id="ovChBiliDot"></i><span id="ovChBiliDetail"></span></span>
+        <span id="ovChDouyinChip"><i id="ovChDouyinDot"></i><span id="ovChDouyinDetail"></span></span>
+        <span id="ovChWechatChip"><i id="ovChWechatDot"></i><span id="ovChWechatDetail"></span></span>
+        <span id="ovChNcmChip"><i id="ovChNcmDot"></i><span id="ovChNcmDetail"></span></span>
+        <div id="overviewLivePreviewList"></div>
+      </div>
+    </div>
+
+    <!-- Row 3: 50/50 Dual Micro-Charts (Immediately visible above the fold!) -->
+    <div class="ts-section">
+      <div class="ts-charts-grid">
+        <div class="ts-chart-card">
+          <div class="ts-section-head u-mb-10">
+            <h3 class="ts-section-title">本小时唤醒容量</h3>
+            <span class="ts-pill is-blue" id="ovCapacityMeta">配额监控</span>
+          </div>
+          <div id="ovCapacityChart"></div>
+        </div>
+        <div class="ts-chart-card">
+          <div id="ovHealthChart"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 4: Recent Activity Feed Card -->
+    <div class="ts-section">
+      <div class="ts-activity-card">
+        <div class="ts-activity-head">
+          <div class="u-flex u-items-center u-gap-8 u-minw-0">
+            <h3 class="ts-section-title">近期动态流</h3>
+            <span class="ts-section-meta" id="ovActivityCount">0 条</span>
+          </div>
+          <div class="ts-ov-act-tools">
+            <div class="ts-activity-filters" id="ovActivityFilters" role="group" aria-label="动态类型筛选">
+              <button type="button" class="ts-activity-filter is-active" data-act-filter="all" aria-pressed="true">全部</button>
+              <button type="button" class="ts-activity-filter" data-act-filter="reply" aria-pressed="false">回复</button>
+              <button type="button" class="ts-activity-filter" data-act-filter="silent" aria-pressed="false">潜水</button>
+              <button type="button" class="ts-activity-filter" data-act-filter="tool" aria-pressed="false">工具</button>
+            </div>
+            <button type="button" class="ts-ov-viewall-btn" data-view="live">
+              <span>查看全部</span>
+              <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="ts-activity-list" id="ovActivityFeedList">
+          <div class="ts-act-empty" role="status">
+            <span class="ts-act-empty-ico" aria-hidden="true">
+              <svg class="lg-sf-ico" viewBox="0 0 24 24" width="16" height="16" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14.5a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </span>
+            <span>等待新消息或工具调用，近期回合将在此实时展示。</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 2: Diagnostics & Fast-Path Benchmarks (Studio Daylight Bento) -->
+  <div id="ovPanelDiagnostics" class="ts-ov-panel" role="tabpanel" aria-labelledby="ovTabBtnDiagnostics" data-ov-panel="diagnostics" hidden>
+    <div class="ts-bento-card">
+      <div class="ts-bento-head">
+        <div>
+          <h3 class="ts-bento-title">
+            <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+            <span>极速链路与投递测速</span>
+          </h3>
+          <p class="ts-bento-sub">Client-LS 免 CLI 抢发延迟、首泡投递与实时 RPC 探测</p>
+        </div>
+        <div class="ts-bento-head-actions">
+          <span class="ts-pill is-blue ov-cls-status" id="ovClsBadge">待采样</span>
+          <button type="button" class="small" id="btnOvClsPing"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>测速 LS RPC</button>
+          <button type="button" class="small" id="btnOvClsRefreshMcp"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>热刷极速 MCP</button>
+        </div>
+      </div>
+
+      <div class="ts-recessed-tray">
+        <div class="ts-mini-stat-grid">
+          <div class="ts-mini-stat" title="SendUserCascadeMessage RPC 投递中位耗时">
+            <div class="ts-mini-stat-label">RPC 投递 P50</div>
+            <div class="ts-mini-stat-val" id="ovClsRpcMs">—</div>
+          </div>
+          <div class="ts-mini-stat" title="从回合开始到首条文字确认，不含纯动作或静默回合">
+            <div class="ts-mini-stat-label">首泡 P50 / P95</div>
+            <div class="ts-mini-stat-val is-tone-green" id="ovClsFirstBubbleMs">—</div>
+          </div>
+          <div class="ts-mini-stat" title="整轮 Cascade 完成中位总耗时">
+            <div class="ts-mini-stat-label">整轮完成 P50</div>
+            <div class="ts-mini-stat-val" id="ovClsTotalMs">—</div>
+          </div>
+          <div class="ts-mini-stat" title="流式抢发相比整轮结束提前送达的中位时间">
+            <div class="ts-mini-stat-label">抢发省时</div>
+            <div class="ts-mini-stat-val is-tone-blue" id="ovClsSavedMs">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="ovClsBenchResult" class="meta ts-recessed-tray u-mt-10 u-text-12" style="padding:9px 12px" hidden></div>
+
+      <details id="ovClientLsSpeedupDrawer" class="ts-details-bento">
+        <summary>
+          <span class="u-inline-flex u-items-center u-gap-8">
+            <span>提速策略开关（13 项）与细分遥测</span>
+            <span class="ts-pill is-neutral">按需展开</span>
+          </span>
+        </summary>
+        <div class="ts-details-body">
+          <div class="apple-check-chip-grid ts-ov-check-grid">
+            <label class="apple-check-chip" title="免 CLI 下自动剥离高开销 MCP 工具与长描述，减少约 66.8% Schema 体积">
+              <input type="checkbox" data-cls-fp="clientLsSlimMcp" checked />
+              <span>极速精简 MCP (-66.8%)</span>
+            </label>
+            <label class="apple-check-chip" title="开启后可在回合结束前发出完整的第一条气泡，也是短句和长句提前发送的总开关">
+              <input type="checkbox" data-cls-fp="streamFirstBubble" checked />
+              <span>流式首泡抢发</span>
+            </label>
+            <label class="apple-check-chip" title="无 || 的长单句在句末标点（。！？～）处安全提前流式抢发">
+              <input type="checkbox" data-cls-fp="streamSentenceSplit" checked />
+              <span>长单句标点抢发</span>
+            </label>
+            <label class="apple-check-chip" title="普通群聊折叠冗长日程与陪伴流水账，缩短约 74% 生活块字符">
+              <input type="checkbox" data-cls-fp="compactGroupLifePrompt" checked />
+              <span>群聊日程折叠 (-74%)</span>
+            </label>
+            <label class="apple-check-chip" title="同一客户端会话续聊（第2~19轮）自动剥离已发送过的重复上下文消息、不变记忆指纹与静态长教学块">
+              <input type="checkbox" data-cls-fp="promptDiet" checked />
+              <span>同会话增量瘦身 (-62%)</span>
+            </label>
+            <label class="apple-check-chip" title="需开启同会话增量瘦身。只减少本轮附带的背景，不删除聊天记录或记忆。">
+              <input type="checkbox" data-cls-fp="simpleQuestionCompact" checked aria-describedby="ovClsCompactHelp" />
+              <span>QQ 简单问句精简上下文</span>
+            </label>
+            <label class="apple-check-chip" title="私聊和被点名时，完整句末有标点的消息使用短合并窗口，默认 220 毫秒">
+              <input type="checkbox" data-cls-fp="punctFastDebounce" checked />
+              <span>完句极速防抖 (220ms)</span>
+            </label>
+            <label class="apple-check-chip" title="需开启流式首泡抢发。仅限序号匹配、无需引用或附加动作的完整短句">
+              <input type="checkbox" data-cls-fp="streamClosedShort" checked />
+              <span>完整短句即时发</span>
+            </label>
+            <label class="apple-check-chip" title="仅固定免 CLI 或 AGY CLI 模式，不含自动选择。空闲 QQ 群里单独 @ 机器人并以标点结句时，合并等待缩至 120 毫秒。需开启完句极速防抖，自定义等待优先。连续发言可能分成两轮。">
+              <input type="checkbox" data-cls-fp="directAtTurbo" checked />
+              <span>群聊直接 @ 加速（免 CLI / AGY CLI · 120 毫秒）</span>
+            </label>
+            <label class="apple-check-chip" title="需开启完句极速防抖。私聊和点名时，像「晚饭吃什么」这样省略问号的完整问句也用短窗口">
+              <input type="checkbox" data-cls-fp="adaptiveQuestions" checked />
+              <span>识别无标点问句</span>
+            </label>
+            <label class="apple-check-chip" title="需开启完句极速防抖和无标点问句识别。近期同一人发言间隔稳定时，私聊或直接点名的完整问句可缩短到 150 毫秒。自定义窗口优先。">
+              <input type="checkbox" data-cls-fp="adaptiveMerge" checked />
+              <span>自适应缩短问句等待</span>
+            </label>
+            <label class="apple-check-chip" title="合并消息时预建会话。符合条件的私聊和点名消息同时准备记忆与图片">
+              <input type="checkbox" data-cls-fp="debouncePrewarm" checked />
+              <span>合并期间预热</span>
+            </label>
+            <label class="apple-check-chip" title="同会话文字排队且 QQ 原生语音转写超过 300 毫秒时，提前查询一次 get_record。优先使用先返回的有效文本。">
+              <input type="checkbox" data-cls-fp="voiceQueueOverlap" checked />
+              <span>排队加速语音转写</span>
+            </label>
+          </div>
+          <p class="meta ts-ov-kpi-meta" id="ovClsCompactHelp"><span id="ovClsCompactStatus"></span>QQ 续聊时，只为不依赖上文的简单问句精简旧话题、其他群聊等背景。保留本轮消息、发言人、未读和已选的近期消息及规则。涉及记忆、工具、引用或附件时按原方式处理。</p>
+
+          <div class="ts-ov-metric-grid u-mt-12">
+            <span class="ov-stat-chip" title="Client-LS 首次观察到思考、工具调用或正文的中位耗时">首次输出 <strong id="ovClsFirstDeltaMs">—</strong></span>
+            <span class="ov-stat-chip" title="最近免 CLI 回合首段文字来自本机日志还是轨迹 RPC；监听报错轮和文字来源可重叠。无落盘的客户端版本也会正常走 RPC。">免 CLI 文字来源 <strong id="ovClsTranscriptSource">—</strong></span>
+            <span class="ov-stat-chip" title="Client-LS 从开始执行到首次观察到非空模型文本，含协议标签，不含思考与纯工具调用">首段文本 P50 / P95 <strong id="ovClsFirstText">—</strong></span>
+            <span class="ov-stat-chip" title="最近有工具统计的回合。一次模型输出可以同时请求多个工具">无工具回合 / 总回合 · 工具轮次 / 调用次数 <strong id="ovClsToolUsage">—</strong></span>
+            <span class="ov-stat-chip" title="从本轮入站消息到首条文字确认，含工具发送、流式回复与整轮直出">收信到首泡 P50 / P95 <strong id="ovDeliveryTotal">—</strong></span>
+            <span class="ov-stat-chip" title="按场景展示收信至首条文字确认的 P50 / P95 和样本数。会话类型和消息类型分别统计。">分场景耗时 <strong id="ovDeliveryBreakdown">—</strong></span>
+            <span class="ov-stat-chip" title="只统计最终收到首条文字回执的重试回合，列出限频重试总次数和额外等待 P50 / P95">限频重试 <strong id="ovDeliveryRetry">—</strong></span>
+            <span class="ov-stat-chip" title="首泡发送前各阶段中位耗时，单位毫秒，不含限频重试等待">接收 / 合并 / 准备 / 排队 <strong id="ovDeliveryParts">—</strong></span>
+            <span class="ov-stat-chip" title="回合开始至提交发送（含模型与工具） / 发送队列等待 / 调用平台至确认，分别为 P50 和 P95">提交前 / 发送排队 / 平台确认 <strong id="ovDeliveryOutbound">—</strong></span>
+            <span class="ov-stat-chip" title="流式首泡命中率与单句标点切分次数">流式命中 <strong id="ovClsStreamRate">—</strong></span>
+          </div>
+        </div>
+      </details>
+
+      <details class="ts-details-bento">
+        <summary id="ovChainSummary">全链路耗时 · 待采样</summary>
+        <div class="ts-details-body">
+          <p class="meta" id="ovChainCounts" style="margin:0 0 8px"></p>
+          <details class="ts-ov-sub-details" style="margin:8px 0">
+            <summary>续聊缓存与首条回复耗时</summary>
+            <p class="meta" style="margin:6px 0">按上轮结束至本轮执行的间隔、首步缓存读取量分组。仅统计有完整确认的普通续聊，单位为毫秒。样本少时不宜比较 P95。</p>
+            <div class="u-overflow-auto">
+              <table>
+                <thead><tr><th style="text-align:left">间隔与缓存</th><th>请求至首段 P50 / P95</th><th>收到至确认 P50 / P95</th><th>样本</th></tr></thead>
+                <tbody id="ovCacheLatency"></tbody>
+              </table>
+            </div>
+          </details>
+          <details class="ts-ov-sub-details" style="margin:8px 0">
+            <summary>QQ 首条文字回复 · CLI / 免 CLI</summary>
+            <p class="meta" style="margin:6px 0">P50 / P95（毫秒），按实际后端和新会话／续聊分开。新会话不等于冷进程。只统计有对应 OneBot 发送确认的触发消息；不含重试、代查续答和工具代发。首段指后端首次读到的非空文本，不是模型服务端首 token；确认不等于 QQ 客户端实收。各阶段按有效样本统计，分位数不能直接相加。</p>
+            <div id="ovQqFirstReply"></div>
+          </details>
+          <p class="meta" id="ovSlowSummary" style="margin:8px 0 4px"></p>
+          <ol id="ovSlowRanking" class="meta u-p-0" style="margin:0 0 8px 18px"></ol>
+          <p class="meta" style="margin:0 0 6px">从收到触发消息到首条文字发送确认。预热、图片和记忆可并行，阶段耗时不能相加。缺失的时间点不计入该阶段。</p>
+          <div class="u-overflow-auto">
+            <table>
+              <thead><tr><th style="text-align:left">阶段</th><th>P50 (ms)</th><th>P95 (ms)</th><th>样本</th></tr></thead>
+              <tbody id="ovChainRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- Panel 3: Concurrency & Runtime Telemetry (Studio Daylight Bento 2-Col) -->
+  <div id="ovPanelConcurrency" class="ts-ov-panel" role="tabpanel" aria-labelledby="ovTabBtnConcurrency" data-ov-panel="concurrency" hidden>
+    <div class="ts-grid-2">
+      <div class="ts-bento-card">
+        <div class="ts-bento-head">
+          <div>
+            <h3 class="ts-bento-title">进程运行遥测</h3>
+            <p class="ts-bento-sub">内存常驻、运行时长与回合产出实时心跳</p>
+          </div>
+          <span class="ts-pill is-green">实时心跳</span>
+        </div>
+        <div id="ovActivityInline" class="ts-recessed-tray">
+          <div class="ts-mini-stat-grid">
+            <div class="ts-mini-stat" title="进程常驻内存 (RSS)">
+              <div class="ts-mini-stat-label">进程内存 RSS</div>
+              <div class="ts-mini-stat-val" id="ovStatMem">—</div>
+            </div>
+            <div class="ts-mini-stat" title="桥接运行时长">
+              <div class="ts-mini-stat-label">桥接运行时长</div>
+              <div class="ts-mini-stat-val" id="obsUptimeText">—</div>
+            </div>
+            <div class="ts-mini-stat" title="发言 / 潜水回合数">
+              <div class="ts-mini-stat-label">发言 / 潜水回合</div>
+              <div class="ts-mini-stat-val" id="ovStatTurns">0 / 0</div>
+            </div>
+            <div class="ts-mini-stat" id="ovStatFfmpegChip" title="FFmpeg 动图抽帧与音频转码依赖状态">
+              <div class="ts-mini-stat-label">动图依赖 FFmpeg</div>
+              <div class="ts-mini-stat-val is-compact-val" id="ovStatFfmpeg">检测中</div>
+            </div>
+          </div>
+          <div class="ts-ov-stat-extra">
+            <span class="ov-stat-chip" title="回复率">回复率 <strong id="ovStatRate">—</strong></span>
+            <span class="ov-stat-chip" title="平均响应耗时">平均响应 <strong id="ovStatLat">—</strong></span>
+          </div>
+        </div>
+        <div id="ovFfmpegNotice" class="meta ts-recessed-tray u-mt-8" style="padding:8px 12px" hidden></div>
+      </div>
+
+      <div class="ts-bento-card">
+        <div class="ts-bento-head">
+          <div>
+            <h3 class="ts-bento-title" id="ovLoadTitle">多群并发 · 等待采样</h3>
+            <p class="ts-bento-sub">实时槽位占用、并发队列深度与主线程事件循环</p>
+          </div>
+          <span class="ts-pill is-blue">实时调度</span>
+        </div>
+        <div class="ts-recessed-tray">
+          <div id="ovLoadCards" class="ts-ov-load-cards"></div>
+        </div>
+        <p class="meta" id="ovLoadInfo" style="margin:10px 0 0"></p>
+      </div>
+    </div>
+
+    <details id="ovConcurrency" class="ts-details-bento u-mt-0">
+      <summary>
+        <span class="u-inline-flex u-items-center u-gap-8">
+          <span>多群并发阶段耗时与最慢会话排行</span>
+          <span class="ts-pill is-neutral">P50 / P95 长表</span>
+        </span>
+      </summary>
+      <div class="ts-details-body">
+        <div class="tool-log-table u-overflow-auto">
+          <table>
+            <thead><tr><th style="text-align:left">阶段</th><th>P50</th><th>P95</th><th>样本</th></tr></thead>
+            <tbody id="ovLoadStages"></tbody>
+          </table>
+          <h4 class="u-text-125" style="margin:14px 0 6px;color:var(--text-primary)">首条确认最慢的会话 · 按 P95 排序</h4>
+          <table>
+            <thead><tr><th style="text-align:left">会话</th><th>等槽位</th><th>等首段</th><th>收信至确认</th><th>样本</th></tr></thead>
+            <tbody id="ovLoadGroups"></tbody>
+          </table>
+        </div>
+        <p class="meta" style="margin:10px 0 0">会话编号重启后变化。下表各耗时均为 P95（毫秒），仅计有文字回执的回合。上表按各阶段独立采样，不能相加。小样本仅供排查。</p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<section id="section-mode" data-page="overview" class="card span-all" style="display:none">
+      <h2>运行模式</h2>
+      <div class="mode-row" id="modeRow">
+        <button data-mode="chat" aria-pressed="false" style="display:none"><span class="mode-indicator" aria-hidden="true"></span><strong>聊天模式</strong><small>白名单内，随时对话</small></button>
+        <button data-mode="closed-agent" aria-pressed="false" style="display:none"><span class="mode-indicator" aria-hidden="true"></span><strong>封闭 Agent</strong><small>仅管理员，完整工具</small></button>
+        <button data-mode="reserved" aria-pressed="false" style="display:none"><span class="mode-indicator" aria-hidden="true"></span><strong>一代仿真</strong><small>按策略自然参与群聊</small></button>
+        <button data-mode="reserved2" aria-pressed="false"><span class="mode-indicator" aria-hidden="true"></span><strong>发言模式（主力引擎）</strong><small>自主阅读、发言、表情包、跨群记忆与省流潜水</small></button>
+      </div>
+      <div class="row u-mt-12" style="display:none">
+        <label class="u-flex-1 u-m-0">封闭 Agent 预设</label>
+        <select id="closedPreset" style="max-width:260px"><option value="">（引擎默认预设）</option></select>
+      </div>
+      <div class="meta">当前统一采用「发言模式」主力引擎（已隐藏旧版历史模式）；详细参数与工具开关可在左侧「发言模式」页调整。</div>
+    </section>

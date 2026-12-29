@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-design="linear-obsidian">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>你离开后的世界</title>
+<script>
+// Linear Precision 双主题与持久化壳层首屏引导（默认 Obsidian Dark，首帧前无闪烁恢复侧栏与右侧栏状态）
+(function () {
+  var bgPrefsRaw = null;
+  var sidebarMode = null;
+  var savedTheme = null;
+  var sidebarCollapsed = null;
+  var companionOpen = null;
+  try {
+    bgPrefsRaw = localStorage.getItem('agy-hakimipara-bg-prefs');
+    sidebarMode = localStorage.getItem('agy-hakimipara-sidebar-mode');
+    savedTheme = localStorage.getItem('ayl-linear-theme');
+    sidebarCollapsed = localStorage.getItem('ayl-linear-sidebar-collapsed');
+    companionOpen = localStorage.getItem('ayl-linear-companion-open');
+  } catch (error) {}
+  var root = document.documentElement;
+  var theme = savedTheme === 'light' ? 'light' : 'dark';
+  root.dataset.lnBooting = '1';
+  root.dataset.theme = theme;
+  root.dataset.design = 'linear-obsidian';
+  root.style.colorScheme = theme;
+  root.dataset.sidebarMode = sidebarMode === 'drawer' ? 'drawer' : 'list';
+  if (sidebarCollapsed === '1') root.dataset.sidebarCollapsed = '1';
+  root.dataset.companionOpen = companionOpen === '1' ? '1' : '0';
+  delete root.dataset.themeVariant;
+  delete root.dataset.noMagnetic;
+  if (bgPrefsRaw) {
+    try {
+      var bp = JSON.parse(bgPrefsRaw);
+      if (bp && typeof bp === 'object') {
+        if (Number.isFinite(Number(bp.blur))) root.style.setProperty('--custom-bg-blur', Math.max(0, Math.min(28, Number(bp.blur))) + 'px');
+        if (Number.isFinite(Number(bp.scrim))) root.style.setProperty('--custom-bg-scrim-alpha', String(Math.max(0, Math.min(0.88, Number(bp.scrim) / 100))));
+        if (bp.fit === 'contain' || bp.fit === 'cover') {
+          root.style.setProperty('--custom-bg-fit', bp.fit);
+          root.dataset.customBgFit = bp.fit;
+        }
+      }
+    } catch (e) {}
+  }
+  try {
+    if (
+      window.__CAT_SIDECAR__ ||
+      window.__CAT_MCP_APP__ ||
+      (window.top && window.self !== window.top) ||
+      (typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent || ''))
+    ) {
+      root.dataset.petOverlay = '1';
+    }
+  } catch (e) {
+    root.dataset.petOverlay = '1';
+  }
+})();
+</script>
+<link rel="stylesheet" href="/styles/layers.css">
+<link rel="stylesheet" href="/styles/tokens/daylight-tokens.css">
+<link rel="stylesheet" href="/styles/tokens/nightfall-tokens.css">
+<link rel="stylesheet" href="/styles/tokens/linear-tokens.css">
+<link rel="stylesheet" href="/styles/legacy/base.css">
+<link rel="stylesheet" href="/styles/legacy/components.css">
+<link rel="stylesheet" href="/styles/layout/app-shell.css">
+<link rel="stylesheet" href="/styles/layout/linear-shell.css">
+<link rel="stylesheet" href="/styles/components/tessera-components.css">
+<link rel="stylesheet" href="/styles/components/tessera-bento.css">
+<link rel="stylesheet" href="/styles/components/linear-components.css">
+<link rel="stylesheet" href="/styles/views/memory-v3.css">
+<link rel="stylesheet" href="/styles/views/overview.css">
+<link rel="stylesheet" href="/styles/views/onboarding.css">
+<link rel="stylesheet" href="/styles/views/media-platforms.css">
+<link rel="stylesheet" href="/styles/views/live-and-sessions.css">
+<link rel="stylesheet" href="/styles/views/persona.css">
+<link rel="stylesheet" href="/styles/views/memory-shell.css">
+<link rel="stylesheet" href="/styles/views/social-engine.css">
+<link rel="stylesheet" href="/styles/views/autonomy.css">
+<link rel="stylesheet" href="/styles/views/pet.css">
+<link rel="stylesheet" href="/styles/views/games.css">
+<link rel="stylesheet" href="/styles/views/access-ops.css">
+<link rel="stylesheet" href="/styles/views/linear-hero-pages.css">
+<link rel="stylesheet" href="/styles/views/linear-memory.css">
+<link rel="stylesheet" href="/styles/components/utilities.css">
+</head>
+<body>
+  <div id="customBgLayer" class="custom-bg-layer" aria-hidden="true"><img id="customBgImg" class="custom-bg-img" alt="" decoding="async"></div>
+  <a class="skip-link" href="#mainContent">跳到主要内容</a>
+
+  <!-- Zone 1: Top Header Bar (52px) -->
+  <header class="topbar ts-topbar">
+    <div class="ts-topbar-left">
+      <button type="button" class="ts-mobile-nav-btn" id="mobileNavToggle" aria-label="展开导航菜单" aria-expanded="false" aria-controls="contextSidebar" title="展开导航菜单">
+        <svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6.5" x2="20" y2="6.5"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17.5" x2="20" y2="17.5"/></svg>
+      </button>
+      <button type="button" class="ln-sidebar-toggle-btn" id="lnSidebarCollapseBtn" aria-label="折叠或展开侧边栏 ([)" aria-pressed="false" title="折叠 / 展开侧边栏 ([)">
+        <svg class="lg-sf-ico" viewBox="0 0 24 24" width="15" height="15" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+      </button>
+      <a href="#overview" class="ts-brand-link" title="返回运行总览">
+        <img src="/plugin-logo.jpg?v=4" alt="你离开后的世界" class="ts-brand-avatar">
+        <span class="ts-brand-name">你离开后的世界</span>
+      </a>
+      <div class="breadcrumb"><span aria-hidden="true">/</span><span id="breadcrumbPage">运行总览</span></div>
+    </div>
+
+    <div class="search-wrap topbar-search">
+      <label class="sr-only" for="consoleSearch">搜索功能或参数</label>
+      <span class="search-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></span>
+      <input id="consoleSearch" type="search" placeholder="搜索页面或执行命令…" autocomplete="off" aria-controls="searchResults" aria-expanded="false">
+      <kbd class="search-kbd" aria-hidden="true">⌘K</kbd>
+      <div id="searchResults" class="search-results" hidden></div>
+    </div>
+
+    <div class="topbar-actions">
+      <span class="status-badge" id="statusText" role="status">正在连接…</span>
+      <div class="ts-topbar-group" role="group" aria-label="窗口与主题">
+        <button id="openExternalBrowser" class="icon-button" type="button" aria-label="在系统浏览器中全屏打开" title="在系统浏览器中免密全屏打开"><svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg></button>
+        <button id="clearFrontendCacheBtn" class="icon-button" type="button" aria-label="一键清理前端缓存并重载" title="一键清理前端缓存并重载新版"><svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+        <button id="linearThemeToggle" class="icon-button ln-theme-hold-btn" type="button" aria-label="长按 0.5 秒流光切换深浅主题 (T)" title="长按 0.5 秒流光切换深浅主题 (T)">
+          <svg class="ln-theme-hold-ring" viewBox="0 0 28 28" aria-hidden="true">
+            <rect class="ln-theme-hold-track" x="1.5" y="1.5" width="25" height="25" rx="6.5" pathLength="100"/>
+            <rect class="ln-theme-hold-prog" x="1.5" y="1.5" width="25" height="25" rx="6.5" pathLength="100"/>
+          </svg>
+          <span class="ln-theme-ico-slot" aria-hidden="true"><svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
+        </button>
+      </div>
+      <button id="refreshConsole" class="ts-topbar-cta" type="button" aria-label="重启服务" title="重启插件服务"><svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>重启服务</span></button>
+    </div>
+  </header>
+
+  <!-- Zone 2: Primary Icon Rail (56px) -->
+  <nav class="ts-icon-rail" id="primaryIconRail" aria-label="主业务域切换">
+    <button type="button" class="ts-rail-btn is-active" data-rail-module="daily" aria-label="常用工作台" title="常用工作台">
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg>
+    </button>
+    <button type="button" class="ts-rail-btn" data-rail-module="behavior" aria-label="角色与频道" title="角色与频道">
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+    </button>
+    <button type="button" class="ts-rail-btn" data-rail-module="channels" aria-label="平台接入" title="平台接入">
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5v5M15 2.5v5"/><path d="M6 7.5h12v3.5a6 6 0 0 1-12 0z"/><path d="M12 17v4.5"/></svg>
+    </button>
+    <button type="button" class="ts-rail-btn" data-rail-module="ops" aria-label="系统与账单" title="系统与账单">
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l5.5-5L4 7"/><path d="M12.5 19H20"/></svg>
+    </button>
+    <div class="ts-rail-spacer"></div>
+    <div class="ts-rail-divider" aria-hidden="true"></div>
+    <button type="button" class="ts-rail-btn" id="railAppearanceBtn" aria-label="壁纸与外观" title="壁纸与外观">
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>
+    </button>
+  </nav>
+
+  <!-- Zone 3: Context Sidebar (Linear 224px Collapsible) -->
+  <aside class="sidebar ts-context-sidebar" id="contextSidebar" aria-label="控制台导航">
+    <button type="button" class="ln-sidebar-brand" id="brandUpdateTrigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="brandUpdatePopover" title="查看本机版本与在线热更新">
+      <span class="ln-sidebar-brand-left">
+        <span class="ln-sidebar-brand-avatar-wrap">
+          <img src="/plugin-logo.jpg?v=4" alt="你离开后的世界">
+          <span class="ln-brand-update-dot" id="brandUpdateDot" hidden aria-label="发现新版本"></span>
+        </span>
+        <span class="ln-sidebar-brand-name">你离开后的世界</span>
+      </span>
+      <span class="ln-sidebar-ver" id="brandVersionBadge">v1.0.0</span>
+    </button>
+    <div class="ts-sidebar-head">
+      <span class="ts-sidebar-title">控制台</span>
+      <div class="ts-sidebar-mode-btns" role="group" aria-label="侧栏展示模式">
+        <button type="button" class="ts-mode-chip is-active" data-sidebar-mode-btn="list" aria-pressed="true" title="列表模式">列表</button>
+        <button type="button" class="ts-mode-chip" data-sidebar-mode-btn="drawer" aria-pressed="false" title="抽屉模式">抽屉</button>
+      </div>
+    </div>
+
+    <button type="button" class="ts-sidebar-quick-btn" id="sidebarQuickLiveBtn" data-view="live">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>进入实时围观</span>
+    </button>
+
+    <div id="sidebarDrawerBar" class="sidebar-drawer-bar" role="tablist" aria-label="侧边栏模块抽屉" hidden>
+      <button type="button" class="sidebar-drawer-tab is-active" data-drawer-module="daily" role="tab" aria-selected="true" aria-label="常用工作台" title="常用工作台">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg>
+      </button>
+      <button type="button" class="sidebar-drawer-tab" data-drawer-module="behavior" role="tab" aria-selected="false" aria-label="角色与频道" title="角色与频道">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>
+      </button>
+      <button type="button" class="sidebar-drawer-tab" data-drawer-module="channels" role="tab" aria-selected="false" aria-label="平台接入" title="平台接入">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5v5M15 2.5v5"/><path d="M6 7.5h12v3.5a6 6 0 0 1-12 0z"/><path d="M12 17v4.5"/></svg>
+      </button>
+      <button type="button" class="sidebar-drawer-tab" data-drawer-module="ops" role="tab" aria-selected="false" aria-label="系统与账单" title="系统与账单">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l5.5-5L4 7"/><path d="M12.5 19H20"/></svg>
+      </button>
+    </div>
+    <div id="sidebarDrawerHeader" class="sidebar-drawer-header" hidden>
+      <span id="sidebarDrawerTitle" class="sidebar-drawer-title">常用工作台</span>
+      <span id="sidebarDrawerCount" class="sidebar-drawer-count">3 项</span>
+    </div>
+
+    <nav id="mainNav">
+      <div class="nav-module-group" data-nav-module="daily">
+        <div class="nav-label"><span>常用工作台</span><span class="nav-label-count">3</span></div>
+        <div class="nav-module-items">
+          <button data-view="overview" class="nav-item active" aria-current="page"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg></span>运行总览</button>
+          <button data-view="live" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>实时围观<span class="nav-count" id="liveActiveCount">0</span></button>
+          <button data-view="memory" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/><path d="M4 11.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/></svg></span>长期记忆<span class="nav-count" id="navMemoryCount">—</span></button>
+        </div>
+      </div>
+      <div class="nav-module-group" data-nav-module="behavior">
+        <div class="nav-label"><span>角色与频道</span><span class="nav-label-count">5</span></div>
+        <div class="nav-module-items">
+          <button data-view="life" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg></span>生活与衣柜</button>
+          <button data-view="persona" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>形象与声音</button>
+          <button data-view="social-v2" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></span>聊天策略</button>
+          <button data-view="channels" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5v5M15 2.5v5"/><path d="M6 7.5h12v3.5a6 6 0 0 1-12 0z"/><path d="M12 17v4.5"/></svg></span>平台接入<span class="nav-note" id="navChannelsBadge">—</span></button>
+          <button data-view="interact" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="18" height="11" rx="3.5"/><path d="M8 12h4M10 10v4"/><circle cx="16.5" cy="11" r="0.8"/><circle cx="15" cy="13.5" r="0.8"/></svg></span>互动桌面</button>
+          <button data-view="social-v1" class="nav-item" style="display:none"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></span>一代仿真<span class="nav-note">V1</span></button>
+        </div>
+      </div>
+      <div class="nav-module-group" data-nav-module="channels" hidden>
+        <div class="nav-label"><span>扩展频道</span><span class="nav-label-count" hidden>0</span></div>
+        <div class="nav-module-items"></div>
+      </div>
+      <div class="nav-module-group" data-nav-module="ops">
+        <div class="nav-label"><span>系统与账单</span><span class="nav-label-count">2</span></div>
+        <div class="nav-module-items">
+          <button data-view="usage" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.5h18"/><path d="M6.5 16.5v-5M11.5 16.5V6M16.5 16.5v-3M21 16.5V9"/></svg></span>花费账本</button>
+          <button data-view="ops" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>安全与运维</button>
+          <button data-view="reference" class="nav-item" style="display:none"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg></span>工具参考</button>
+        </div>
+      </div>
+      <div class="nav-hidden-plugins" id="navHiddenPluginsGroup" hidden>
+        <button type="button" class="nav-hidden-toggle" id="navHiddenPluginsToggle" aria-expanded="false" aria-controls="navHiddenPluginsList">
+          <span class="nav-hidden-title">已隐藏插件</span>
+          <span class="nav-hidden-right">
+            <span class="nav-label-count" id="navHiddenPluginsCount">0</span>
+            <svg class="nav-hidden-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </span>
+        </button>
+        <div class="nav-hidden-items" id="navHiddenPluginsList" hidden></div>
+      </div>
+    </nav>
+
+    <div class="sidebar-bottom service-monitor" id="sidebarServiceMonitor" role="status" aria-live="polite" title="点击前往运行总览">
+      <div class="sm-head">
+        <span class="sm-label">服务状态</span>
+        <span class="sm-pill" id="smPill"><span class="sm-lead-dot" id="smLeadDot" aria-hidden="true"></span><span class="sm-title" id="smTitle">检测中</span></span>
+      </div>
+      <div class="sm-list">
+        <div class="sm-row" id="smRowOnebot"><span class="sm-ico" id="smDotOnebot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13.5v1M15 13.5v1"/></svg></span><span class="sm-name" id="smNameOnebot">OneBot</span><span class="sm-val" id="smValOnebot">检测中</span></div>
+        <div class="sm-row" id="smRowEngine"><span class="sm-ico" id="smDotEngine" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg></span><span class="sm-name" id="smNameEngine">AGY 引擎</span><span class="sm-val" id="smValEngine">检测中</span></div>
+        <div class="sm-row" id="smRowBridge"><span class="sm-ico" id="smDotBridge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></span><span class="sm-name" id="smNameBridge">Bridge</span><span class="sm-val" id="smValBridge">—</span></div>
+      </div>
+    </div>
+  </aside>
+  <div class="ts-sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+  <!-- Zone 4: Main Canvas Workspace (1fr) -->
+  <div class="workspace ts-main-workspace">
+    <main id="mainContent" tabindex="-1">
+      <div class="page-heading ts-page-head">
+        <div class="ts-page-head-copy"><h1 id="pageTitle">运行总览</h1><p id="pageDescription">首页保持晴空极简呼吸感，模型路由与极速测速收进顶部标签。</p></div>
+        <div class="ts-page-head-actions" id="pageHeadActions" data-page="overview">
+          <span class="ts-ov-sync-pill" id="ovSyncPill"><span class="ts-ov-updated-dot" aria-hidden="true"></span><span>实时回水 · </span><span id="ovUpdatedAt">刚刚</span></span>
+          <button type="button" class="ts-btn-ghost-sm" id="ovManualRefreshBtn">刷新状态</button>
+          <span id="ovLiveBadge" hidden>待命中</span>
+        </div>
+      </div>
+      <div id="connectionAlert" class="connection-alert" role="alert" hidden></div>
+      <div id="onboardingQuickBanner" class="onboarding-banner" data-page="overview" hidden>
+        <div>
+          <strong id="onboardingBannerTitle"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/></svg>欢迎在反重力客户端养猫！还差一步即可开始聊天</strong>
+          <p id="onboardingBannerDesc">前往「机器人接入」页面，选择 NapCat / OpenQQ / SnowLuma / LLOneBot / Lagrange 一键连接并勾选允许发言的 QQ 群。</p>
+        </div>
+        <button type="button" class="primary" id="onboardingBannerBtn" data-view="onboarding">打开接入向导 →</button>
+      </div>
+      <div id="overviewSummary" class="overview-summary span-all" hidden aria-hidden="true">
+        <button class="metric metric-link" data-view="channels" data-target="section-onboarding-status"><span>OneBot 机器人</span><strong id="metricOnebot">读取中</strong><small id="metricOnebotHint">点击配置接入 ↗</small></button>
+        <button class="metric metric-link" data-view="persona"><span>当前角色</span><strong id="metricOverviewRole">—</strong><small id="metricOverviewRoleHint">读取中 · 切换角色 ↗</small></button>
+        <button class="metric metric-link" data-view="usage"><span>今日花费</span><strong id="metricOverviewCost">—</strong><small id="metricOverviewCostHint">累计花费读取中 <span aria-hidden="true">↗</span></small></button>
+        <button class="metric metric-link" data-view="channels" data-target="section-sessions"><span>已建立会话</span><strong id="metricSessions">—</strong><small>管理白名单与会话 <span aria-hidden="true">↗</span></small></button>
+      </div>
+      <!-- Blueprint Unified Hub Primary Sub-Tab Bars -->
+      <div id="lifeMainTabs" class="ts-subtabs span-all" data-page="life" role="tablist" aria-label="生活与衣柜分组" hidden>
+        <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-life-tab="schedule">日程与衣柜</button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-life-tab="autonomy" tabindex="-1">自驱与作息<span class="ts-tab-badge" id="navAutonomyBadge">待机</span></button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-life-tab="thoughts" tabindex="-1">思绪与夜思</button>
+      </div>
+      <div id="channelsMainTabs" class="ts-subtabs span-all" data-page="channels" role="tablist" aria-label="平台接入频道切换" hidden>
+        <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-channels-tab="qq">QQ 与微信<span class="ts-tab-badge" id="navOnebotBadge">向导</span></button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="bilibili" tabindex="-1">B站<span class="ts-tab-badge" id="navBiliBadge">扫码</span></button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="douyin" tabindex="-1">抖音<span class="ts-tab-badge" id="navDouyinBadge">空闲</span></button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="ncm" tabindex="-1">网易云<span class="ts-tab-badge" id="navNcmBadge">扫码</span></button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="sessions" tabindex="-1">群聊白名单</button>
+      </div>
+      <div id="interactMainTabs" class="ts-subtabs span-all" data-page="interact" role="tablist" aria-label="互动桌面分组" hidden>
+        <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-interact-tab="pet">Live2D 桌宠<span class="ts-tab-badge" id="navPetBadge">未启动</span></button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-interact-tab="games" tabindex="-1">小游戏牌桌<span class="ts-tab-badge" id="navGamesBadge">空闲</span></button>
+      </div>
+      <div id="opsMainTabs" class="ts-subtabs span-all" data-page="ops" role="tablist" aria-label="安全与运维分组" hidden>
+        <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-ops-tab="permissions">权限与审批</button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-ops-tab="remote" tabindex="-1">远程派活与桥接</button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-ops-tab="doctor" tabindex="-1">体检与调试</button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-ops-tab="appearance" tabindex="-1">外观与壁纸</button>
+      </div>
+      <div class="grid">
+                <!-- @include partials/overview/dashboard.html -->
+    <!-- @include partials/overview/engine.html -->
+    <!-- @include partials/live/live-watch.html -->
+    <!-- @include partials/memory/memory-center.html -->
+    <!-- @include partials/life/schedule-wardrobe.html -->
+    <!-- @include partials/life/autonomy-center.html -->
+    <!-- @include partials/persona/persona-core.html -->
+    <!-- @include partials/persona/voice-and-tts.html -->
+    <!-- @include partials/persona/nai-and-stickers.html -->
+    <!-- @include partials/social/social-core.html -->
+    <!-- @include partials/social/social-addons.html -->
+    <!-- @include partials/channels/qq-onboarding.html -->
+    <!-- @include partials/channels/bilibili.html -->
+    <!-- @include partials/channels/douyin.html -->
+    <!-- @include partials/channels/ncm.html -->
+    <!-- @include partials/channels/sessions-whitelist.html -->
+    <!-- @include partials/interact/pet-center.html -->
+    <!-- @include partials/interact/game-center.html -->
+    <!-- @include partials/usage/usage-ledger.html -->
+    <!-- @include partials/ops/permissions.html -->
+    <!-- @include partials/ops/remote-and-generic.html -->
+    <!-- @include partials/ops/doctor-and-maintenance.html -->
+      </div>
+    </main>
+  </div>
+
+  <!-- Zone 5: Right Edge Pull-Tab Triangle Handle + Persistent Dockable Companion Rail -->
+  <button type="button" id="lnRailEdgeTab" class="ln-rail-edge-tab" aria-label="展开或收起右侧角色档案栏 (])" aria-expanded="false" aria-controls="companionRail" title="拉开 / 收起角色档案栏 (])">
+    <svg class="ln-rail-edge-tri" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M8.4 2.1 3.6 6l4.8 3.9V2.1Z" fill="currentColor"/></svg>
+  </button>
+  <aside id="companionRail" class="ts-companion-rail" aria-label="角色实时档案">
+    <div class="ts-cr-banner" id="crBanner">
+      <button type="button" class="ts-cr-banner-edit" data-view="persona" aria-label="编辑猫猫形象" title="编辑猫猫形象">
+        <svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
+    </div>
+    <div class="ts-cr-profile">
+      <div class="ts-cr-avatar-wrap">
+        <img src="/plugin-logo.jpg?v=4" alt="角色头像" class="ts-cr-avatar" id="crAvatarImg">
+      </div>
+      <div>
+        <div class="ts-cr-name-row">
+          <span id="crPersonaName">你离开后的世界</span>
+          <svg class="ts-cr-verified" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 2.1 3.2-.3.9 3.1 2.7 1.7-.9 3.1.9 3.1-2.7 1.7-.9 3.1-3.2-.3L12 22l-2.4-2.1-3.2.3-.9-3.1-2.7-1.7.9-3.1-.9-3.1 2.7-1.7.9-3.1 3.2.3L12 2zm-1.1 13.4l5.3-5.3-1.4-1.4-3.9 3.9-1.9-1.9-1.4 1.4 3.3 3.3z"/></svg>
+        </div>
+        <div class="ts-cr-handle" id="crPersonaHandle">@companion · Tessera</div>
+        <div class="ts-cr-status"><span class="ts-pill-dot" style="background:var(--tone-green)" aria-hidden="true"></span><span id="crStatusText">连接检测中</span></div>
+      </div>
+      <div class="ts-cr-actions">
+        <button type="button" data-view="live">实时围观</button>
+        <button type="button" data-view="persona">切换角色</button>
+        <button type="button" data-view="interact" data-target="section-pet-center">唤起桌宠</button>
+      </div>
+      <div class="ts-cr-meta-box" id="crMetaBox">
+        <div class="ts-cr-meta-item"><span>当前状态</span><strong id="crMetaPrimary">—</strong></div>
+        <div class="ts-cr-meta-item"><span>活跃会话</span><strong id="crMetaSecondary">0</strong></div>
+      </div>
+      <div>
+        <div class="ts-cr-progress-head"><span>本小时唤醒配额</span><strong id="crQuotaLabel">—</strong></div>
+        <div class="ts-cr-progress-track"><div class="ts-cr-progress-fill" id="crQuotaFill" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="ts-cr-section">
+      <h3 class="ts-cr-section-title">即将发生 Upcoming</h3>
+      <div class="ts-cr-upcoming-list" id="crUpcomingList">
+        <div class="ts-cr-upcoming-item">
+          <span class="ts-cr-upcoming-ico"><svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.5l3 2.2"/></svg></span>
+          <div class="ts-cr-upcoming-meta"><strong>自驱心跳节律</strong><span>等待总览数据回水</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="ts-cr-ai-card" id="crAiSummaryCard">
+      <h4>猫猫今日动态小结</h4>
+      <p id="crAiSummaryText">实时状态与夜思草稿将在总览加载后自动同步展示。</p>
+      <div class="ts-cr-ai-actions">
+        <button type="button" class="primary" data-view="memory">查看记忆与夜思</button>
+      </div>
+    </div>
+  </aside>
+  <div class="ts-rail-backdrop" id="companionRailBackdrop"></div>
+
+  <!-- Modals & Drawers -->
+  <div class="modal-overlay" id="slangModalOverlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="slangModalTitle" tabindex="-1">
+      <h3 id="slangModalTitle">确认黑话</h3>
+      <div class="meta u-mb-6" id="slangModalContent"></div>
+      <label>含义 *</label>
+      <input type="text" id="slangModalMeaning" placeholder="必须填写，确认后才会注入 AI 上下文">
+      <label>用法（可选）</label>
+      <input type="text" id="slangModalUsage" placeholder="使用场景 / 语气">
+      <label>示例（可选）</label>
+      <input type="text" id="slangModalExample" placeholder="自然短句示例">
+      <label>风险/慎用说明（可选）</label>
+      <input type="text" id="slangModalRisk" placeholder="敏感 / 慎用风险">
+      <label>参考来源（可选，每行一个 URL）</label>
+      <textarea id="slangModalSources" rows="3" placeholder="https://..."></textarea>
+      <div class="row u-justify-end u-gap-8 u-items-center u-wrap">
+        <button id="slangModalSendResearch" class="small">AI 联网深度考证</button>
+        <span class="u-flex-1"></span>
+        <button id="slangModalCancel" class="small">取消</button>
+        <button id="slangModalDirectConfirm" class="small primary">直接确认（转正）</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="stickerEditModalOverlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="stickerEditModalTitle" tabindex="-1" style="max-width:520px">
+      <h3 id="stickerEditModalTitle">编辑表情元信息</h3>
+      <div class="row u-gap-12 u-items-center u-mb-10">
+        <img id="stickerEditPreview" class="apple-sticker-preview" alt="表情预览">
+        <div class="u-minw-0 u-flex-1">
+          <div class="meta u-break-all u-mb-6" id="stickerEditMeta"></div>
+          <label class="u-inline-flex u-items-center u-gap-6 u-m-0 u-cursor-pointer u-text-13">
+            <input class="u-w-auto" type="checkbox" id="stickerEditEnabled">
+            <span>允许猫猫在聊天中使用此表情</span>
+          </label>
+        </div>
+      </div>
+      <label for="stickerEditPack">分组 (pack)</label>
+      <input type="text" id="stickerEditPack" maxlength="40" placeholder="例如 hakimi / custom / qq">
+      <label for="stickerEditDesc">主备注 (desc)</label>
+      <input type="text" id="stickerEditDesc" maxlength="200" placeholder="表情画面或含义描述">
+      <label for="stickerEditLocalNote">本地补充认知 (localNote)</label>
+      <input type="text" id="stickerEditLocalNote" maxlength="200" placeholder="AI 补充理解或私房含义">
+      <label for="stickerEditTags">情绪标签 (逗号分隔，最多 20 个)</label>
+      <input type="text" id="stickerEditTags" placeholder="例如 开心, 摸头, 可爱">
+      <label for="stickerEditUsage">适用场景 (usage)</label>
+      <input type="text" id="stickerEditUsage" maxlength="200" placeholder="例如 欢迎新人 / 卖萌撒娇 / 吐槽">
+      <div class="row u-mt-12 u-gap-8 u-wrap u-items-center">
+        <button type="button" class="small" id="stickerEditResetBtn" hidden><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>恢复内置默认</button>
+        <span class="u-flex-1"></span>
+        <button type="button" class="small" id="stickerEditCancelBtn">取消</button>
+        <button type="button" class="small primary" id="stickerEditSaveBtn">保存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sess-drawer-backdrop" id="sessionDrawerBackdrop"></div>
+  <aside class="sess-drawer" id="sessionDetailDrawer" role="dialog" aria-modal="true" aria-labelledby="sdTitle" hidden>
+    <div class="sess-drawer-head">
+      <div class="u-minw-0 u-flex-1">
+        <h3 class="u-text-15" id="sdTitle" style="margin:0 0 2px">会话详情</h3>
+        <div class="meta u-break-all" id="sdSub">—</div>
+      </div>
+      <button type="button" class="icon-button sess-drawer-close" id="sdCloseBtn" aria-label="关闭详情抽屉" title="关闭详情抽屉"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sess-drawer-body">
+      <div class="row u-gap-8 u-wrap u-m-0">
+        <button type="button" class="small primary" id="sdCompactBtn">压缩上下文</button>
+        <button type="button" class="small" id="sdWakeBtn">立即唤醒</button>
+        <button type="button" class="small" id="sdToggleWlBtn">移出白名单</button>
+        <button type="button" class="small is-subtle-danger" id="sdResetBtn">重置会话</button>
+        <span class="meta" id="sdActionMsg" role="status"></span>
+      </div>
+      <div class="sess-drawer-card">
+        <h4>上下文水位与换新原因</h4>
+        <div class="meta" id="sdCtxDetail">读取中…</div>
+        <div class="sess-meter u-w-full" style="margin:8px 0 6px"><div class="sess-meter-fill" id="sdCtxMeter" style="width:0%"></div></div>
+        <div class="meta" id="sdRotationNote">尚无换新记录</div>
+      </div>
+      <div class="sess-drawer-card">
+        <h4>唤醒条件与实时状态</h4>
+        <div id="sdWakeBody" class="meta">读取中…</div>
+      </div>
+      <div class="sess-drawer-card">
+        <h4>本会话策略覆写</h4>
+        <div class="meta u-mb-8">可为当前群聊或好友单独覆盖全局人设、活跃度与发言频控引导。</div>
+        <div class="lg-inset-group">
+          <div class="lg-inset-row">
+            <label class="u-minw-110" for="sdRoleSelect">专属角色卡</label>
+            <select class="u-flex-1-min180" id="sdRoleSelect"><option value="">跟随全局默认</option></select>
+          </div>
+          <div class="lg-inset-row" id="sdWakePresetWrap">
+            <label class="u-minw-110" for="sdWakePresetSelect">群活跃度档位</label>
+            <select class="u-flex-1-min180" id="sdWakePresetSelect" aria-label="本群活跃度设置">
+              <option value="inherit">跟随全局默认</option>
+              <option value="at_only">仅 @ 唤醒（不随机插话、不主动冒泡）</option>
+              <option value="eco">极简省流（2% 随机 + @/名字）</option>
+              <option value="balanced">日常均衡（5% 随机 + @/名字/关键词/拍一拍）</option>
+              <option value="lively">活跃群聊（30% 随机 + 全触发）</option>
+            </select>
+          </div>
+          <div class="lg-inset-row">
+            <label class="u-minw-110" for="sdParticipationHintSelect">参与度劝退</label>
+            <select class="u-flex-1-min180" id="sdParticipationHintSelect">
+              <option value="inherit">跟随全局</option>
+              <option value="on">开启（附带发言频控提示）</option>
+              <option value="off">关闭（不再提示发言偏多/先听一会）</option>
+            </select>
+          </div>
+          <div class="lg-inset-row">
+            <label class="u-minw-110" for="sdProactiveHintSelect">积极性潜水引导</label>
+            <select class="u-flex-1-min180" id="sdProactiveHintSelect">
+              <option value="inherit">跟随全局</option>
+              <option value="on">开启（附带没话可说就潜水引导）</option>
+              <option value="off">关闭（不再暗示直接标已读潜水）</option>
+            </select>
+          </div>
+        </div>
+        <div class="row u-mt-6 u-gap-8 u-wrap">
+          <span class="meta" id="sdRoleMsg" role="status"></span>
+          <span class="meta" id="sdWakePresetMsg" role="status"></span>
+          <span class="meta" id="sdHintMsg" role="status"></span>
+        </div>
+      </div>
+      <div class="sess-drawer-card">
+        <h4>本会话初始提示词（仅首次唤醒时注入一次）</h4>
+        <textarea id="sdInitPromptText" rows="3" placeholder="留空表示不单独设置…"></textarea>
+        <div class="row u-mt-8 u-gap-8 u-wrap u-items-center">
+          <button type="button" class="small primary" id="sdInitPromptSave">保存初始提示词</button>
+          <button type="button" class="small is-subtle-danger" id="sdInitPromptClear">清空</button>
+          <span class="meta" id="sdInitPromptMsg" role="status"></span>
+        </div>
+      </div>
+      <div class="sess-drawer-card">
+        <div class="row u-justify-between u-items-center" style="margin:0 0 8px">
+          <h4 class="u-m-0">本会话工具调用日志</h4>
+          <button type="button" class="small" id="sdToolLogRefresh">刷新</button>
+        </div>
+        <div id="sdToolLogBody" class="tool-log-table"><div class="skeleton-list" aria-hidden="true"><div class="skeleton-line is-mid"></div><div class="skeleton-line is-short"></div></div></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Simplified Appearance & Wallpaper Popover (Tessera Daylight) -->
+  <section id="bgSettingsPopover" class="bg-settings-pop cc-panel" role="dialog" aria-label="外观与壁纸设置" hidden>
+    <div class="cc-head">
+      <div class="cc-head-left">
+        <span class="bg-pop-title">外观与壁纸</span>
+        <span class="cc-head-pill">Linear</span>
+      </div>
+      <button type="button" class="icon-button bg-pop-close" id="bgSettingsClose" aria-label="关闭外观设置"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+
+    <div class="cc-tile">
+      <div class="cc-tile-label">侧边栏布局</div>
+      <div class="cc-quick-tile u-flex-row" id="ccSidebarModeTile" role="group" aria-label="切换侧边栏展示模式" style="padding:0!important">
+        <button type="button" class="cc-quick-btn is-active" data-sidebar-mode-btn="list" aria-pressed="true">列表模式</button>
+        <button type="button" class="cc-quick-btn" data-sidebar-mode-btn="drawer" aria-pressed="false">抽屉模式</button>
+      </div>
+    </div>
+
+    <div class="cc-tile cc-bg-tile">
+      <input type="file" id="customBgFileInput" accept="image/*" hidden>
+      <div id="customBgDropzone" class="bg-dropzone cc-dropzone" role="button" tabindex="0" aria-label="点击或拖拽上传背景图片">
+        <div id="customBgPreview" class="bg-dropzone-preview" hidden>
+          <img id="customBgPreviewImg" alt="当前自定义背景预览" referrerpolicy="no-referrer">
+          <span class="bg-preview-tag" id="customBgMeta">已启用</span>
+        </div>
+        <div id="customBgEmpty" class="bg-dropzone-empty cc-dropzone-empty">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>
+        </div>
+      </div>
+      <div class="cc-row-main">
+        <div class="cc-row-head">
+          <span class="cc-row-title">自定义背景</span>
+          <span class="cc-row-sub">点击左侧缩略图或拖入图片</span>
+        </div>
+        <div class="cc-row-ctrls">
+          <div class="bg-fit-tabs cc-fit-tabs" id="customBgFitTabs" role="group" aria-label="背景图片填充方式">
+            <button type="button" class="bg-fit-tab is-active" data-bg-fit="cover">铺满</button>
+            <button type="button" class="bg-fit-tab" data-bg-fit="contain">居中</button>
+          </div>
+          <span class="cc-row-spacer"></span>
+          <button type="button" class="cc-mini-btn" id="customBgResetBtn" disabled>移除</button>
+          <button type="button" class="cc-mini-btn is-primary" id="customBgUploadBtn">上传</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cc-tile u-flex u-flex-col u-gap-8">
+      <div class="row u-items-center u-justify-between u-m-0 u-gap-8">
+        <label class="u-text-12 u-m-0" for="customBgBlurRange">背景虚化</label>
+        <input class="u-flex-1" type="range" id="customBgBlurRange" min="0" max="24" step="1" value="0">
+        <span id="customBgBlurVal" class="meta u-minw-36 u-text-right">0 px</span>
+        <button type="button" class="bg-slider-inline-reset" id="customBgBlurResetBtn" hidden></button>
+      </div>
+      <div class="row u-items-center u-justify-between u-m-0 u-gap-8">
+        <label class="u-text-12 u-m-0" for="customBgScrimRange">遮罩浓度</label>
+        <input class="u-flex-1" type="range" id="customBgScrimRange" min="0" max="85" step="2" value="28">
+        <span id="customBgScrimVal" class="meta u-minw-36 u-text-right">28%</span>
+        <button type="button" class="bg-slider-inline-reset" id="customBgScrimResetBtn" hidden></button>
+      </div>
+    </div>
+
+    <div class="cc-tile cc-wp-tile" id="wpPopSection">
+      <div class="cc-wp-head">
+        <span class="cc-wp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 4.5 2.5-4.5 2.5z"/></svg></span>
+        <div class="cc-row-head">
+          <span class="cc-row-title">动态壁纸 <em class="cc-row-en">Wallpaper</em></span>
+          <span class="cc-wp-badge" id="wpPopStatusBadge">未启用</span>
+        </div>
+        <label class="cc-passthrough-chip" id="wpPassThroughRow" title="内嵌面板透明透出宿主 Prism 壁纸" hidden>
+          <span>透出</span>
+          <input type="checkbox" class="u-w-auto" id="wpPassThroughChk" checked>
+        </label>
+      </div>
+      <div class="cc-wp-body">
+        <div class="wp-active-card cc-wp-active" id="wpActiveCard" hidden>
+          <div class="wp-active-meta">
+            <span class="wp-kind-pill" id="wpActiveKindPill">VIDEO</span>
+            <strong class="wp-active-title" id="wpActiveTitle">动态壁纸</strong>
+          </div>
+          <div class="wp-active-actions">
+            <button type="button" class="cc-mini-btn" id="wpQuickMuteBtn" title="切换静音">静音</button>
+            <button type="button" class="cc-mini-btn" id="wpClearActiveBtn" title="停用动态壁纸">停用</button>
+          </div>
+        </div>
+      </div>
+      <div class="cc-wp-foot">
+        <div class="cc-prism-bar" id="wpPrismSyncBar" hidden>
+          <span class="sr-only" id="wpPrismSyncTitle">Prism</span>
+          <span class="sr-only" id="wpPrismSyncSub">同步当前壁纸</span>
+          <button type="button" class="cc-mini-btn is-primary cc-wp-fullbtn" id="wpPrismSyncBtn">跟随 Prism</button>
+        </div>
+        <button type="button" class="cc-mini-btn cc-wp-gallery-btn" id="wpOpenGalleryBtn">打开壁纸库</button>
+      </div>
+    </div>
+
+    <div class="cc-foot-row">
+      <button type="button" class="cc-mini-btn" id="customBgParamsResetBtn" disabled>恢复背景参数</button>
+    </div>
+  </section>
+
+  <div id="wpGalleryModal" class="modal-backdrop wp-modal-backdrop" role="dialog" aria-modal="true" aria-label="Wallpaper 动态壁纸与 Prism 壁纸库" hidden>
+    <div class="modal wp-gallery-modal">
+      <div class="wp-modal-head">
+        <div>
+          <h3 class="u-m-0">Wallpaper Engine &amp; Prism 壁纸库</h3>
+          <div class="meta u-mt-4" id="wpModalSub">自动扫描本机 Steam 创意工坊 (431960)、agy-wallpaper-prism 与本地壁纸目录</div>
+        </div>
+        <div class="wp-modal-head-actions">
+          <button type="button" class="small" id="wpModalPrismSyncBtn" hidden>跟随 Prism 当前壁纸</button>
+          <button type="button" class="small" id="wpRescanBtn">重新扫描</button>
+          <button type="button" class="icon-button" id="wpModalCloseBtn" aria-label="关闭壁纸库"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+      </div>
+      <div class="wp-toolbar">
+        <div class="wp-kind-tabs" id="wpKindTabs" role="tablist" aria-label="壁纸格式筛选">
+          <button type="button" class="wp-kind-tab is-active" data-wp-kind="all">全部</button>
+          <button type="button" class="wp-kind-tab" data-wp-kind="video">视频</button>
+          <button type="button" class="wp-kind-tab" data-wp-kind="scene">Scene 场景</button>
+          <button type="button" class="wp-kind-tab" data-wp-kind="image">图片</button>
+          <button type="button" class="wp-kind-tab" data-wp-kind="slideshow">多图轮播</button>
+          <button type="button" class="wp-kind-tab" data-wp-kind="web">Web 网页</button>
+          <button type="button" class="wp-kind-tab" data-wp-kind="prism">Prism 库</button>
+        </div>
+        <input type="search" class="wp-search-input" id="wpSearchInput" placeholder="搜索壁纸标题 / 工坊 ID / 标签…">
+      </div>
+      <details class="wp-folders-bar" id="wpFoldersDetails">
+        <summary class="wp-folders-summary">本地自定义壁纸目录 <span class="meta" id="wpFoldersCount">（0 个目录）</span></summary>
+        <div class="wp-folders-body">
+          <div class="wp-folder-add-row">
+            <input type="text" id="wpFolderPathInput" placeholder="填入本机壁纸或视频文件夹路径">
+            <button type="button" class="small primary" id="wpAddFolderBtn">添加目录</button>
+          </div>
+          <div class="wp-folder-chips" id="wpFolderChips"></div>
+        </div>
+      </details>
+      <div class="wp-grid-wrap">
+        <div class="wp-gallery-grid" id="wpGalleryGrid"></div>
+        <div class="wp-gallery-empty" id="wpGalleryEmpty" hidden>暂未发现匹配的壁纸，可展开上方「本地自定义壁纸目录」添加目录。</div>
+      </div>
+      <div class="wp-modal-foot">
+        <label class="wp-foot-item"><input type="checkbox" class="u-w-auto" id="wpModalMuteChk" checked><span>静音播放</span></label>
+        <label class="wp-foot-item wp-vol-wrap"><span>音量</span><input type="range" id="wpVolumeRange" min="0" max="100" step="5" value="40"><strong id="wpVolumeVal">40%</strong></label>
+        <label class="wp-foot-item"><input type="checkbox" class="u-w-auto" id="wpPauseHiddenChk" checked><span>后台自动暂停省电</span></label>
+        <label class="wp-foot-item"><input type="checkbox" class="u-w-auto" id="wpInteractiveWebChk"><span>Web 壁纸鼠标交互</span></label>
+        <label class="wp-foot-item"><span>轮播间隔</span><select id="wpSlideIntervalSelect" class="wp-slide-select"><option value="10">10 秒</option><option value="30" selected>30 秒</option><option value="60">1 分钟</option><option value="300">5 分钟</option><option value="1800">30 分钟</option></select></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Left Brand Hot-Update Popover Card -->
+  <div class="ln-update-popover" id="brandUpdatePopover" role="dialog" aria-modal="false" aria-labelledby="brandUpdTitle" hidden>
+    <div class="ln-upd-head">
+      <div class="ln-upd-head-left">
+        <img src="/plugin-logo.jpg?v=4" alt="你离开后的世界" class="ln-upd-logo">
+        <div class="ln-upd-title-wrap">
+          <strong id="brandUpdTitle">你离开后的世界</strong>
+          <span class="ln-upd-repo" id="brandUpdRepo">shunjm0317-creator/after-you-left</span>
+        </div>
+      </div>
+      <div class="ln-upd-head-right">
+        <span class="ln-upd-pill" id="brandUpdStatusPill">待检查</span>
+        <button type="button" class="ln-upd-close" id="brandUpdCloseBtn" aria-label="关闭版本卡片" title="关闭">×</button>
+      </div>
+    </div>
+    <div class="ln-upd-grid">
+      <div class="ln-upd-ver-card">
+        <span class="ln-upd-ver-label">本机版本</span>
+        <strong class="ln-upd-ver-val" id="brandUpdLocalVer">—</strong>
+        <code class="ln-upd-ver-sha" id="brandUpdLocalSha">—</code>
+      </div>
+      <div class="ln-upd-ver-card" id="brandUpdRemoteCard">
+        <span class="ln-upd-ver-label">上游版本</span>
+        <strong class="ln-upd-ver-val" id="brandUpdRemoteVer">—</strong>
+        <code class="ln-upd-ver-sha" id="brandUpdRemoteSha">—</code>
+      </div>
+    </div>
+    <div class="ln-upd-note" id="brandUpdNote">点击「检查更新」获取 GitHub 上游最新版本信息。</div>
+    <div class="ln-upd-actions">
+      <button type="button" class="small" id="brandUpdCheckBtn">检查更新</button>
+      <button type="button" class="small primary" id="brandUpdApplyBtn" disabled>已是最新</button>
+    </div>
+  </div>
+
+  <!-- New Version Available Floating Prompt Banner -->
+  <div class="ln-update-banner" id="brandUpdateBanner" role="status" aria-live="polite" hidden>
+    <div class="ln-upd-banner-icon" aria-hidden="true">
+      <img src="/plugin-logo.jpg?v=4" alt="">
+      <span class="ln-brand-update-dot"></span>
+    </div>
+    <div class="ln-upd-banner-body">
+      <strong id="brandUpdBannerTitle">发现新版本可用</strong>
+      <span id="brandUpdBannerDesc">点击左上角「你离开后的世界」即可查看版本对比并一键更新</span>
+    </div>
+    <div class="ln-upd-banner-actions">
+      <button type="button" class="small primary" id="brandUpdBannerOpenBtn">去更新</button>
+      <button type="button" class="ln-upd-close" id="brandUpdBannerCloseBtn" aria-label="稍后提醒" title="关闭">×</button>
+    </div>
+  </div>
+
+  <div class="toast" id="consoleToast" role="status" aria-live="polite" aria-hidden="true"></div>
+  <noscript><div class="connection-alert">控制台需要启用 JavaScript 才能加载状态及保存设置。</div></noscript>
+
+<script src="/views/core/ayl-core.js" defer></script>
+<script src="/views/core/view-registry.js" defer></script>
+<script src="/views/core/poll-scheduler.js" defer></script>
+<script src="/views/core/api-and-storage.js" defer></script>
+<script src="/views/shell/appearance-prefs.js" defer></script>
+<script src="/views/core/tessera-charts.js" defer></script>
+<script src="/views/core/status-runtime.js" defer></script>
+<script src="/views/shell/shell-toast.js" defer></script>
+<script src="/views/features/persona.js" defer></script>
+<script src="/views/services/models-catalog-service.js" defer></script>
+<script src="/views/features/models.js" defer></script>
+<script src="/views/features/sessions.js" defer></script>
+<script src="/views/features/session-drawer.js" defer></script>
+<script src="/views/features/sessions-extras.js" defer></script>
+<script src="/views/features/social-v2.js" defer></script>
+<script src="/views/features/social-v2-hub.js" defer></script>
+<script src="/views/features/social-v2-proactive.js" defer></script>
+<script src="/views/shell/shell-subtabs.js" defer></script>
+<script src="/views/features/persona-tts.js" defer></script>
+<script src="/views/services/autonomy-store.js" defer></script>
+<script src="/views/services/autonomy-sse.js" defer></script>
+<script src="/views/features/autonomy.js" defer></script>
+<script src="/views/features/pet.js" defer></script>
+<script src="/views/features/games.js" defer></script>
+<script src="/views/features/social-v2-addons.js" defer></script>
+<script src="/views/features/slang-security.js" defer></script>
+<script src="/views/services/overview-activity-service.js" defer></script>
+<script src="/views/features/overview-dashboard.js" defer></script>
+<script src="/views/shell/blueprint-hubs.js" defer></script>
+<script src="/views/shell/shell-transitions.js" defer></script>
+<script src="/views/shell/shell-dialogs.js" defer></script>
+<script src="/views/shell/router-core.js" defer></script>
+<script src="/views/shell/shell-chrome.js" defer></script>
+<script src="/views/shell/shell-search.js" defer></script>
+<script src="/views/features/usage.js" defer></script>
+<script src="/views/services/live-formatters.js" defer></script>
+<script src="/views/features/live.js" defer></script>
+<script src="/views/services/onboarding-channels-service.js" defer></script>
+<script src="/views/features/onboarding.js" defer></script>
+<script src="/views/services/social-v2-presets-service.js" defer></script>
+<script src="/views/features/ops-doctor.js" defer></script>
+<script src="/views/features/access-permissions-and-judge.js" defer></script>
+<script src="/views/features/memory-v3-modals.js" defer></script>
+<script src="/views/features/memory-v3-panels.js" defer></script>
+<script src="/views/services/memory-v3-starfield.js" defer></script>
+<script src="/views/features/memory-v3-center.js" defer></script>
+<script src="/views/features/linear-memory-archive.js" defer></script>
+<script src="/views/features/updater-shared.js" defer></script>
+<script src="/views/features/studio-and-shared-ops.js" defer></script>
+<script src="/views/features/after-you.js" defer></script>
+<script src="/views/features/after-you-life.js" defer></script>
+<script src="/views/features/sticker-manager.js" defer></script>
+<script src="/views/features/bilibili.js" defer></script>
+<script src="/views/features/wallpaper-prism.js" defer></script>
+<script src="/views/features/douyin.js" defer></script>
+<script src="/views/features/ncm.js" defer></script>
+<script src="/views/shell/sidebar-nav-logic.js" defer></script>
+<script src="/views/shell/sidebar-nav.js" defer></script>
+<script src="/views/shell/companion-rail.js" defer></script>
+<script src="/views/shell/brand-updater.js" defer></script>
+<script src="/views/features/views-lifecycle.js" defer></script>
+<script src="/views/shell/studio-motion.js" defer></script>
+<script src="/views/shell/linear-motion.js" defer></script>
+<script src="/views/shell/linear-select.js" defer></script>
+</body>
+</html>

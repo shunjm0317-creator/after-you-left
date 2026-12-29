@@ -1,0 +1,288 @@
+<!-- 刷抖音：专用浏览器控制、故事板看图、限时自主观看与每日日报 -->
+<div class="page-jump-nav v2-main-tabs ts-sub-pills span-all" id="douyinJumpNav" data-page="channels" data-subtab-scope="douyin" role="tablist" aria-label="刷抖音功能分组">
+          <button type="button" class="v2-main-tab is-active" data-jump-target="section-douyin-now" role="tab" aria-selected="true"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.4"/><path d="M11 18.5h2"/></svg>实时画面与刷片</button>
+          <button type="button" class="v2-main-tab" data-jump-target="section-douyin-social" role="tab" aria-selected="false"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14.5a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>受控站内互动</button>
+          <button type="button" class="v2-main-tab" data-jump-target="section-douyin-report" role="tab" aria-selected="false"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/></svg>刷片战报</button>
+        </div>
+
+<section id="section-douyin-browser" data-page="channels" class="card ts-bento-card span-all">
+          <div class="bili-section-head">
+            <h2><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.5 18.2h3"/></svg>专用浏览器与遥控台</h2>
+            <span class="pill" id="dyConnBadge">未启动</span>
+          </div>
+          <p class="meta">使用独立资料目录的专用浏览器访问网页版抖音，不干扰日常浏览器。</p>
+          <div class="row u-gap-8 u-wrap u-mt-10 u-items-center">
+            <button type="button" class="primary" id="dyOpenBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg>打开专用抖音浏览器（扫码/验证）</button>
+            <button type="button" class="small" id="dyRefreshBtn">刷新状态</button>
+            <button type="button" class="small is-subtle-danger" id="dyCloseBtn">关闭专用浏览器</button>
+          </div>
+          <div class="meta u-mt-8" id="dyBrowserMeta">检测专用浏览器中…</div>
+          <div class="row dy-transport-toolbar u-gap-10 u-wrap u-mt-12 u-items-center">
+            <div class="lg-media-capsule" role="group" aria-label="播放遥控">
+              <button type="button" class="small" id="dyPrevBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>上一条</button>
+              <button type="button" class="small" id="dyPlayBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>播放</button>
+              <button type="button" class="small" id="dyPauseBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>暂停</button>
+              <button type="button" class="small" id="dyNextBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>下一条</button>
+              <button type="button" class="small" id="dyMuteToggleBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>静音切换</button>
+            </div>
+            <div class="lg-media-capsule is-secondary" role="group" aria-label="采样与窗口">
+              <button type="button" class="small" id="dyObserveBtn">抓 6 格故事板</button>
+              <button type="button" class="small" id="dyListenBtn">听 8 秒对白</button>
+              <button type="button" class="small" id="dyMinimizeBtn">静默最小化</button>
+              <button type="button" class="small" id="dyRestoreBtn">还原窗口</button>
+            </div>
+          </div>
+          <div class="ts-recessed-tray u-mt-10 u-flex u-flex-col u-gap-8">
+            <div class="row u-gap-8 u-wrap u-items-center">
+              <input class="u-flex-1" type="text" id="dySearchInput" placeholder="搜索抖音关键词（如：哈基米 / 美食）" style="min-width:190px">
+              <button type="button" class="small" id="dySearchBtn">搜索视频</button>
+            </div>
+            <div class="row u-gap-8 u-wrap u-items-center">
+              <input type="text" id="dyLiveUrlInput" class="u-flex-1-min240" placeholder="粘贴抖音或 B 站直播间链接（live.douyin.com / live.bilibili.com）">
+              <button type="button" class="small" id="dyOpenLiveBtn">只读进直播间</button>
+              <span class="meta"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 19.5 6v5.7c0 4.9-3.2 8.7-7.5 10.1-4.3-1.4-7.5-5.2-7.5-10.1V6L12 2.8Z"/></svg>只读模式：可实时看画面、抓故事板、听原声与读公屏弹幕，不自动发弹幕/送礼</span>
+            </div>
+          </div>
+          <div id="dyActionFeedback" class="meta lg-callout-banner u-mt-10"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>点击上方遥控按钮即可控制专用浏览器，操作反馈与实时画面将在此同步显示。</div>
+          <div id="dySearchResults" class="meta u-mt-8"></div>
+        </section>
+
+<section id="section-douyin-now" data-page="channels" class="card ts-bento-card">
+          <div class="bili-section-head u-wrap u-gap-8">
+            <h2><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="m10 9.5 5 3-5 3Z"/></svg>当前正在看（实时画面与弹幕）</h2>
+            <div class="u-flex-row u-gap-8 u-wrap">
+              <label class="meta setting-row-ctrl u-inline-flex u-items-center u-gap-6 u-cursor-pointer u-m-0" style="user-select:none" title="视频处于播放状态时，实时高频同步预览画面与进度条（声音由专用浏览器输出）">
+                <input type="checkbox" id="dyAutoLiveFrame" checked> <span>实时同步画面</span>
+              </label>
+              <button type="button" class="small" id="dySnapFrameBtn">刷新画面</button>
+              <span class="pill" id="dyWatchBadge">空闲</span>
+            </div>
+          </div>
+
+          <div id="dyLiveMonitor" class="dy-live-monitor" title="点击画面可快捷切换 播放 / 暂停">
+            <img class="u-w-full u-block" id="dyLiveFrameImg" alt="抖音当前视频实时画面预览" style="max-height:300px;object-fit:contain" hidden>
+            <div id="dyLivePlaceholder" class="meta u-text-center u-p-16">
+              <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="18" height="13" rx="2.4"/><path d="m8 2.8 4 3.7 4-3.7"/></svg> 尚未获取实时预览画面<br><span class="u-text-12">打开专用抖音浏览器后，点击任意播放控制或「刷新画面」即可在面板内实时监看</span>
+            </div>
+            <div id="dyLiveOverlayPill" class="dy-live-overlay-pill">未连接</div>
+            <div id="dyLiveFrameTime" class="dy-live-frame-time" hidden>--:--:--</div>
+            <div class="u-flex u-items-center u-justify-center" id="dyLiveCenterFlash" style="position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .22s ease">
+              <span id="dyLiveCenterIcon" class="dy-live-center-icon">▶</span>
+            </div>
+          </div>
+
+          <div class="u-flex u-items-center u-gap-8 u-mt-8" id="dyProgressWrap" hidden>
+            <span id="dyTimeCurrent" class="meta" style="font-variant-numeric:tabular-nums;min-width:42px">00:00</span>
+            <div class="sess-meter dy-progress-track u-flex-1 u-w-auto">
+              <div id="dyProgressFill" class="sess-meter-fill" style="width:0%"></div>
+            </div>
+            <span id="dyTimeDuration" class="meta u-text-right" style="font-variant-numeric:tabular-nums;min-width:42px">00:00</span>
+          </div>
+
+          <div id="dyCurrentVideoInfo" class="meta u-mt-10" style="line-height:1.65">尚未连接到抖音页面。点击「打开专用抖音浏览器」即可读取实时标题、作者与可见弹幕。</div>
+          <div id="dyStoryboardWrap" class="bili-preview-visual u-mt-10" hidden>
+            <img id="dyStoryboardImg" class="apple-inset-img" alt="抖音视频故事板采样预览">
+            <div class="meta u-mt-4" id="dyStoryboardCaption"></div>
+          </div>
+          <div id="dyAudioResultBox" class="meta lg-inset-box u-mt-10" style="padding:8px 10px;line-height:1.55" hidden></div>
+        </section>
+
+<section id="section-douyin-config" data-page="channels" class="card ts-bento-card">
+          <div class="bili-section-head">
+            <h2><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9.5 2.5h5"/></svg>有限自主观看与安全时段设置</h2>
+            <span class="pill g" id="dyWindowBadge">时段检测中</span>
+          </div>
+          <div class="setting-list ts-inset-list">
+            <label class="setting-row u-pointer">
+              <div class="setting-row-info">
+                <span class="setting-row-title">启用刷抖音功能</span>
+                <div class="setting-row-desc">允许通过控制台或 MCP 工具控制专用浏览器刷抖音。</div>
+              </div>
+              <div class="setting-row-ctrl"><input type="checkbox" id="dyEnabled" checked></div>
+            </label>
+            <label class="setting-row u-pointer">
+              <div class="setting-row-info">
+                <span class="setting-row-title">启动时默认静音</span>
+                <div class="setting-row-desc">专用浏览器打开时自动静音，防止外放打扰。</div>
+              </div>
+              <div class="setting-row-ctrl"><input type="checkbox" id="dyMuteOnLaunch" checked></div>
+            </label>
+            <label class="setting-row u-pointer">
+              <div class="setting-row-info">
+                <span class="setting-row-title">静默最小化专用窗口</span>
+                <div class="setting-row-desc">通过 CDP 原生最小化仅收起专用抖音浏览器窗口，不干扰当前桌面工作。</div>
+              </div>
+              <div class="setting-row-ctrl"><input type="checkbox" id="dySilentMinimize"></div>
+            </label>
+            <label class="setting-row u-pointer">
+              <div class="setting-row-info">
+                <span class="setting-row-title">允许录制视频音轨听对白</span>
+                <div class="setting-row-desc">仅采集当前 &lt;video&gt; 音轨落盘供 Gemini 全模态收听（绝不访问麦克风）。</div>
+              </div>
+              <div class="setting-row-ctrl"><input type="checkbox" id="dyAudioEnabled" checked></div>
+            </label>
+            <label class="setting-row u-pointer">
+              <div class="setting-row-info">
+                <span class="setting-row-title">趣事同步到跨端共享记忆</span>
+                <div class="setting-row-desc">刷到特别有意思的视频时写入公开共享见闻（QQ 群聊也可自然聊起）。</div>
+              </div>
+              <div class="setting-row-ctrl"><input type="checkbox" id="dySyncSharedMem" checked></div>
+            </label>
+          </div>
+          <div class="ts-recessed-tray u-mt-10">
+            <div class="lg-inset-group ts-inset-list">
+              <div class="lg-inset-row">
+                <label class="u-flex-1" for="dyAllowedStartHour">每日允许时段（北京时间）</label>
+                <div class="row u-gap-6 u-items-center">
+                  <input type="number" id="dyAllowedStartHour" min="0" max="23" style="width:72px"> <span>~</span>
+                  <input type="number" id="dyAllowedEndHour" min="0" max="23" style="width:72px"> <span>时</span>
+                </div>
+              </div>
+              <div class="lg-inset-row u-wrap u-gap-10">
+                <div class="row u-gap-6 u-items-center u-flex-1 u-minw-160">
+                  <label class="u-flex-1" for="dySessionMinutes">单轮时长上限（分）</label>
+                  <input class="u-w-80" type="number" id="dySessionMinutes" min="1" max="60">
+                </div>
+                <div class="row u-gap-6 u-items-center u-flex-1" style="min-width:150px">
+                  <label class="u-flex-1" for="dyStepIntervalSec">每步间隔（秒）</label>
+                  <input class="u-w-80" type="number" id="dyStepIntervalSec" min="8" max="120">
+                </div>
+                <div class="row u-gap-6 u-items-center u-flex-1 u-minw-140">
+                  <label class="u-flex-1" for="dyDebugPort">CDP 端口</label>
+                  <input type="number" id="dyDebugPort" min="1024" max="65535" style="width:88px">
+                </div>
+              </div>
+              <div class="lg-inset-row">
+                <label class="u-minw-110" for="dyBrowserPath">浏览器路径（可选）</label>
+                <input class="u-flex-1" type="text" id="dyBrowserPath" placeholder="留空自动探测本机 Edge / Chrome">
+              </div>
+            </div>
+          </div>
+          <div class="row u-gap-8 u-mt-12 u-wrap u-items-center">
+            <button type="button" class="primary" id="dySaveCfgBtn">保存设置</button>
+            <button type="button" class="small" id="dyStartWatchBtn">开始有限自主刷抖音</button>
+            <button type="button" class="small is-subtle-danger" id="dyStopWatchBtn">停止自主观看</button>
+            <span class="meta" id="dyConfigMsg" role="status"></span>
+          </div>
+        </section>
+
+<section id="section-douyin-social" data-page="channels" class="card ts-bento-card span-all">
+          <details id="dySocialDetails" class="ts-details-bento">
+            <summary class="bili-section-head u-cursor-pointer" style="list-style:none">
+              <h2 class="u-m-0"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14.5a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>抖音社交互动</h2>
+              <div class="u-flex u-items-center u-gap-6 u-ml-auto" style="margin-right:8px">
+                <span class="pill" id="dyChatPollerBadge">私信监听：已关闭</span>
+                <span class="pill" id="dySocialPauseBadge">账本正常</span>
+              </div>
+            </summary>
+            <div class="ts-details-body">
+              <p class="meta" style="margin:0 0 10px">仅对命中「许可好友白名单」的目标执行站内操作，遇验证码或重名歧义自动熔断暂停。</p>
+              <div class="ts-recessed-tray u-flex u-flex-col u-gap-8">
+                <div class="row u-gap-8 u-wrap u-items-center">
+                  <label class="u-minw-120 u-m-0">许可好友白名单</label>
+                  <input class="u-flex-1-min220" type="text" id="dyAllowedFriends" placeholder="多个好友/群聊名称用逗号分隔（自动学习绑定 sec_uid，改名不失联）">
+                  <button type="button" class="small" id="dyLoadContactsBtn">读取可见好友</button>
+                </div>
+                <div class="row u-gap-8 u-wrap u-items-center">
+                  <label class="u-minw-120 u-m-0">主人永久 sec_uid</label>
+                  <input class="u-flex-1-min220" type="text" id="dyOwnerSecUid" placeholder="可选：粘贴主人抖音主页链接或 MS4wLjABAAAA... 永久绑定">
+                </div>
+              </div>
+              <div id="dyContactsHint" class="meta u-mt-6"></div>
+
+              <div class="setting-list ts-inset-list u-mt-10">
+                <div class="setting-row">
+                  <div class="setting-row-info">
+                    <span class="setting-row-title">允许给白名单好友转发当前视频</span>
+                    <div class="setting-row-desc">仅从分享面板精确匹配唯一好友发送；每日上限 1~20 次。</div>
+                  </div>
+                  <div class="setting-row-ctrl u-flex u-items-center u-gap-8">
+                    <span class="meta">日限</span><input type="number" id="dyDailyForwardLimit" min="1" max="20" style="width:64px">
+                    <input type="checkbox" id="dyAllowForwardVideo">
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-row-info">
+                    <span class="setting-row-title">允许每日续火花问候（同好友每日限 1 次）</span>
+                    <div class="setting-row-desc">通过私信面板给白名单好友发送轻量问候；每日上限 1~10 次。</div>
+                  </div>
+                  <div class="setting-row-ctrl u-flex u-items-center u-gap-8">
+                    <span class="meta">日限</span><input type="number" id="dyDailySparkLimit" min="1" max="10" style="width:64px">
+                    <input type="checkbox" id="dyAllowSparkGreeting">
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-row-info">
+                    <span class="setting-row-title"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14.5a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>白名单私信与群聊回复</span>
+                    <div class="meta u-mt-2">按巡检间隔监听白名单私信或群聊并用人设自动回复（请先在专用浏览器完成互关）。</div>
+                  </div>
+                  <div class="setting-row-ctrl u-flex-row">
+                    <span class="meta">日限</span><input type="number" id="dyDailyReplyLimit" min="1" max="100" style="width:60px">
+                    <span class="meta">巡检(秒)</span><input type="number" id="dyReplyPollIntervalSec" min="15" max="180" style="width:60px">
+                    <input type="checkbox" id="dyAllowAutoReply">
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-row-info">
+                    <span class="setting-row-title"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 19.5 6v5.7c0 4.9-3.2 8.7-7.5 10.1-4.3-1.4-7.5-5.2-7.5-10.1V6L12 2.8Z"/></svg>群聊仅被 @ 时回复与自动回执</span>
+                    <div class="setting-row-desc">在 0:2: 抖音群聊中仅当有人 @ 猫猫时才回复，并自动触发真实 @ 弹窗选中发送者，防群聊刷空日限额。</div>
+                  </div>
+                  <div class="setting-row-ctrl u-flex u-items-center u-gap-8">
+                    <input type="checkbox" id="dyGroupAtOnly" checked>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-row-info">
+                    <span class="setting-row-title"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.4"/><path d="m10 9.5 5 3-5 3Z"/></svg>私信收到分享视频卡片自动先看后回</span>
+                    <div class="setting-row-desc">从消息卡片提取 aweme_id 自动点开观察画面与弹幕后再结合内容自然回复。</div>
+                  </div>
+                  <div class="setting-row-ctrl u-flex u-items-center u-gap-8">
+                    <input type="checkbox" id="dyAutoWatchSharedVideo" checked>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-row-info">
+                    <span class="setting-row-title">允许作品页发表公开评论（每视频永久限 1 次 · 支持 @{昵称} 真提及）</span>
+                    <div class="setting-row-desc">按 videoId 永久去重，同一视频绝不重复评论；每日上限 1~30 次。</div>
+                  </div>
+                  <div class="setting-row-ctrl u-flex u-items-center u-gap-8">
+                    <span class="meta">日限</span><input type="number" id="dyDailyCommentLimit" min="1" max="30" style="width:64px">
+                    <input type="checkbox" id="dyAllowPublicComment">
+                  </div>
+                </div>
+              </div>
+
+              <div class="row u-row-wrap-mt">
+                <button type="button" class="primary small" id="dySaveSocialBtn">保存社交开关与白名单</button>
+                <button type="button" class="small" id="dyPollChatBtn">立即巡检私信</button>
+                <button type="button" class="small" id="dyClearPauseBtn" hidden><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="11" width="15" height="10" rx="2.2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>解除熔断暂停</button>
+              </div>
+
+              <div class="ts-recessed-tray u-mt-10 u-flex u-flex-col u-gap-8">
+                <div class="row u-gap-8 u-wrap">
+                  <input type="text" id="dyTestFriendInput" placeholder="白名单好友昵称" style="width:160px">
+                  <button type="button" class="small" id="dyTestForwardBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0-4 4m4-4 4 4"/><path d="M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg>转发当前视频</button>
+                  <input class="u-flex-1" type="text" id="dyTestSparkText" placeholder="可选续火花问候语" style="min-width:150px">
+                  <button type="button" class="small" id="dyTestSparkBtn">发续火花</button>
+                </div>
+                <div class="row u-gap-8 u-wrap">
+                  <input class="u-flex-1-min220" type="text" id="dyTestCommentInput" placeholder="输入公开评论内容（<=120 字）">
+                  <button type="button" class="small" id="dyTestCommentBtn">发公开评论</button>
+                </div>
+              </div>
+              <div id="dyLedgerSummary" class="meta u-mt-10" style="line-height:1.6">今日账本加载中…</div>
+            </div>
+          </details>
+        </section>
+
+<section id="section-douyin-report" data-page="channels" class="card ts-bento-card span-all">
+          <div class="bili-section-head">
+            <h2><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>兴趣画像 · 观看记录与今日日报</h2>
+            <button type="button" class="small primary" id="dyReportBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>生成今日 Markdown 日报</button>
+          </div>
+          <div id="dyInterestsBox" class="meta u-mt-6">暂无积累兴趣标签</div>
+          <div class="ts-recessed-tray u-mt-10">
+            <div id="dyHistoryList" class="tool-log-table u-overflow-auto" style="max-height:220px"><span class="meta">暂无观看记录</span></div>
+          </div>
+          <pre id="dyReportBox" class="bili-preview-box u-mt-10" style="white-space:pre-wrap" hidden></pre>
+        </section>

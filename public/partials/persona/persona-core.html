@@ -1,0 +1,189 @@
+<div id="personaSubNavWrap" data-page="persona" class="span-all u-mb-2">
+      <div class="v2-main-tabs" id="personaMainTabs" role="tablist" aria-label="形象与声音功能分组">
+        <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-persona-tab="role"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.4"/><circle cx="9" cy="11" r="2"/><path d="M6.2 16a3.4 3.4 0 0 1 5.6 0M14.5 10h3.5M14.5 13.5h2.5"/></svg>人设与世界书</button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-persona-tab="voice"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>声线与语音</button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-persona-tab="nai"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 4.6L18.5 9.4l-4.7 1.8L12 15.8l-1.8-4.6L5.5 9.4l4.7-1.8Z"/><path d="M18.5 16.5v4M16.5 18.5h4"/></svg>生图与锁脸</button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-persona-tab="stickers"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.6"/><circle cx="8.8" cy="8.8" r="1.5"/><path d="m20.5 15.2-4.6-4.6L6 20.5"/></svg>表情与颜文字</button>
+      </div>
+    </div>
+
+<section id="section-persona" data-page="persona" data-persona-panel="role" class="card span-all ts-bento-card">
+      <div class="bili-section-head u-row-wrap">
+        <h2 class="u-m-0"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.4"/><circle cx="9" cy="11" r="2"/><path d="M6.2 16a3.4 3.4 0 0 1 5.6 0M14.5 10h3.5M14.5 13.5h2.5"/></svg>角色卡与人设</h2>
+        <span class="pill g" id="personaActiveRolePill">当前：-</span>
+      </div>
+      <div class="meta u-mt-4">当前人格：<span id="roleText">-</span> ｜ 状态：<span id="roleModeText">-</span> · 仅负责「AI 是谁、什么性格、怎么说话」，保存后下一轮生效。</div>
+
+      <div class="row u-justify-between u-items-center u-mt-12 u-mb-4 u-gap-8 u-wrap">
+        <h3 class="u-m-0">人格列表 <span class="meta" id="roleListHint"></span></h3>
+        <div class="row u-gap-6 u-wrap">
+          <input type="file" id="roleImportCardInput" data-no-autosave="1" accept=".png,.json,image/png,application/json" hidden>
+          <button type="button" class="small" id="roleImportCardBtn" title="导入 SillyTavern V2/V3 PNG (chara/ccv3) 或 JSON 角色卡与内嵌世界书"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>导入角色卡 (.png/.json)</button>
+          <button type="button" class="small" id="refreshRolesBtn">刷新列表</button>
+        </div>
+      </div>
+      <div class="meta u-mb-8">点击卡片上的「启用此人格」即可立即切换生效；点击卡片或「编辑内容」可在下方直接修改并保存。</div>
+      <div class="ts-recessed-tray ts-persona-grid-tray">
+        <div id="roleList" class="persona-list"><div class="skeleton-list" aria-hidden="true" style="grid-column:1 / -1"><div class="skeleton-line is-tall is-full"></div><div class="skeleton-line is-mid"></div></div></div>
+      </div>
+
+      <details class="settings-group ts-details-bento" id="roleEditorDetails">
+        <summary><span class="ts-details-summary-main">编辑 / 新建人格提示词</span></summary>
+        <div class="settings-content ts-details-body">
+          <div class="meta" id="roleEditorMeta">当前是「新建」模式：填好名称与内容后点「新建人格」。</div>
+          <div class="row u-gap-10 u-wrap u-items-start u-mt-8">
+            <div class="u-flex-1-min200">
+              <label for="newRoleName">人格名（中文 / 字母 / 数字 / 横线）</label>
+              <input type="text" id="newRoleName" placeholder="如：猫娘">
+            </div>
+            <div class="u-flex u-flex-col u-gap-4">
+              <label class="u-no-shrink u-m-0" for="roleInjectMax">注入上限（字符）</label>
+              <div class="u-flex u-gap-8 u-items-center">
+                <input class="u-w-110" type="number" id="roleInjectMax" min="1000" max="20000" step="500">
+                <button id="roleInjectMaxSave" class="small">保存上限</button>
+              </div>
+            </div>
+          </div>
+          <div class="meta u-mb-6" id="roleInjectMaxMsg">默认单次注入上限（约 4~6k token 成本护栏）。</div>
+          <label>人格提示词（Markdown）</label>
+          <div class="role-editor-wrap">
+            <div id="newRoleBackdrop" class="role-editor-backdrop" aria-hidden="true"></div>
+            <textarea id="newRoleContent" class="role-editor" placeholder="- 性格：…&#10;- 说话风格：…&#10;- 背景设定：…"></textarea>
+          </div>
+          <div class="row u-mt-8 u-wrap u-gap-8">
+            <button id="roleSaveAndApply" class="primary">保存并设为当前人格</button>
+            <button id="roleCreate">新建人格</button>
+            <button id="roleDuplicate">另存为副本</button>
+            <button id="roleDelete" class="danger">删除</button>
+            <button id="roleFormReset">切回新建模式</button>
+            <span class="meta" id="roleCreateMsg"></span>
+          </div>
+          <div class="meta err" id="roleEditorWarnings"></div>
+          <div class="role-filter-panel" id="roleFilterDetail" hidden></div>
+          <details class="settings-group ts-details-bento u-mt-10" id="roleSnapshotsDetails">
+            <summary><span class="ts-details-summary-main"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>人设历史快照与一键回滚 <span class="meta" id="roleSnapshotsCount"></span></span></summary>
+            <div class="settings-content ts-details-body">
+              <div id="roleSnapshotsList" class="meta">选择编辑某个人格后查看历史版本（每次保存前自动留档，最多保留 20 份）。</div>
+            </div>
+          </details>
+          <details class="settings-group ts-details-bento u-mt-10" id="roleLorebookDetails">
+            <summary><span class="ts-details-summary-main"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>角色专属世界书（关键词触发 · Sticky 余温 · 平时 0 字） <span class="meta" id="roleLorebookCount"></span></span></summary>
+            <div class="settings-content ts-details-body">
+              <div class="meta u-mb-8">仅在对话提到关键词时按需唤醒对应背景设定，并在后续 Sticky 余温轮数内保持连贯，平时严格 0 Token 占用。导入 SillyTavern 角色卡会自动提取内嵌世界书。</div>
+              <div class="lg-inset-box ts-recessed-tray u-mb-10" style="padding:12px 14px">
+                <div class="row u-gap-8 u-wrap u-items-end">
+                  <div class="u-minw-180" style="flex:2">
+                    <label for="loreKeyInput">触发关键词（逗号分隔，支持 /正则/）</label>
+                    <input type="text" id="loreKeyInput" data-no-autosave="1" placeholder="如：旧书店, 银怀表">
+                  </div>
+                  <div style="flex:1.4;min-width:150px">
+                    <label for="loreSecKeyInput">次级条件词（可选）</label>
+                    <input type="text" id="loreSecKeyInput" data-no-autosave="1" placeholder="可选过滤词">
+                  </div>
+                  <div style="width:120px">
+                    <label for="loreLogicSelect">次级逻辑</label>
+                    <select id="loreLogicSelect" data-no-autosave="1">
+                      <option value="0">全部包含</option>
+                      <option value="3">任一包含</option>
+                      <option value="2">全部排除</option>
+                      <option value="1">不全包含</option>
+                    </select>
+                  </div>
+                  <div style="width:92px">
+                    <label for="loreStickyInput">余温轮数</label>
+                    <input type="number" id="loreStickyInput" data-no-autosave="1" min="0" max="12" value="2">
+                  </div>
+                </div>
+                <div class="u-mt-8">
+                  <label for="loreContentInput">唤醒设定正文（支持 {{char}} / {{user}} 占位符与 1 层递归关联）</label>
+                  <textarea id="loreContentInput" data-no-autosave="1" rows="2" placeholder="提到该关键词时才注入上下文的设定细节…"></textarea>
+                </div>
+                <div class="row u-mt-8 u-gap-8 u-items-center u-wrap">
+                  <button type="button" class="small primary" id="loreAddEntryBtn">添加 / 更新词条</button>
+                  <span class="meta" id="loreStatusMsg">选择或保存角色后即可管理专属世界书</span>
+                </div>
+              </div>
+              <div id="roleLorebookList" class="v20-stack-list"><span class="meta">选择编辑某个人格后查看专属世界书词条。</span></div>
+            </div>
+          </details>
+        </div>
+      </details>
+
+      <details class="settings-group ts-details-bento" hidden>
+        <summary><span class="ts-details-summary-main">手动按名称切换或清空当前人格</span></summary>
+        <div class="settings-content ts-details-body">
+          <div class="row u-mt-10">
+            <input type="text" id="roleInput" placeholder="选择已有角色或输入角色名">
+            <button id="roleSet">设为当前人格</button>
+            <button id="roleClear">停用人格（清除）</button>
+          </div>
+          <div class="meta">停用当前人格后，AI 只按「仿真提示词」行动，不扮演特定角色卡。</div>
+        </div>
+      </details>
+
+      <details class="settings-group ts-details-bento u-mt-12" id="simPromptDetails">
+        <summary><span class="ts-details-summary-main"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>底层沙箱协议提示词 <span class="meta" id="simPromptStatus">加载中…</span></span></summary>
+        <div class="settings-content ts-details-body">
+          <div class="row u-mb-8" hidden>
+            <label style="flex:0 0 auto">仿真代次</label>
+            <select id="simPromptPreset" style="flex:0 1 280px">
+              <option value="qq-chat-v2" selected>发言模式（reserved2 · qq-chat-v2）</option>
+            </select>
+          </div>
+          <div class="meta" id="simPromptWarnings"></div>
+          <textarea id="simPromptText" class="code-area" spellcheck="false" readonly></textarea>
+          <div class="row u-mt-8">
+            <button id="simPromptEdit">编辑</button>
+            <button id="simPromptSave" disabled>保存沙箱提示词</button>
+            <button id="simPromptRestore">还原上次备份</button>
+            <button id="simPromptCancel" disabled>取消编辑</button>
+            <span class="meta" id="simPromptMsg"></span>
+          </div>
+          <div class="meta" id="simPromptRestart"></div>
+        </div>
+      </details>
+    </section>
+
+<section id="section-group-styles" data-page="persona" data-persona-panel="role" class="card span-all ts-bento-card">
+      <div class="bili-section-head u-row-wrap">
+        <h2 class="u-m-0"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="10.5" r="5.5"/><circle cx="15.5" cy="13.5" r="4.8"/><path d="M7.5 11.8c.6.7 1.4.7 2 0"/></svg>按群说话画风</h2>
+        <div class="u-flex-row u-gap-10 u-items-center u-wrap">
+          <span class="pill y" id="gsPendingBadge">待审 0</span>
+          <label class="u-inline-flex u-items-center u-gap-8 u-m-0 u-cursor-pointer u-text-125">
+            <span>启用按群画风注入</span>
+            <input type="checkbox" role="switch" id="gsEnabled" checked>
+          </label>
+          <button type="button" class="small" id="gsSaveCfgBtn">保存开关</button>
+        </div>
+      </div>
+      <div class="meta u-mt-4">提炼各群接话画风，新条目先入待审列表，批准后按群独立注入不串味。</div>
+
+      <div class="ts-recessed-tray ts-gs-toolbar">
+        <div class="row u-gap-8 u-wrap u-items-center">
+          <select class="u-minw-220 u-flex-1" id="gsGroupSelect" aria-label="选择学习或筛选的QQ群">
+            <option value="">-- 选择白名单 QQ 群 --</option>
+          </select>
+          <button type="button" class="small primary" id="gsLearnBtn">从本群近期聊天学习画风</button>
+          <button type="button" class="small" id="gsRefreshBtn">刷新</button>
+          <span class="meta" id="gsLearnMsg" role="status"></span>
+        </div>
+
+        <div class="mem-filter-pills" id="gsStatusTabs">
+          <button type="button" class="mem-filter-pill is-active" data-gs-status="">全部</button>
+          <button type="button" class="mem-filter-pill" data-gs-status="pending"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>待审核</button>
+          <button type="button" class="mem-filter-pill" data-gs-status="approved">已批准</button>
+          <button type="button" class="mem-filter-pill" data-gs-status="rejected"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>已拒绝</button>
+        </div>
+
+        <div class="row u-gap-8 u-wrap">
+          <input class="u-flex-1 u-minw-170" type="text" id="gsAddSit" placeholder="触发情境（如：被群友调侃时）">
+          <input type="text" id="gsAddExp" class="u-flex-2-min240" placeholder="群友表达画风（如：装傻回一句“啊？”或直接甩表情包）">
+          <button type="button" class="small" id="gsAddBtn">添加待审</button>
+          <button type="button" class="small primary" id="gsAddApprovedBtn">添加并直接批准</button>
+        </div>
+      </div>
+
+      <div id="gsList" class="mem-fact-list u-mt-12" style="max-height:360px">
+        <span class="meta">加载按群说话风格列表中…</span>
+      </div>
+    </section>

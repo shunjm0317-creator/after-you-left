@@ -1,0 +1,182 @@
+<section id="section-sticker-ops" data-page="persona" data-persona-panel="stickers" class="card span-all ts-bento-card">
+      <div class="bili-section-head u-row-wrap">
+        <h2 class="u-m-0"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.6"/><circle cx="8.8" cy="8.8" r="1.5"/><path d="m20.5 15.2-4.6-4.6L6 20.5"/></svg>表情包管理与颜文字</h2>
+        <span class="meta">统一管理颜文字风格点缀与全量表情包</span>
+      </div>
+      <div id="stickerFfmpegNotice" class="meta lg-inset-box ts-recessed-tray u-mt-8" style="padding:8px 12px" hidden></div>
+
+      <div class="ts-recessed-tray ts-kaomoji-tray">
+        <div class="ts-inset-list">
+          <label class="ts-inset-row inline-check-label u-pointer">
+            <div class="ts-inset-row-meta">
+              <strong><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 4.8L18.8 9.7l-4.9 1.9L12 16.5l-1.9-4.9L5.2 9.7l4.9-1.9Z"/><path d="M18.5 16.5v3.5M16.8 18.2h3.5"/></svg>允许发送颜文字</strong>
+              <span>在文字回复中自然点缀日系颜文字（关闭时发送闸门自动剥离残留符号）。</span>
+            </div>
+            <input type="checkbox" role="switch" id="kaomojiEnabled">
+          </label>
+        </div>
+        <div class="ts-kaomoji-controls">
+          <div class="row u-gap-10 u-wrap u-items-center">
+            <label class="u-m-0 u-w-auto" for="kaomojiProbSlider" style="flex:0 0 auto;font-weight:550">发送频率（概率）：</label>
+            <input type="range" class="lg-slider u-flex-1" id="kaomojiProbSlider" min="0" max="100" step="5" value="30" style="min-width:150px;max-width:240px">
+            <input type="number" id="kaomojiSendProb" min="0" max="1" step="0.05" value="0.3" style="width:82px" aria-label="颜文字发送频率">
+            <span class="pill" id="kaomojiProbHint">已关闭 (0%)</span>
+            <button type="button" class="small primary" id="kaomojiSaveBtn">保存颜文字设置</button>
+            <span class="meta" id="kaomojiSaveMsg" role="status"></span>
+          </div>
+          <div class="meta u-mt-6">
+            内置 48 类情绪与场景词库（支持 <code>{{k:开心}}</code> / <code>{{k:猫猫}}</code> / <code>{{k:傲娇}}</code> / <code>{{k:贴贴}}</code> / <code>{{k:吃瓜}}</code> / <code>{{k:摸鱼}}</code> / <code>{{k:敲代码}}</code> 洗牌不重样替换）：<code>(*^▽^*)</code> · <code>≽^•⩊•^≼</code> · <code>(๑•̀ㅂ•́)و✧</code> · <code>(*/ω＼*)</code> · <code>( ◜ᴗ◝ )੭</code> · <code>|ू･ω･` )</code>
+          </div>
+        </div>
+      </div>
+
+      <div id="officialStickerPacksBox" class="lg-inset-box ts-recessed-tray">
+        <div class="row u-justify-between u-items-center u-wrap u-gap-8">
+          <div>
+            <strong><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>官方扩展表情包商店</strong>
+            <div class="meta u-mt-2">按需下载存入独立数据目录，插件升级不丢失，支持随时卸载。</div>
+          </div>
+          <button type="button" class="small" id="officialPacksRefreshBtn" title="检查远端 sticker-packs 分支目录"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>刷新商店</button>
+        </div>
+        <div class="u-grid u-gap-10 u-mt-10" id="officialStickerPacksGrid" style="grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr))">
+          <div class="meta">正在读取官方扩展表情包状态…</div>
+        </div>
+        <div id="officialStickerPacksMsg" class="meta u-mt-6" role="status"></div>
+      </div>
+
+      <hr class="ts-sticker-divider">
+      <div class="ts-recessed-tray ts-sticker-upload-tray">
+        <div class="row u-items-center u-wrap u-gap-8">
+          <label class="meta u-m-0" for="stickerBatchPack">目标分组：</label>
+          <input type="text" id="stickerBatchPack" value="custom" placeholder="例如 custom / neko" style="width:140px">
+          <input type="file" id="stickerBatchFileInput" multiple accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+          <button type="button" class="small primary" id="stickerBatchPickBtn">批量入库</button>
+          <button type="button" class="small" id="stickerDedupScanBtn">去重扫描</button>
+          <button type="button" class="small is-subtle-danger" id="stickerDedupCleanBtn">清理重复</button>
+          <button type="button" class="small" id="stickerAutoTagBtn">自动打标</button>
+        </div>
+        <div class="u-text-center u-cursor-pointer" id="stickerDropZone">
+          把多张 PNG / JPG / GIF / WEBP 表情直接拖到这里，自动校验格式并用 MD5 + dHash 过滤相似图后入库（单批最多 30 张）
+        </div>
+        <div id="stickerOpsResult" class="tool-log-table"><span class="meta">等待执行表情包批量运维操作…</span></div>
+      </div>
+
+      <hr class="ts-sticker-divider">
+      <div class="row u-justify-between u-items-center u-gap-8 u-wrap u-mb-10">
+        <div>
+          <strong class="u-text-14">全量表情可视化管理</strong>
+          <span class="meta u-ml-8" id="stickerManageStats">加载中…</span>
+        </div>
+        <button type="button" class="small" id="stickerManageRefreshBtn">刷新表情库</button>
+      </div>
+      <div class="ts-recessed-tray ts-sticker-filter-tray">
+        <div id="stickerPackChips" class="row u-gap-6 u-wrap"></div>
+        <div class="row u-gap-8 u-wrap u-items-center">
+          <select id="stickerFilterSource" style="width:128px" aria-label="按来源筛选">
+            <option value="all">全部来源</option>
+            <option value="builtin">内置表情</option>
+            <option value="user">用户导入</option>
+            <option value="qq">QQ 收藏</option>
+          </select>
+          <select id="stickerFilterPack" style="width:140px" aria-label="按分组筛选">
+            <option value="all">全部分组</option>
+          </select>
+          <select class="u-w-120" id="stickerFilterStatus" aria-label="按启用状态筛选">
+            <option value="all">全部状态</option>
+            <option value="enabled">仅已启用</option>
+            <option value="disabled">仅已禁用</option>
+          </select>
+          <input class="u-flex-1" type="search" id="stickerFilterQuery" placeholder="搜索 ID、备注、标签、用法或分组…" style="min-width:190px" aria-label="搜索表情">
+        </div>
+        <div id="stickerBatchBar" class="row u-gap-8 u-wrap u-items-center">
+          <button type="button" class="small" id="stickerSelectAllBtn">全选本页</button>
+          <button type="button" class="small is-subtle-danger" id="stickerClearSelBtn">清空勾选</button>
+          <span class="meta" id="stickerSelCount">已选 0 张</span>
+          <span class="u-flex-1"></span>
+          <button type="button" class="small" id="stickerBatchEnableBtn">批量启用</button>
+          <button type="button" class="small" id="stickerBatchDisableBtn">批量禁用</button>
+          <button type="button" class="small" id="stickerBatchPackBtn">批量改分组</button>
+          <button type="button" class="small danger" id="stickerBatchDeleteBtn">批量删除/隐藏</button>
+        </div>
+      </div>
+      <div class="u-grid u-gap-12" id="stickerManageGrid" style="grid-template-columns:repeat(auto-fill,minmax(min(165px,100%),1fr))"><div class="skeleton-list" aria-hidden="true" style="grid-column:1 / -1"><div class="skeleton-line is-tall is-full"></div><div class="skeleton-line is-mid"></div></div></div>
+      <div id="stickerManagePager" class="row u-justify-between u-items-center u-mt-12"></div>
+    </section>
+
+<section id="section-after-you-nai" data-page="persona" data-persona-panel="nai" class="card span-all ts-bento-card">
+        <div class="ts-bento-head">
+          <div>
+            <h2 class="ts-bento-title">NAI 独立生图引擎</h2>
+            <p class="ts-bento-sub">接入 NovelAI (Nai2API) 独立生图桥（<code>qq_nai_generate_image</code>），配置独立保存在 <code>nai-config.json</code>。</p>
+          </div>
+          <div class="ts-bento-head-actions">
+            <span class="pill" id="ayNaiStatusPill">读取中…</span>
+            <button type="button" class="small primary" id="aySaveAllBtn">保存全部定制</button>
+          </div>
+        </div>
+        <div class="ts-inset-list">
+          <label class="ts-inset-row u-pointer" for="ayNaiEnabled">
+            <div class="ts-inset-row-meta">
+              <strong>启用 NAI 独立生图桥</strong>
+              <span>开启后允许模型通过 <code>qq_nai_generate_image</code> 直接生成并发送二次元角色插画。</span>
+            </div>
+            <div class="setting-row-ctrl">
+              <input type="checkbox" role="switch" id="ayNaiEnabled" checked>
+            </div>
+          </label>
+        </div>
+        <details class="ts-details-bento" id="ayNaiDetails">
+          <summary>展开编辑 NAI 接口与出图参数（<code>nai-config.json</code>）</summary>
+          <div class="ts-details-body">
+            <div class="row u-gap-10 u-wrap">
+              <div class="u-flex-1 u-minw-220"><label for="ayNaiBaseUrl">接口地址 (baseUrl)</label><input type="text" id="ayNaiBaseUrl" placeholder="https://nai.sta1n.cn"></div>
+              <div class="u-flex-1 u-minw-220"><label for="ayNaiToken">更新密钥 Token（留空保持原密钥）</label><input type="password" id="ayNaiToken" placeholder="已配置时留空即可"></div>
+            </div>
+            <div class="row u-mt-8 u-gap-10 u-wrap">
+              <div class="u-flex-1 u-minw-180"><label for="ayNaiModel">模型 (model)</label><input type="text" id="ayNaiModel" placeholder="nai-diffusion-4-5-full"></div>
+              <div class="u-flex-1 u-minw-160"><label for="ayNaiSampler">采样器 (sampler)</label><input type="text" id="ayNaiSampler" placeholder="k_dpmpp_2m_sde"></div>
+              <div style="width:130px"><label for="ayNaiSize">默认分辨率</label><input type="text" id="ayNaiSize" placeholder="832x1216"></div>
+              <div style="width:90px"><label for="ayNaiSteps">步数</label><input type="number" id="ayNaiSteps" min="10" max="50" value="28"></div>
+              <div style="width:90px"><label for="ayNaiScale">CFG</label><input type="number" id="ayNaiScale" min="1" max="15" step="0.5" value="6"></div>
+            </div>
+            <div class="u-mt-8"><label for="ayNaiArtist">画师串 (artistPrompt)</label><textarea id="ayNaiArtist" rows="2" placeholder="可选画师标签"></textarea></div>
+            <div class="u-mt-8"><label for="ayNaiAppearance">固定外貌词 (appearancePrompt)</label><textarea id="ayNaiAppearance" rows="2" placeholder="角色固定发色/瞳色/特征"></textarea></div>
+            <div class="row u-mt-10 u-justify-end">
+              <button type="button" class="small primary" id="aySaveNaiBtn">保存 NAI 配置</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+<section id="section-after-you-guard" data-page="persona" data-persona-panel="nai" class="card span-all ts-bento-card">
+        <div class="ts-bento-head">
+          <div>
+            <h2 class="ts-bento-title">主人独占生图 &amp; 香蕉锁脸</h2>
+            <p class="ts-bento-sub">限制生图工具仅主人私聊可用，并自动注入锁脸设定与放行 <code>roles/ref-images</code> 参考图。</p>
+          </div>
+          <span class="pill" id="ayRefImgPill">参考图检测中…</span>
+        </div>
+        <div class="ts-inset-list">
+          <label class="ts-inset-row u-pointer" for="ayOwnerOnlyImg">
+            <div class="ts-inset-row-meta">
+              <strong>主人独占生图权限</strong>
+              <span>开启后，NAI / Codex / 生成图发送接口仅响应主人私聊，非主人调用直接拦截。</span>
+            </div>
+            <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayOwnerOnlyImg" checked></div>
+          </label>
+          <label class="ts-inset-row u-pointer" for="ayBananaLock">
+            <div class="ts-inset-row-meta">
+              <strong>香蕉锁脸提示词注入 (<code>banana-prompt.md</code>)</strong>
+              <span id="ayBananaDesc">自动读取数据目录中的 <code>banana-prompt.md</code> 并放行 <code>roles/ref-images</code>。</span>
+            </div>
+            <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayBananaLock" checked></div>
+          </label>
+          <label class="ts-inset-row u-pointer" for="ayReadOnlyBypass">
+            <div class="ts-inset-row-meta">
+              <strong>回合最小权限放行修复</strong>
+              <span>防止快速路径只读策略误拦截「每 N 轮必语音」与 NAI 生图工具（推荐常开）。</span>
+            </div>
+            <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayReadOnlyBypass" checked></div>
+          </label>
+        </div>
+      </section>

@@ -1,0 +1,145 @@
+<div class="page-jump-nav v2-main-tabs ts-sub-pills span-all" id="opsJumpNav" data-page="ops" data-subtab-scope="operations" role="tablist" aria-label="调试与运维快速定位" hidden>
+  <button type="button" class="v2-main-tab is-active" data-jump-target="section-doctor" role="tab" aria-selected="true"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 5 12 2.5-6H21"/></svg>环境体检</button>
+  <button type="button" class="v2-main-tab" data-jump-target="section-test-send" role="tab" aria-selected="false"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>测试发送</button>
+  <button type="button" class="v2-main-tab" data-jump-target="section-maintenance" role="tab" aria-selected="false"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>桥接控制</button>
+</div>
+
+<section id="section-doctor" data-page="ops" class="card span-all ts-bento-card">
+  <div class="ts-bento-head">
+    <div>
+      <h2 class="ts-bento-title">环境与架构深度体检</h2>
+      <p class="ts-bento-sub">一键诊断运行环境、网关连通、推理引擎与安全沙箱状态 <span class="apple-help-tip" tabindex="0" role="note" aria-label="查看体检覆盖项" data-tip="涵盖 10 项全链路检测：Node/SQLite WAL、端口冲突、OneBot 连通、白名单、Antigravity 引擎与 MCP、FFmpeg、防 SSRF / 22 项权限 / 扩展沙箱、死信队列与弹性会话轮转。">?</span></p>
+    </div>
+    <div class="ts-bento-head-actions">
+      <span class="meta" id="doctorCheckedAt"></span>
+      <button type="button" class="small ts-copy-btn" id="doctorCopyReportBtn" title="复制已脱敏的 Markdown 体检报告">复制报告</button>
+      <button type="button" class="small" id="doctorAutoHealBtn" title="自动刷新客户端 MCP、重放待处理记忆死信并恢复滞留慢任务">一键自愈</button>
+      <button type="button" class="small primary" id="runDoctorBtn">立即全面体检</button>
+    </div>
+  </div>
+  <div id="doctorScoreBanner" class="wake-monitor-item ts-recessed-tray" hidden></div>
+  <div id="doctorReportBox" class="wake-monitor-list ts-inset-list">
+    <div class="meta" style="padding:14px 16px">点击「立即全面体检」执行 10 项深度诊断（终端等价：<code>npm run doctor</code>）。</div>
+  </div>
+</section>
+
+<section id="section-test-send" data-page="ops" class="card span-all ts-bento-card">
+      <div class="ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">测试发送</h2>
+          <p class="ts-bento-sub">手动向白名单内的群聊或私聊好友发送一条联通测试消息（非白名单目标会被安全网关拦截拒绝）。</p>
+        </div>
+      </div>
+      <div class="ts-recessed-tray u-flex u-flex-col u-gap-10">
+        <div class="row u-gap-10 u-wrap u-items-center u-m-0">
+          <label class="u-minw-110 u-m-0" for="tsKind">发送目标</label>
+          <select id="tsKind" style="width:110px">
+            <option value="group">群</option>
+            <option value="private">私聊</option>
+          </select>
+          <input type="text" id="tsId" placeholder="群号 / QQ 号" style="width:200px">
+        </div>
+        <div class="u-flex u-flex-col u-gap-6">
+          <label class="u-m-0" for="tsMsg">消息内容</label>
+          <textarea id="tsMsg" rows="2" placeholder="这是一条测试消息"></textarea>
+        </div>
+        <div class="row u-items-center u-gap-8 u-m-0">
+          <button id="tsSend" class="small primary">发送测试</button>
+          <span class="meta" id="tsMsg2"></span>
+        </div>
+      </div>
+    </section>
+
+<section id="section-maintenance" data-page="ops" class="card span-all ts-bento-card">
+      <div class="ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">桥接与维护控制</h2>
+          <p class="ts-bento-sub">管理守护进程桥接热重启与 QQ 聊天工作区会话归档。</p>
+        </div>
+      </div>
+      <div class="ts-inset-list">
+        <div class="ts-inset-row">
+          <div class="ts-inset-row-meta">
+            <strong>重启桥接后台进程</strong>
+            <span>由本地守护器自动拉起恢复，白名单、角色卡与猫的记忆均完整保留。<span class="meta" id="restartMsg"></span></span>
+          </div>
+          <div class="setting-row-ctrl">
+            <button id="restartBtn" class="small is-subtle-danger">重启桥接</button>
+          </div>
+        </div>
+        <div class="ts-inset-row">
+          <div class="ts-inset-row-meta">
+            <strong>清空 QQ 聊天工作区</strong>
+            <span>归档全部当前活跃 QQ 会话上下文并清空近期活动日志（长期记忆不受影响）。<span class="meta" id="clearWsMsg"></span></span>
+          </div>
+          <div class="setting-row-ctrl">
+            <button id="clearWsBtn" class="small danger">清空 QQ 聊天工作区</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+<section id="section-appearance-ops" data-page="ops" class="card span-all ts-bento-card" hidden>
+      <div class="ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">外观、壁纸与界面偏好</h2>
+          <p class="ts-bento-sub">自定义控制台背景图、Wallpaper Engine / Prism 动态壁纸联动、虚化遮罩与侧栏模式。</p>
+        </div>
+        <div class="ts-bento-head-actions">
+          <button id="simpleModeToggle" class="small primary simple-mode-btn" type="button" aria-label="打开外观与壁纸设置" aria-haspopup="dialog" aria-expanded="false" aria-controls="bgSettingsPopover">打开外观与壁纸面板</button>
+        </div>
+      </div>
+      <div class="ts-inset-list">
+        <div class="ts-inset-row">
+          <div class="ts-inset-row-meta">
+            <strong>深浅主题切换（Obsidian Dark / Porcelain Light）</strong>
+            <span>支持一键切换黑曜石暗黑与瓷白浅色双主题，亦可随时按快捷键 <code>T</code> 切换。</span>
+          </div>
+          <div class="setting-row-ctrl">
+            <button type="button" class="small" id="opsThemeToggleBtn">切换深浅主题</button>
+          </div>
+        </div>
+        <div class="ts-inset-row">
+          <div class="ts-inset-row-meta">
+            <strong>自定义背景图与动态壁纸库</strong>
+            <span>上传本地壁纸、调节模糊与暗色遮罩，或同步 Steam Wallpaper Engine / Prism 壁纸。</span>
+          </div>
+          <div class="setting-row-ctrl">
+            <button type="button" class="small" id="opsOpenWallpaperBtn">管理壁纸与参数</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+<section id="section-reference" data-page="reference" class="card span-all ts-bento-card" style="display:none">
+      <div class="ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">隔离沙箱 MCP 工具清单</h2>
+          <p class="ts-bento-sub">由插件内置的隔离沙箱 MCP 服务提供给 Antigravity CLI 猫猫会话，PreToolUse 守卫硬拦截一切非白名单宿主机工具。</p>
+        </div>
+      </div>
+      <table>
+        <tr><th>工具</th><th>说明</th></tr>
+        <tr><td>qq_status</td><td>登录状态（只读）</td></tr>
+        <tr><td>qq_list_groups</td><td>群列表（只返回白名单群）</td></tr>
+        <tr><td>qq_get_group_members</td><td>群成员（只读，群号必须白名单）</td></tr>
+        <tr><td>qq_get_group_history</td><td>群历史（只读，含 message_id，可作引用目标）</td></tr>
+        <tr><td>qq_send_group_message</td><td>发群消息；可选 <code>replyToMessageId</code> 引用/回复</td></tr>
+        <tr><td>qq_reply</td><td>专用“引用/回复”：在群里引用某条消息并发送文本</td></tr>
+        <tr><td>qq_send_private_message</td><td>发私聊；可选 <code>replyToMessageId</code> 引用/回复</td></tr>
+        <tr><td>qq_slang_query</td><td>查询已确认黑话/梗/网络表达（只读）</td></tr>
+        <tr><td>qq_slang_submit</td><td>AI 提交陌生词/黑话给管理员筛选</td></tr>
+        <tr><td>bili_status</td><td>查询已连接的 B 站账号状态、主人 UID 与开关配额（只读）</td></tr>
+        <tr><td>bili_read_video</td><td>读取 B 站视频元信息、简介、官方/AI 中文字幕与热门评论（只读）</td></tr>
+        <tr><td>bili_search_videos</td><td>按关键词搜索 B 站视频（WBI 签名，只读）</td></tr>
+        <tr><td>bili_get_inbox</td><td>读取 B 站「回复我的」与「@我的」通知收件箱（只读）</td></tr>
+        <tr><td>bili_get_dm_messages</td><td>读取与主人或白名单 UID 的 B 站私信记录（只读，白名单保护）</td></tr>
+        <tr><td>bili_send_dm</td><td>向主人或白名单 UID 发送 B 站私信（支持附带表情包 <code>stickerId</code>）</td></tr>
+        <tr><td>bili_reply_comment</td><td>发表视频/动态评论或二级回复（需控制台显式开启公开评论开关，受每日配额限制）</td></tr>
+        <tr><td>desktop_hakimi_memory_*</td><td>桌面客户端主人专用（list/add/delete）：读写全量跨端共享记忆（聊天沙箱内物理拦截）</td></tr>
+        <tr><td>qq_shared_memory_*</td><td>猫猫会话共享记忆（list/add）：主人私聊互通完整记忆，公开群聊强制锁定仅读写公开层</td></tr>
+      </table>
+      <div class="meta u-mt-10">发言模式工具：qq_get_prompt / qq_get_unread_messages / qq_get_recent_messages / qq_social_state / qq_send_burst / qq_send_message / qq_wait_for_messages / qq_set_wake_config / qq_mark_read / qq_memory_* / qq_slang_query / qq_slang_submit 等。</div>
+    </section>
+
+<section class="card ext-capsule-page span-all" id="extCapsulePage" data-page="__ext__" hidden></section>

@@ -1,0 +1,974 @@
+/**
+ * 热插拔扩展与表情包批量运维 HTTP 路由模块 (src/routes/extensions-and-stickers.js)
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { ensureConfigStore } from '../kernel/config-store.js';
+import crypto from 'node:crypto';
+import {
+  computeImageDHashAsync,
+  findDuplicateStickers,
+  importStickerBatchAsync,
+  runStickerBatchAutoTag,
+} from '../sticker-ops.js';
+import {
+  getStickerPack,
+  isBuiltinStickerEntry,
+  normalizeDisabledPacks,
+  normalizeStickerEntry,
+  nowIso,
+  sanitizeStickerText,
+} from '../sticker-lib.js';
+import {
+  installOfficialStickerPack,
+  listOfficialStickerPacks,
+  uninstallOfficialStickerPack,
+} from '../sticker-pack-store.js';
+
+import { sendImageFile, sendChunkableImageJson, JSON_IMAGE_INLINE_MAX_BYTES } from './image-response.js';
+export { sendChunkableImageJson, JSON_IMAGE_INLINE_MAX_BYTES, JSON_IMAGE_CHUNK_BYTES } from './image-response.js';
+
+function readJsonBodyWithLimit(req, maxBytes = 20 * 1024 * 1024, timeoutMs = 30_000) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    let settled = false;
+    const timer = setTimeout(() => {
+      finishErr(`读取请求超时 (${timeoutMs}ms)`);
+      try { req.pause?.(); } catch {}
+    }, timeoutMs);
+    timer.unref?.();
+    const cleanup = () => {
+      clearTimeout(timer);
+    };
+    const finishErr = (msg) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error(msg));
+    };
+    req.on('data', (chunk) => {
+      if (settled) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        try { req.pause?.(); } catch {}
+        finishErr(`请求体过大（上限 ${Math.round(maxBytes / (1024 * 1024))}MB）`);
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (!raw) {
+        resolve({});
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          reject(new Error('JSON 请求体必须是纯对象'));
+          return;
+        }
+        resolve(parsed);
+      } catch {
+        reject(new Error('JSON 请求体格式无效'));
+      }
+    });
+    req.on('aborted', () => finishErr('请求已中止'));
+    req.on('close', () => {
+      if (!settled) finishErr('请求连接提前关闭');
+    });
+    req.on('error', (err) => finishErr(err?.message || '读取请求失败'));
+  });
+}
+
+function isInsideDir(baseDir, targetPath) {
+  const rel = path.relative(path.resolve(baseDir), path.resolve(targetPath));
+  return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+function detectStickerMime(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 4) return 'application/octet-stream';
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.length >= 6 && buf.subarray(0, 6).toString('ascii') === 'GIF87a') return 'image/gif';
+  if (buf.length >= 6 && buf.subarray(0, 6).toString('ascii') === 'GIF89a') return 'image/gif';
+  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  return 'application/octet-stream';
+}
+
+function classifyStickerOrigin(entry) {
+  if (isBuiltinStickerEntry(entry)) return 'builtin';
+  if (entry?.source === 'qq' || !String(entry?.id || '').startsWith('local:')) return 'qq';
+  return 'user';
+}
+
+function normalizeTagInput(tags) {
+  const arr = Array.isArray(tags)
+    ? tags
+    : String(tags ?? '').split(/[,，\s]+/);
+  return [...new Set(arr.map((t) => sanitizeStickerText(t, 24)).filter(Boolean))].slice(0, 20);
+}
+
+/**
+ * 创建热插拔扩展与表情包运维路由处理器。
+ * @param {object} ctx
+ */
+export function createExtensionsAndStickersRoutes(ctx) {
+  const {
+    extensionManager,
+    getStickerEntries,
+    setStickerEntries,
+    commitStickerEntries,
+    syncStickerLibrary,
+    scanLocalStickerEntries,
+    saveStickerStoreSafe,
+    readStickerImageBuffer,
+    USER_STICKERS_DIR,
+    cfg,
+    ROOT,
+    readConfigObject,
+    atomicWriteJson,
+    extractImageImpl,
+    log = () => {},
+  } = ctx;
+
+  function removeUserLocalFile(entry) {
+    if (!USER_STICKERS_DIR || isBuiltinStickerEntry(entry)) return false;
+    const id = String(entry?.id || '');
+    if (!id.startsWith('local:')) return false;
+    const rel = id.slice('local:'.length).replace(/^\/+/, '');
+    const abs = path.resolve(USER_STICKERS_DIR, rel);
+    if (isInsideDir(USER_STICKERS_DIR, abs) && fs.existsSync(abs)) {
+      try {
+        fs.unlinkSync(abs);
+        return true;
+      } catch {}
+    }
+    return false;
+  }
+
+  function persistDisabledPacks(nextList) {
+    const clean = normalizeDisabledPacks(nextList);
+    if (ctx.configStore || (ROOT && typeof readConfigObject === 'function' && typeof atomicWriteJson === 'function')) {
+      ensureConfigStore(ctx).patchSection('socialV2.sticker.disabledPacks', clean, { reason: 'route_sticker_disabled_packs' });
+    } else if (cfg?.socialV2) {
+      if (!cfg.socialV2.sticker || typeof cfg.socialV2.sticker !== 'object') cfg.socialV2.sticker = {};
+      cfg.socialV2.sticker.disabledPacks = clean;
+    }
+    return clean;
+  }
+
+  function persistStickerEntriesStrict(nextEntries) {
+    if (typeof commitStickerEntries === 'function') {
+      commitStickerEntries(nextEntries);
+      return;
+    }
+    if (ctx.stickerStoreWritable === false) {
+      const err = new Error('表情库处于只读降级状态（启动时加载失败，未覆盖原文件），本次修改不会落盘');
+      err.statusCode = 503;
+      throw err;
+    }
+    setStickerEntries?.(nextEntries);
+    saveStickerStoreSafe?.();
+  }
+
+  const installingOfficialPacks = new Set();
+
+  return async function handleExtensionsAndStickersRoutes(req, res, url, { readBody, sendJson }) {
+    const isExtRoute = url.pathname === '/api/extensions' || url.pathname.startsWith('/api/extensions/');
+    const isStickerOpsRoute = url.pathname === '/api/stickers/batch-import'
+      || url.pathname === '/api/stickers/dedup-scan'
+      || url.pathname === '/api/stickers/auto-tag'
+      || url.pathname === '/api/stickers/manage'
+      || url.pathname === '/api/stickers/image'
+      || url.pathname === '/api/stickers/update'
+      || url.pathname === '/api/stickers/delete'
+      || url.pathname === '/api/stickers/batch-action'
+      || url.pathname === '/api/stickers/official-packs'
+      || url.pathname === '/api/stickers/official-packs/install'
+      || url.pathname === '/api/stickers/official-packs/uninstall';
+    if (!isExtRoute && !isStickerOpsRoute) return false;
+
+    if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
+      sendJson({ ok: false, error: '该接口仅控制台管理员可用' }, 403);
+      return true;
+    }
+
+    if (isExtRoute) {
+      if (!extensionManager) {
+        sendJson({ ok: false, error: '扩展加载器未启用' }, 503);
+        return true;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/extensions') {
+        sendJson({
+          ok: true,
+          extensions: extensionManager.list(),
+          stats: extensionManager.getStats(),
+        });
+        return true;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/extensions/reload') {
+        const list = await extensionManager.reload();
+        log(`控制台：已热重载扩展目录 (${list.length} 个插件)`);
+        sendJson({ ok: true, extensions: list, stats: extensionManager.getStats() });
+        return true;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/extensions/toggle') {
+        const body = await readBody();
+        const id = String(body?.id ?? '').trim();
+        const enabled = body?.enabled === true;
+        const res = extensionManager.setEnabled(id, enabled);
+        if (!res.ok) {
+          sendJson(res, 404);
+          return true;
+        }
+        log(`控制台：扩展 ${id} 已${enabled ? '启用' : '停用'}`);
+        sendJson({ ok: true, ...res, extensions: extensionManager.list(), stats: extensionManager.getStats() });
+        return true;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/extensions/config') {
+        const body = await readBody();
+        const id = String(body?.id ?? '').trim();
+        if (!id) {
+          sendJson({ ok: false, error: '扩展 id 不能为空' }, 400);
+          return true;
+        }
+        const res = await extensionManager.updateConfig(id, body?.config ?? {}, {
+          clearSecrets: Array.isArray(body?.clearSecrets) ? body.clearSecrets : [],
+          replaceAll: body?.replaceAll === true,
+        });
+        if (!res.ok) {
+          sendJson(res, res.status || 400);
+          return true;
+        }
+        log(`控制台：已保存扩展 ${id} 配置`);
+        sendJson({ ok: true, ...res, extensions: extensionManager.list(), stats: extensionManager.getStats() });
+        return true;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/extensions/action') {
+        const body = await readBody();
+        const id = String(body?.id ?? '').trim();
+        const action = String(body?.action ?? '').trim();
+        if (!id || !action) {
+          sendJson({ ok: false, error: '扩展 id 与 action 不能为空' }, 400);
+          return true;
+        }
+        const res = await extensionManager.runAction(id, action, body?.payload ?? {});
+        sendJson({ ...res, extensions: extensionManager.list(), stats: extensionManager.getStats() }, res.ok ? 200 : (res.status || 400));
+        return true;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/extensions/setup-guide') {
+        const id = String(url.searchParams.get('id') || '').trim();
+        if (!id) {
+          sendJson({ ok: false, error: '扩展 id 不能为空' }, 400);
+          return true;
+        }
+        const res = await extensionManager.getSetupGuide(id);
+        sendJson(res, res.ok ? 200 : (res.status || 400));
+        return true;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/extensions/test-command') {
+        const body = await readBody();
+        const id = String(body?.id ?? '').trim();
+        const text = String(body?.text ?? '').trim();
+        if (!id || !text) {
+          sendJson({ ok: false, error: '扩展 id 与测试命令不能为空' }, 400);
+          return true;
+        }
+        const res = await extensionManager.testCommand(id, text, {
+          sessionKey: String(body?.sessionKey || 'console:test').trim() || 'console:test',
+          userId: '0',
+          senderName: '控制台测试',
+        });
+        sendJson({ ...res, extensions: extensionManager.list(), stats: extensionManager.getStats() }, res.ok ? 200 : (res.status || 400));
+        return true;
+      }
+      if (req.method === 'POST' && url.pathname === '/api/extensions/scaffold') {
+        const body = await readBody();
+        if (typeof extensionManager.createScaffold !== 'function') {
+          sendJson({ ok: false, error: '当前加载器不支持脚手架创建' }, 501);
+          return true;
+        }
+        const res = await extensionManager.createScaffold({
+          id: body?.id,
+          name: body?.name,
+          description: body?.description,
+          module: body?.module,
+          author: body?.author,
+        });
+        if (res.ok) {
+          log(`控制台：已新建扩展模板 ${res.id}（所属模块：${res.moduleLabel}）`);
+        }
+        sendJson(res, res.ok ? 200 : (res.status || 400));
+        return true;
+      }
+      sendJson({ ok: false, error: 'not found' }, 404);
+      return true;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/stickers/batch-import') {
+      try {
+        const body = await readJsonBodyWithLimit(req, 20 * 1024 * 1024);
+        const files = Array.isArray(body?.files) ? body.files : [];
+        const pack = String(body?.pack || 'custom').trim();
+        const rawMaxDist = Number(body?.maxDistance);
+        const maxDistance = Number.isFinite(rawMaxDist) ? rawMaxDist : 6;
+        if (typeof syncStickerLibrary === 'function') {
+          await syncStickerLibrary(false).catch(() => null);
+        }
+        const curEntries = typeof getStickerEntries === 'function' ? getStickerEntries() : [];
+        const res = await importStickerBatchAsync({
+          files,
+          pack,
+          userStickersDir: USER_STICKERS_DIR,
+          existingEntries: curEntries,
+          maxDistance,
+        });
+        if (res.imported.length > 0) {
+          const nextEntries = [...curEntries];
+          const seen = new Set(nextEntries.map((e) => e.id));
+          for (const entry of res.imported) {
+            if (!seen.has(entry.id)) {
+              nextEntries.push(entry);
+              seen.add(entry.id);
+            }
+          }
+          persistStickerEntriesStrict(nextEntries);
+          if (typeof syncStickerLibrary === 'function') {
+            await syncStickerLibrary(true).catch(() => null);
+          }
+        }
+        log(`控制台：批量导入表情包 pack=${res.pack}，成功 ${res.importedCount} 张，跳过 ${res.skippedCount} 张`);
+        sendJson({ ok: true, ...res, total: typeof getStickerEntries === 'function' ? getStickerEntries().length : 0 });
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, 400);
+      }
+      return true;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/stickers/dedup-scan') {
+      try {
+        const body = await readBody();
+        const dryRun = body?.dryRun !== false;
+        const rawMaxDist = Number(body?.maxDistance);
+        const maxDistance = Number.isFinite(rawMaxDist) ? rawMaxDist : 6;
+        if (typeof syncStickerLibrary === 'function') {
+          await syncStickerLibrary(false).catch(() => null);
+        }
+        const entries = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [];
+        let hashedCount = 0;
+        if (typeof readStickerImageBuffer === 'function') {
+          for (const e of entries) {
+            if (e.dhash && e.md5) continue;
+            if (hashedCount >= 120) break;
+            try {
+              const media = await readStickerImageBuffer(e);
+              if (media?.buffer && Buffer.isBuffer(media.buffer)) {
+                if (!e.md5) e.md5 = crypto.createHash('md5').update(media.buffer).digest('hex').toUpperCase();
+                if (!e.dhash) e.dhash = await computeImageDHashAsync(media.buffer);
+                hashedCount += 1;
+              }
+            } catch {}
+          }
+        }
+        const report = findDuplicateStickers(entries, { maxDistance });
+        let removedCount = 0;
+        let removedFiles = 0;
+        if (!dryRun && report.totalDuplicates > 0) {
+          if (ctx.stickerStoreWritable === false) {
+            sendJson({ ok: false, error: '表情库处于只读降级状态（启动时加载失败，未覆盖原文件），禁止清理去重' }, 503);
+            return true;
+          }
+          const dupIds = new Set();
+          for (const g of report.groups) {
+            for (const d of g.duplicates) dupIds.add(d.id);
+          }
+          // 耗时异步拉图后重新基于最新 getStickerEntries() 合并哈希与去重变更，避免覆盖期间新改动
+          const hashById = new Map(entries.map((x) => [x.id, { md5: x.md5, dhash: x.dhash }]));
+          const latest = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [...entries];
+          const nextEntries = [];
+          const filesToRemoveAfterCommit = [];
+          for (const e of latest) {
+            if (!e) continue;
+            const h = hashById.get(e.id);
+            const enriched = h ? { ...e, ...(h.md5 && !e.md5 ? { md5: h.md5 } : {}), ...(h.dhash && !e.dhash ? { dhash: h.dhash } : {}) } : e;
+            if (dupIds.has(enriched.id)) {
+              const origin = classifyStickerOrigin(enriched);
+              if (origin === 'builtin' || origin === 'qq') {
+                // 内置与 QQ 收藏表情无法物理删源，统一转为持久化禁用防止下次同步复活
+                nextEntries.push(normalizeStickerEntry({ ...enriched, disabled: true, updatedAt: nowIso() }));
+                removedCount += 1;
+              } else {
+                filesToRemoveAfterCommit.push(enriched);
+                removedCount += 1;
+              }
+            } else {
+              nextEntries.push(enriched);
+            }
+          }
+          persistStickerEntriesStrict(nextEntries);
+          for (const itemToRemove of filesToRemoveAfterCommit) {
+            if (removeUserLocalFile(itemToRemove)) removedFiles += 1;
+          }
+        } else if (hashedCount > 0 && ctx.stickerStoreWritable !== false) {
+          const hashById = new Map(entries.map((x) => [x.id, { md5: x.md5, dhash: x.dhash }]));
+          const latest = typeof getStickerEntries === 'function' ? getStickerEntries().map((e) => {
+            const h = e && hashById.get(e.id);
+            return h ? { ...e, ...(h.md5 && !e.md5 ? { md5: h.md5 } : {}), ...(h.dhash && !e.dhash ? { dhash: h.dhash } : {}) } : e;
+          }) : entries;
+          persistStickerEntriesStrict(latest);
+        }
+        log(`控制台：表情包 dHash 去重扫描完成 (dryRun=${dryRun}, 重复=${report.totalDuplicates}, 清理=${removedCount})`);
+        sendJson({ ok: true, dryRun, hashedCount, removedCount, removedFiles, ...report });
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, 500);
+      }
+      return true;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/stickers/auto-tag') {
+      try {
+        const body = await readBody();
+        const limit = Math.min(100, Math.max(1, Number(body?.limit) || 30));
+        if (typeof syncStickerLibrary === 'function') {
+          await syncStickerLibrary(false).catch(() => null);
+        }
+        const entries = typeof getStickerEntries === 'function' ? getStickerEntries() : [];
+        const result = await runStickerBatchAutoTag({
+          entries,
+          readImageBuffer: readStickerImageBuffer,
+          limit,
+        });
+        if (result.updatedCount > 0) {
+          persistStickerEntriesStrict(typeof getStickerEntries === 'function' ? getStickerEntries() : entries);
+        }
+        log(`控制台：表情包批量自动打标完成，补标 ${result.updatedCount}/${result.candidates} 条`);
+      sendJson({ ok: true, ...result });
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, 500);
+      }
+      return true;
+    }
+
+    // ── 全量表情可视化管理接口 (Issue #9) ──────────────────────────────────
+    if (req.method === 'GET' && url.pathname === '/api/stickers/manage') {
+      try {
+        if (typeof syncStickerLibrary === 'function') {
+          await syncStickerLibrary(false).catch(() => null);
+        }
+        const baseAll = (typeof getStickerEntries === 'function' ? getStickerEntries() : [])
+          .map(normalizeStickerEntry)
+          .filter(Boolean);
+        // 即使全局关闭 includeBuiltinStickers，管理面板仍补全未入库的内置表情供可视化查看/微调
+        const all = [...baseAll];
+        const seenManageIds = new Set(all.map((x) => x.id));
+        if (typeof scanLocalStickerEntries === 'function') {
+          for (const b of scanLocalStickerEntries({ forceIncludeBuiltin: true }) || []) {
+            const norm = normalizeStickerEntry(b);
+            if (norm && !seenManageIds.has(norm.id)) {
+              all.push(norm);
+              seenManageIds.add(norm.id);
+            }
+          }
+        }
+        const includeBuiltin = cfg?.socialV2?.sticker?.includeBuiltinStickers !== false;
+        const disabledPacks = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
+        const disabledPackSet = new Set(disabledPacks);
+
+        const stats = { total: all.length, enabled: 0, disabled: 0, builtin: 0, user: 0, qq: 0 };
+        const packMap = new Map();
+        for (const e of all) {
+          const origin = classifyStickerOrigin(e);
+          const packName = getStickerPack(e);
+          const packOff = disabledPackSet.has(packName.toLowerCase());
+          const globalOff = origin === 'builtin' && !includeBuiltin;
+          const effectiveDisabled = e.disabled === true || packOff || globalOff;
+          if (effectiveDisabled) stats.disabled += 1;
+          else stats.enabled += 1;
+          if (origin === 'builtin') stats.builtin += 1;
+          else if (origin === 'user') stats.user += 1;
+          else stats.qq += 1;
+
+          const p = packMap.get(packName) || {
+            name: packName,
+            total: 0,
+            enabled: 0,
+            disabled: 0,
+            builtin: 0,
+            packDisabled: packOff,
+          };
+          p.total += 1;
+          if (effectiveDisabled) p.disabled += 1;
+          else p.enabled += 1;
+          if (origin === 'builtin') p.builtin += 1;
+          packMap.set(packName, p);
+        }
+
+        const sourceFilter = String(url.searchParams.get('source') || 'all').trim().toLowerCase();
+        const packFilter = String(url.searchParams.get('pack') || 'all').trim().toLowerCase();
+        const statusFilter = String(url.searchParams.get('status') || 'all').trim().toLowerCase();
+        const query = String(url.searchParams.get('query') || '').trim().toLowerCase();
+
+        const filtered = all.filter((e) => {
+          const origin = classifyStickerOrigin(e);
+          const packName = getStickerPack(e);
+          const packOff = disabledPackSet.has(packName.toLowerCase());
+          const effectiveDisabled = e.disabled === true || packOff || (origin === 'builtin' && !includeBuiltin);
+          if (sourceFilter !== 'all' && origin !== sourceFilter) return false;
+          if (packFilter !== 'all' && packName.toLowerCase() !== packFilter) return false;
+          if (statusFilter === 'enabled' && effectiveDisabled) return false;
+          if (statusFilter === 'disabled' && !effectiveDisabled) return false;
+          if (query) {
+            const hay = `${e.id} ${e.desc} ${e.localNote} ${e.usage} ${packName} ${(e.tags || []).join(' ')}`.toLowerCase();
+            if (!hay.includes(query)) return false;
+          }
+          return true;
+        });
+
+        const pageSize = Math.min(120, Math.max(12, Number(url.searchParams.get('pageSize')) || 36));
+        const total = filtered.length;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        const page = Math.min(totalPages, Math.max(1, Number(url.searchParams.get('page')) || 1));
+        const start = (page - 1) * pageSize;
+        const items = filtered.slice(start, start + pageSize).map((e) => {
+          const origin = classifyStickerOrigin(e);
+          const packName = getStickerPack(e);
+          const packDisabled = disabledPackSet.has(packName.toLowerCase());
+          const globalDisabled = origin === 'builtin' && !includeBuiltin;
+          return {
+            ...e,
+            origin,
+            pack: packName,
+            packDisabled,
+            effectiveDisabled: e.disabled === true || packDisabled || globalDisabled,
+          };
+        });
+
+        const packs = [...packMap.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'zh-Hans-CN'));
+        sendJson({
+          ok: true,
+          items,
+          total,
+          page,
+          pageSize,
+          totalPages,
+          stats,
+          packs,
+          disabledPacks,
+          includeBuiltinStickers: cfg?.socialV2?.sticker?.includeBuiltinStickers !== false,
+        });
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, 500);
+      }
+      return true;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/stickers/image') {
+      const id = String(url.searchParams.get('id') || '').trim();
+      if (!id) {
+        sendJson({ ok: false, error: '缺少 id 参数' }, 400);
+        return true;
+      }
+      const all = typeof getStickerEntries === 'function' ? getStickerEntries() : [];
+      let hit = all.find((e) => e && e.id === id);
+      if (!hit && typeof scanLocalStickerEntries === 'function') {
+        hit = (scanLocalStickerEntries({ forceIncludeBuiltin: true }) || []).find((e) => e && e.id === id);
+      }
+      if (!hit) {
+        sendJson({ ok: false, error: `找不到表情 ${id}` }, 404);
+        return true;
+      }
+      if (typeof readStickerImageBuffer !== 'function') {
+        sendJson({ ok: false, error: '图片读取器未就绪' }, 503);
+        return true;
+      }
+      try {
+        const media = await readStickerImageBuffer(hit);
+        const buf = media?.buffer;
+        if (!Buffer.isBuffer(buf) || buf.length === 0) {
+          sendJson({ ok: false, error: '图片内容为空' }, 404);
+          return true;
+        }
+        const mime = detectStickerMime(buf);
+        if (url.searchParams.get('format') === 'json') {
+          sendChunkableImageJson({ url, sendJson, id, buffer: buf, mimeType: mime });
+          return true;
+        }
+        res.writeHead(200, {
+          'content-type': mime,
+          'content-length': buf.length,
+          'cache-control': 'private, max-age=300',
+          'x-content-type-options': 'nosniff',
+        });
+        res.end(buf);
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, 404);
+      }
+      return true;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/stickers/update') {
+      try {
+        const body = await readBody();
+        const id = String(body?.id || '').trim();
+        if (!id) {
+          sendJson({ ok: false, error: 'id 不能为空' }, 400);
+          return true;
+        }
+        const cur = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [];
+        let idx = cur.findIndex((e) => e && e.id === id);
+        if (idx < 0 && typeof scanLocalStickerEntries === 'function') {
+          const fallbackBuiltin = (scanLocalStickerEntries({ forceIncludeBuiltin: true }) || []).find((e) => e && e.id === id);
+          if (fallbackBuiltin) {
+            cur.push(normalizeStickerEntry(fallbackBuiltin));
+            idx = cur.length - 1;
+          }
+        }
+        if (idx < 0) {
+          sendJson({ ok: false, error: `找不到表情 ${id}` }, 404);
+          return true;
+        }
+        const prev = cur[idx];
+        let next;
+        if (body?.resetBuiltin === true && isBuiltinStickerEntry(prev)) {
+          const freshList = typeof scanLocalStickerEntries === 'function'
+            ? scanLocalStickerEntries({ forceIncludeBuiltin: true })
+            : [];
+          const fresh = freshList.find((x) => x.id === id);
+          next = normalizeStickerEntry({
+            ...(fresh || prev),
+            id,
+            disabled: false,
+            descCustomized: false,
+            tagsCustomized: false,
+            localNote: '',
+            noteScope: 'global',
+            usage: fresh?.usage || '',
+            pack: fresh?.pack || getStickerPack({ id }),
+            useCount: prev.useCount || 0,
+            lastUsedAt: prev.lastUsedAt || 0,
+            lastContext: prev.lastContext || '',
+            createdAt: prev.createdAt || nowIso(),
+            updatedAt: nowIso(),
+          });
+        } else {
+          const hasDesc = body?.desc !== undefined;
+          const hasTags = body?.tags !== undefined;
+          const cleanDesc = hasDesc ? sanitizeStickerText(body.desc, 200) : prev.desc;
+          const cleanTags = hasTags ? normalizeTagInput(body.tags) : (prev.tags || []);
+          const descChanged = hasDesc && cleanDesc !== (prev.desc || '');
+          const tagsChanged = hasTags && JSON.stringify(cleanTags) !== JSON.stringify(prev.tags || []);
+          const explicitPublic = body?.makePublic === true || body?.visibility === 'global';
+          next = normalizeStickerEntry({
+            ...prev,
+            ...(typeof body?.disabled === 'boolean' ? { disabled: body.disabled } : {}),
+            ...(hasDesc ? { desc: cleanDesc, ...(descChanged || prev.descCustomized ? { descCustomized: true } : {}) } : {}),
+            ...(body?.localNote !== undefined ? { localNote: sanitizeStickerText(body.localNote, 200) } : {}),
+            ...(hasTags ? { tags: cleanTags, ...(tagsChanged || prev.tagsCustomized ? { tagsCustomized: true } : {}) } : {}),
+            ...(body?.usage !== undefined ? { usage: sanitizeStickerText(body.usage, 200) } : {}),
+            ...(body?.pack !== undefined ? { pack: sanitizeStickerText(body.pack, 40) || getStickerPack(prev) } : {}),
+            ...(explicitPublic ? { noteScope: 'global', collectedScope: 'global' } : {}),
+            updatedAt: nowIso(),
+          });
+        }
+        if (!next) {
+          sendJson({ ok: false, error: '表情条目参数无效' }, 400);
+          return true;
+        }
+        cur[idx] = next;
+        persistStickerEntriesStrict(cur);
+        log(`控制台：更新表情 ${id} (disabled=${next.disabled}, pack=${next.pack})`);
+        sendJson({ ok: true, sticker: next });
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, err?.statusCode || 500);
+      }
+      return true;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/stickers/delete') {
+      try {
+        const body = await readBody();
+        const id = String(body?.id || '').trim();
+        if (!id) {
+          sendJson({ ok: false, error: 'id 不能为空' }, 400);
+          return true;
+        }
+        const cur = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [];
+        const idx = cur.findIndex((e) => e && e.id === id);
+        if (idx < 0) {
+          sendJson({ ok: false, error: `找不到表情 ${id}` }, 404);
+          return true;
+        }
+        const target = cur[idx];
+        const origin = classifyStickerOrigin(target);
+        if (origin === 'builtin' || origin === 'qq') {
+          const hidden = normalizeStickerEntry({ ...target, disabled: true, updatedAt: nowIso() });
+          cur[idx] = hidden;
+          persistStickerEntriesStrict(cur);
+          const msg = origin === 'builtin'
+            ? '内置表情不可物理删源文件，已转为持久化禁用隐藏（热更新不丢失）'
+            : 'QQ 收藏表情已转为持久化禁用隐藏（下次同步不会复活）';
+          log(`控制台：已禁用隐藏${origin === 'builtin' ? '内置' : 'QQ 收藏'}表情 ${id}`);
+          sendJson({
+            ok: true,
+            mode: origin === 'builtin' ? 'disabled_builtin' : 'disabled_qq',
+            message: msg,
+            sticker: hidden,
+          });
+          return true;
+        }
+        cur.splice(idx, 1);
+        persistStickerEntriesStrict(cur);
+        const removedFile = removeUserLocalFile(target);
+        log(`控制台：删除表情 ${id}${removedFile ? '（已删除本地文件）' : ''}`);
+        sendJson({ ok: true, mode: 'deleted', id, removedFile });
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, err?.statusCode || 500);
+      }
+      return true;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/stickers/batch-action') {
+      try {
+        const body = await readBody();
+        const action = String(body?.action || '').trim();
+        if (action === 'togglePack') {
+          const packName = sanitizeStickerText(body?.pack, 40).toLowerCase();
+          if (!packName) {
+            sendJson({ ok: false, error: 'pack 不能为空' }, 400);
+            return true;
+          }
+          const curDisabled = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
+          const nextSet = new Set(curDisabled);
+          const wantEnabled = typeof body?.enabled === 'boolean' ? body.enabled : nextSet.has(packName);
+          if (wantEnabled) nextSet.delete(packName);
+          else nextSet.add(packName);
+          const disabledPacks = persistDisabledPacks([...nextSet]);
+          log(`控制台：分组 ${packName} 已${wantEnabled ? '启用' : '禁用'}`);
+          sendJson({ ok: true, pack: packName, disabled: !wantEnabled, disabledPacks });
+          return true;
+        }
+
+        if (ctx.stickerStoreWritable === false) {
+          sendJson({ ok: false, error: '表情库处于只读降级状态（启动时加载失败，未覆盖原文件），禁止批量写表情库' }, 503);
+          return true;
+        }
+        const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.map((x) => String(x || '').trim()).filter(Boolean))] : [];
+        if (ids.length === 0) {
+          sendJson({ ok: false, error: '请先选择至少一条表情' }, 400);
+          return true;
+        }
+        const idSet = new Set(ids);
+        const cur = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [];
+        let changedCount = 0;
+        let deletedCount = 0;
+        let disabledBuiltinCount = 0;
+        const nextList = [];
+        const filesToRemoveAfterBatchCommit = [];
+
+        if (action === 'enable' || action === 'disable') {
+          const disabledFlag = action === 'disable';
+          for (const e of cur) {
+            if (e && idSet.has(e.id)) {
+              nextList.push(normalizeStickerEntry({ ...e, disabled: disabledFlag, updatedAt: nowIso() }));
+              changedCount += 1;
+            } else {
+              nextList.push(e);
+            }
+          }
+        } else if (action === 'setPack') {
+          const nextPack = sanitizeStickerText(body?.pack, 40);
+          if (!nextPack) {
+            sendJson({ ok: false, error: '目标分组不能为空' }, 400);
+            return true;
+          }
+          for (const e of cur) {
+            if (e && idSet.has(e.id)) {
+              nextList.push(normalizeStickerEntry({ ...e, pack: nextPack, updatedAt: nowIso() }));
+              changedCount += 1;
+            } else {
+              nextList.push(e);
+            }
+          }
+        } else if (action === 'delete') {
+          for (const e of cur) {
+            if (e && idSet.has(e.id)) {
+              const origin = classifyStickerOrigin(e);
+              if (origin === 'builtin' || origin === 'qq') {
+                nextList.push(normalizeStickerEntry({ ...e, disabled: true, updatedAt: nowIso() }));
+                disabledBuiltinCount += 1;
+              } else {
+                filesToRemoveAfterBatchCommit.push(e);
+                deletedCount += 1;
+              }
+              changedCount += 1;
+            } else {
+              nextList.push(e);
+            }
+          }
+        } else {
+          sendJson({ ok: false, error: `未知批量操作: ${action}` }, 400);
+          return true;
+        }
+
+        persistStickerEntriesStrict(nextList);
+        for (const itemToRemove of filesToRemoveAfterBatchCommit) {
+          removeUserLocalFile(itemToRemove);
+        }
+        log(`控制台：批量表情操作 action=${action}，处理 ${changedCount} 条（删除 ${deletedCount}，隐藏内置 ${disabledBuiltinCount}）`);
+        sendJson({ ok: true, action, changedCount, deletedCount, disabledBuiltinCount });
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, err?.statusCode || 500);
+      }
+      return true;
+    }
+
+    // ── 官方扩展表情包按需下载商店接口（独立 sticker-packs 分支 -> USER_STICKERS_DIR） ──
+    if (req.method === 'GET' && url.pathname === '/api/stickers/official-packs') {
+      try {
+        const refreshRemote = url.searchParams.get('refresh') === '1';
+        const disabledPacks = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
+        const out = await listOfficialStickerPacks({
+          userStickersDir: USER_STICKERS_DIR,
+          disabledPacks,
+          repo: cfg?.updater?.repo || '',
+          refreshRemote,
+          ...(typeof ctx.officialPackFetchImpl === 'function' ? { fetchImpl: ctx.officialPackFetchImpl } : {}),
+        });
+        sendJson({
+          ...out,
+          installing: [...installingOfficialPacks],
+        });
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, err?.statusCode || 500);
+      }
+      return true;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/stickers/official-packs/install') {
+      const body = await readBody();
+      const packId = String(body?.packId || body?.id || '').trim().toLowerCase();
+      if (!packId) {
+        sendJson({ ok: false, error: 'packId 不能为空' }, 400);
+        return true;
+      }
+      if (ctx.stickerStoreWritable === false) {
+        sendJson({ ok: false, error: '表情库处于只读降级状态，暂时无法安装扩展表情包' }, 503);
+        return true;
+      }
+      if (installingOfficialPacks.has(packId)) {
+        sendJson({ ok: false, error: `官方表情包「${packId}」正在下载安装中，请稍候…` }, 409);
+        return true;
+      }
+      installingOfficialPacks.add(packId);
+      try {
+        const installed = await installOfficialStickerPack({
+          packId,
+          userStickersDir: USER_STICKERS_DIR,
+          repo: cfg?.updater?.repo || '',
+          ...(typeof ctx.officialPackFetchImpl === 'function' ? { fetchImpl: ctx.officialPackFetchImpl } : {}),
+        });
+        const curDisabled = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
+        if (curDisabled.includes(installed.packId)) {
+          persistDisabledPacks(curDisabled.filter((p) => p !== installed.packId));
+        }
+        if (typeof syncStickerLibrary === 'function') {
+          await syncStickerLibrary(true).catch(() => null);
+          saveStickerStoreSafe?.();
+        } else if (typeof scanLocalStickerEntries === 'function') {
+          const scanned = (scanLocalStickerEntries() || []).map(normalizeStickerEntry).filter(Boolean);
+          const prev = (typeof getStickerEntries === 'function' ? getStickerEntries() : []).filter(
+            (e) => e && !String(e.id || '').toLowerCase().startsWith(`local:${installed.packId}/`),
+          );
+          const seen = new Set(prev.map((e) => e.id));
+          const merged = [...prev];
+          for (const s of scanned) {
+            if (!seen.has(s.id)) {
+              merged.push(s);
+              seen.add(s.id);
+            }
+          }
+          persistStickerEntriesStrict(merged);
+        }
+        const latestCatalog = await listOfficialStickerPacks({
+          userStickersDir: USER_STICKERS_DIR,
+          disabledPacks: normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks),
+          repo: cfg?.updater?.repo || '',
+          refreshRemote: false,
+          ...(typeof ctx.officialPackFetchImpl === 'function' ? { fetchImpl: ctx.officialPackFetchImpl } : {}),
+        });
+        log(`控制台：已按需下载安装官方扩展表情包 ${installed.name} (${installed.packId}，共 ${installed.installedCount} 张)`);
+        sendJson({
+          ...installed,
+          packs: latestCatalog.packs,
+          totalStickers: typeof getStickerEntries === 'function' ? getStickerEntries().length : installed.installedCount,
+        });
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, err?.statusCode || 500);
+      } finally {
+        installingOfficialPacks.delete(packId);
+      }
+      return true;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/stickers/official-packs/uninstall') {
+      try {
+        const body = await readBody();
+        const packId = String(body?.packId || body?.id || '').trim().toLowerCase();
+        if (!packId) {
+          sendJson({ ok: false, error: 'packId 不能为空' }, 400);
+          return true;
+        }
+        if (installingOfficialPacks.has(packId)) {
+          sendJson({ ok: false, error: `官方表情包「${packId}」正在安装中，请等待完成后再卸载` }, 409);
+          return true;
+        }
+        if (ctx.stickerStoreWritable === false) {
+          sendJson({ ok: false, error: '表情库处于只读降级状态，禁止卸载扩展表情包' }, 503);
+          return true;
+        }
+        const cur = typeof getStickerEntries === 'function' ? [...getStickerEntries()] : [];
+        const prefix = `local:${packId}/`;
+        const nextList = cur.filter((e) => {
+          if (!e) return false;
+          if (isBuiltinStickerEntry(e)) return true;
+          return !String(e.id || '').toLowerCase().startsWith(prefix);
+        });
+        // 先落盘表情索引，再物理清理扩展包目录，确保磁盘写失败时文件不丢失
+        persistStickerEntriesStrict(nextList);
+        const removed = uninstallOfficialStickerPack({
+          packId,
+          userStickersDir: USER_STICKERS_DIR,
+        });
+        const curDisabled = normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks);
+        if (curDisabled.includes(removed.packId)) {
+          persistDisabledPacks(curDisabled.filter((p) => p !== removed.packId));
+        }
+        const latestCatalog = await listOfficialStickerPacks({
+          userStickersDir: USER_STICKERS_DIR,
+          disabledPacks: normalizeDisabledPacks(cfg?.socialV2?.sticker?.disabledPacks),
+          repo: cfg?.updater?.repo || '',
+          refreshRemote: false,
+          ...(typeof ctx.officialPackFetchImpl === 'function' ? { fetchImpl: ctx.officialPackFetchImpl } : {}),
+        });
+        log(`控制台：已卸载官方扩展表情包 ${removed.packId}（清理 ${removed.removedCount} 张本地图片）`);
+        sendJson({
+          ...removed,
+          entriesRemoved: cur.length - nextList.length,
+          packs: latestCatalog.packs,
+          totalStickers: nextList.length,
+        });
+      } catch (err) {
+        sendJson({ ok: false, error: err?.message ?? String(err) }, err?.statusCode || 500);
+      }
+      return true;
+    }
+
+    return false;
+  };
+}

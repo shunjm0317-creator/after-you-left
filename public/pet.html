@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>你离开后的世界 · Live2D 桌宠</title>
+  <link rel="stylesheet" href="/pet-assets/pet-stage.css">
+</head>
+<body>
+  <canvas id="petCanvas" aria-label="Live2D 桌宠舞台"></canvas>
+  <button id="petDragHandle" type="button" title="按住拖动桌宠位置（也可右键按住人物拖动）" aria-label="拖动桌宠位置"></button>
+  <div id="petSubtitleBubble" role="status" aria-live="polite" hidden></div>
+  <form id="petChatBar" autocomplete="off" title="右键按住可拖动位置" hidden>
+    <input id="petChatInput" type="text" placeholder="和双子星猫说点什么…" maxlength="1000" aria-label="桌面快聊输入">
+    <button id="petMicBtn" type="button" title="点击开始/停止语音" aria-label="语音输入">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="22"/>
+      </svg>
+    </button>
+  </form>
+  <div id="petToast" role="status" hidden></div>
+
+  <script src="/pet-assets/vendor/live2dcubismcore.min.js"></script>
+  <script src="/pet-assets/vendor/pixi.min.js"></script>
+  <script src="/pet-assets/vendor/cubism4.colors.min.js"></script>
+  <script src="/pet-assets/vtuber-driver.js"></script>
+  <script src="/pet-assets/part-hittest.js"></script>
+  <script src="/pet-assets/pet-audio.js"></script>
+  <script src="/pet-assets/tactile-gestures.js"></script>
+  <script src="/pet-assets/screen-diff.js"></script>
+  <script src="/pet-assets/pet-stage.js"></script>
+</body>
+</html>

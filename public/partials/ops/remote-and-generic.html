@@ -1,0 +1,149 @@
+<section id="section-remote-task" data-page="ops" class="card span-all ts-bento-card">
+      <div class="ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">反重力远程派活（/agy · #agy）</h2>
+          <p class="ts-bento-sub">通过 QQ（<code>/agy</code>）或微信（<code>#agy</code>）异步派发桌面端完整权限任务，默认物理关闭。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看远程派活安全机制" data-tip="关闭时彻底卸载 qq_remote_task 工具、清空预热池并吊销全部任务令牌；开启后仅放行主人与白名单管理员，支持 || 首泡流式回传与 #答 秒级拍板。">?</span></p>
+        </div>
+        <div class="ts-bento-head-actions">
+          <span class="pill b" id="rtStatusBadge">物理已关闭 · MCP 已卸载</span>
+          <button type="button" class="small" id="rtRefreshBtn"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>刷新状态</button>
+          <button type="button" class="small primary" id="rtSaveBtn">保存派活配置</button>
+        </div>
+      </div>
+
+      <div class="ts-inset-list">
+        <label class="ts-inset-row u-pointer" for="rtEnabled">
+          <div class="ts-inset-row-meta">
+            <strong>启用反重力远程派活（物理总开关）</strong>
+            <span>切换即刻热生效；关闭将立即中止在途任务、清空预热池并热卸载派活工具。</span>
+          </div>
+          <div class="setting-row-ctrl"><input type="checkbox" id="rtEnabled"></div>
+        </label>
+      </div>
+
+      <div id="rtConfigBody" class="ts-stack-12 u-mt-12" style="transition:opacity .18s ease">
+        <div class="ts-recessed-tray u-flex u-flex-col u-gap-10">
+          <div class="row u-gap-12 u-wrap u-items-end u-m-0">
+            <div class="u-flex-1" style="min-width:190px">
+              <label for="rtModel">默认任务模型档位</label>
+              <select id="rtModel">
+                <option value="pro">pro（强推理，推荐改代码与排查）</option>
+                <option value="flash">flash（极速响应、省额度）</option>
+                <option value="flash_lite">flash_lite（最省额度轻量任务）</option>
+              </select>
+            </div>
+            <div class="u-flex-2-min240">
+              <label for="rtExtraAllowedIds">额外允许的管理员 ID（微信数字 ID / 副管理 QQ，逗号分隔）</label>
+              <input type="text" id="rtExtraAllowedIds" placeholder="QQ 默认放行主人 ownerQQ；微信请填本人微信数字 ID（如 800000001）">
+            </div>
+          </div>
+          <div class="row u-gap-12 u-wrap u-items-end u-m-0">
+            <div class="u-flex-2-min240">
+              <label for="rtAckText">接单秒回提示语（支持 <code>{taskId}</code> 与 <code>{model}</code> 占位符）</label>
+              <input type="text" id="rtAckText" placeholder="已接单 [{taskId}]（{model}），完成后自动直发回传~">
+            </div>
+            <div class="u-flex u-gap-8 u-items-center" style="flex:0 0 auto">
+              <button type="button" class="small" id="rtPrewarmBtn" title="提前在后台建立一个干净备用会话，使下一发 /agy 享受 0ms 建连直发"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2.5 3 4.8 5.2 4.8 9a4.8 4.8 0 0 1-9.6 0c0-2 .8-3.8 2.1-5.2 0 1.6.9 2.5 1.8 2.5.7 0 1.2-.8.9-6.3Z"/></svg>预热备用槽</button>
+              <span class="meta" id="rtSaveMsg" role="status"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ts-inset-list">
+          <label class="ts-inset-row u-pointer" for="rtAllowWechat">
+            <div class="ts-inset-row-meta"><strong>同时允许微信 <code>#agy</code> 触发</strong><span>在微信私聊中同样放行远程派活指令</span></div>
+            <div class="setting-row-ctrl"><input type="checkbox" id="rtAllowWechat"></div>
+          </label>
+          <label class="ts-inset-row u-pointer" for="rtStreamFirstBubble">
+            <div class="ts-inset-row-meta"><strong>启用 <code>||</code> 首泡流式抢跑</strong><span>任务输出首个完整段落即推送回传</span></div>
+            <div class="setting-row-ctrl"><input type="checkbox" id="rtStreamFirstBubble" checked></div>
+          </label>
+          <label class="ts-inset-row u-pointer" for="rtBootPrewarm">
+            <div class="ts-inset-row-meta"><strong>自动维护 Standby 预热会话池</strong><span>保持备用会话常驻热态以降低首包延迟</span></div>
+            <div class="setting-row-ctrl"><input type="checkbox" id="rtBootPrewarm" checked></div>
+          </label>
+        </div>
+
+        <div class="ts-recessed-tray">
+          <div id="rtTaskList" class="meta">当前处于物理关闭状态。</div>
+        </div>
+      </div>
+    </section>
+
+<section id="section-generic-channel" data-page="ops" class="card span-all ts-bento-card">
+      <div class="ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">开发者：通用桥接接口（Webhook / WebSocket）</h2>
+          <p class="ts-bento-sub">面向外部前端或自定义适配器的标准 JSON 协议，使用独立 Bearer Token，复用当前人设、脱敏公开记忆与安全沙箱。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看通用协议字段" data-tip="支持按 channelId、threadId、senderName、text、replyTo 推送消息，经 BM25 召回与并发熔断后返回纯文本及分段数组。">?</span></p>
+        </div>
+        <div class="ts-bento-head-actions">
+          <span class="pill b" id="gcStatusBadge">未启用 · 在线 0</span>
+        </div>
+      </div>
+
+      <div class="ts-inset-list">
+        <label class="ts-inset-row u-pointer" for="gcEnabled">
+          <div class="ts-inset-row-meta">
+            <strong>启用通用标准桥接接口</strong>
+            <span>默认关闭；开启后将开放本机 HTTP Webhook 与双向 WebSocket 通道（首次开启自动生成独立安全令牌）。</span>
+          </div>
+          <div class="setting-row-ctrl"><input type="checkbox" id="gcEnabled"></div>
+        </label>
+        <label class="ts-inset-row u-pointer" for="gcInjectPublicMem">
+          <div class="ts-inset-row-meta">
+            <strong>注入脱敏公开共享记忆（BM25 召回）</strong>
+            <span>仅允许读取 <code>公开日常</code> 层，物理隔离 <code>主人私密</code> 记忆，绝不泄露桌面工作隐私。</span>
+          </div>
+          <div class="setting-row-ctrl"><input type="checkbox" id="gcInjectPublicMem" checked></div>
+        </label>
+      </div>
+
+      <div class="ts-recessed-tray u-mt-12 u-flex u-flex-col u-gap-10">
+        <div class="row u-wrap u-gap-12 u-m-0">
+          <div class="u-flex-2-min240">
+            <label for="gcTokenInput">独立接入令牌（Bearer Token，与控制台令牌隔离）</label>
+            <input type="text" id="gcTokenInput" placeholder="留空开启时自动生成，或填写 16~128 位自定义令牌" autocomplete="off">
+          </div>
+          <div style="min-width:130px">
+            <label for="gcRateLimit">单频道限频（次/分）</label>
+            <input type="number" id="gcRateLimit" min="1" max="120" value="20">
+          </div>
+          <div class="u-minw-200" style="flex:1.5">
+            <label for="gcAllowChannels">允许的频道白名单（留空表示放行已鉴权频道）</label>
+            <input type="text" id="gcAllowChannels" placeholder="如：room-1, web-chat">
+          </div>
+        </div>
+        <div class="row u-gap-8 u-wrap u-items-center u-m-0">
+          <button type="button" class="small primary" id="gcSaveBtn">保存设置</button>
+          <button type="button" class="small" id="gcRegenTokenBtn">重新生成令牌</button>
+          <span class="meta" id="gcSaveMsg" role="status"></span>
+        </div>
+      </div>
+
+      <div class="ts-grid-2 u-mt-12">
+        <div>
+          <label class="u-text-12 u-fw-600" style="color:var(--text-secondary)">HTTP Webhook 地址（POST · JSON）</label>
+          <div class="ob-copy-box u-mt-4">
+            <code class="u-text-12 u-break-all" id="gcHttpEndpoint">http://127.0.0.1:3120/api/generic/v1/message</code>
+            <button type="button" class="small ts-copy-btn" id="gcCopyHttpBtn">复制</button>
+          </div>
+        </div>
+        <div>
+          <label class="u-text-12 u-fw-600" style="color:var(--text-secondary)">双向 WebSocket 地址（标准 RFC 6455）</label>
+          <div class="ob-copy-box u-mt-4">
+            <code class="u-text-12 u-break-all" id="gcWsEndpoint">ws://127.0.0.1:3120/generic/v1/ws</code>
+            <button type="button" class="small ts-copy-btn" id="gcCopyWsBtn">复制</button>
+          </div>
+        </div>
+      </div>
+
+      <details class="ts-details-bento">
+        <summary>接入协议与 curl 示例</summary>
+        <div class="ts-details-body">
+          <pre id="gcCurlExample" class="bili-preview-box u-m-0 u-overflow-auto" style="font-size:11.5px;line-height:1.55">curl -X POST http://127.0.0.1:3120/api/generic/v1/message \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer &lt;你的独立接入令牌&gt;" \
+  -d '{"channelId":"demo-room","threadId":"t1","senderName":"小明","text":"晚上吃啥？","isGroup":true}'</pre>
+        </div>
+      </details>
+    </section>

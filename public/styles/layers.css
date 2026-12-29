@@ -1,0 +1,21 @@
+/* ============================================================================
+ * Layered CSS Cascade Registry (public/styles/layers.css)
+ *
+ * 严格声明全局样式层序（零构建原生 CSS Cascade Layers）：
+ *   reset < tokens < legacy-base < legacy-components < layout < components < views < utilities < overrides
+ *
+ * 设计收益：
+ * 1. 新设计（layout / components / views / utilities）天然高于历史样式（legacy-*），
+ *    无需再用 !important 互相拉锯；
+ * 2. [hidden] 放在最早的 reset 层配 !important，在 CSS Cascade Level 5 中拥有最高反转优先级，
+ *    任何组件层的 display: flex / grid 都无法意外冲破 hidden 属性；
+ * 3. 未来重排全局留白/布局骨架，只需调整 tokens/daylight-tokens.css 与 layout/app-shell.css。
+ * ============================================================================ */
+
+@layer reset, tokens, legacy-base, legacy-components, layout, components, views, utilities, overrides;
+
+@layer reset {
+  [hidden] {
+    display: none !important;
+  }
+}

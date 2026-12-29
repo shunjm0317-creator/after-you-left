@@ -1,0 +1,39 @@
+---
+name: hakimipara
+description: 打开和管理「你离开后的世界」插件（支持 NapCat / SnowLuma / OpenQQ / Lagrange / LLOneBot 等 OneBot v11 协议机器人的客户端内置管理台、群聊白名单、角色卡与实时围观面板）。当用户提到打开你离开后的世界控制台、配置 OneBot 机器人、检查桥接状态时激活此技能。
+---
+
+# 你离开后的世界 控制台指南
+
+本插件通过内置常驻 Sidecar (`after-you-left/cat_studio`) 在后台运行 OneBot v11 ↔ Antigravity 桥接服务，并在客户端直接渲染完整的可视化管理界面。
+
+## 1. 在客户端内一键打开面板（三种入口）
+
+1. **客户端左侧主导航栏全屏入口（最推荐）**：启用插件后，客户端最左侧主栏直接常驻 **「你离开后的世界」** 图标，点击即可全屏打开完整控制台（不依赖任何聊天窗口状态）。
+2. **在对话中直接唤起面板**：调用 `after-you-left_console` MCP 服务的 `open_qq_cat_console` 工具，或在回复中向用户提供胶囊链接：
+   ```markdown
+   [你离开后的世界](sidecar://after-you-left/cat_studio/)
+   ```
+3. **系统浏览器免密全屏打开**：点击面板右上角的 `🌐` 按钮，或运行 `npm run console`。
+
+## 2. 运行时数据与配置位置
+
+- **插件用户数据目录**：`~/.gemini/after-you-left/`
+  - `config.json`：OneBot 连接模式（`ws-reverse` / `ws` / `hybrid`）、端口、白名单与仿真参数（注意：不要在公开对话或提交中回显 `accessToken` 或 `consoleToken` 明文）。
+  - `roles/`：自定义人格卡 Markdown。
+  - `cat-workspace/`：带 `PreToolUse` 安全守卫的隔离聊天工作区。
+  - `state/`：会话映射、黑话库、表情收藏与用量账本。
+- **默认反向 WebSocket 接入地址**：`ws://127.0.0.1:3120/onebot/v11/ws`（具体端口以 `config.json` 的 `consolePort` 为准）。
+
+## 3. 常见接入指引
+
+1. 点击 `[你离开后的世界](sidecar://after-you-left/cat_studio/)` 打开面板，切到 **「🔌 机器人接入」** 页。
+2. 选择对应的 OneBot v11 框架预设卡片（推荐 **NapCat · 反向 WebSocket**、**OpenQQ**、**SnowLuma** 或 **LLOneBot / Lagrange**）。
+3. 复制面板显示的反向 WebSocket 地址填入机器人框架的网络配置中，保存后在面板内一键勾选允许发言的群聊与管理员即可使用。
+
+## 4. 桌面客户端 ↔ QQ / B站 跨端共享记忆工具
+
+当用户在桌面客户端希望与 QQ / B站 共享记忆时，可直接调用 `after-you-left_onebot` 服务中的桌面专属工具：
+- `desktop_hakimi_memory_list`：查看全部跨端共享记忆（含 `owner` 主人私密层、`public` 公开日常层与 `group_fun` 群聊见闻）。
+- `desktop_hakimi_memory_add`：将主人的近况、偏好或约定同步写入共享记忆本（默认 `visibility: "owner"` 仅对主人 QQ 私聊与主人 B站私信互通，对公开群聊物理隐藏；设为 `"public"` 则群聊也可自然提及）。
+- `desktop_hakimi_memory_delete`：删除过时的共享记忆条目。

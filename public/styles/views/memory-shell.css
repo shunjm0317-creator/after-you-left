@@ -1,0 +1,99 @@
+/* Extracted from public/partials/06-cat-memory.html — Layered into @layer views */
+@layer views {
+/* ============================================================================
+ * Studio Daylight v2.2 · Memory Center Bento Harmonization (06-cat-memory)
+ * Unifies outer shell, header stat strip, star-map bezel & 4 sub-panel cards
+ * ============================================================================ */
+html body #section-memory-v3-center.mv3-ios-shell.ts-bento-card {
+  background: #FFFFFF !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ring-card) !important;
+  padding: 20px 22px 24px !important;
+}
+#section-memory-v3-center .mv3-cmd-bar {
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+#section-memory-v3-center .mv3-metric-strip.ts-recessed-tray {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+}
+#section-memory-v3-center .mv3-metric-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+}
+#section-memory-v3-center .mv3-star-frame-tray.ts-recessed-tray {
+  padding: 10px;
+  border-radius: 16px;
+}
+#section-memory-v3-center #mv3StarMapWrap.mv3-star-stage {
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px -18px rgba(15, 23, 42, 0.45);
+}
+#section-memory-v3-center .mv3-bento.ts-bento-card {
+  background: #FFFFFF !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ring-card) !important;
+  padding: 18px 20px !important;
+}
+#section-memory-v3-center .mv3-kpi-card {
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: #FFFFFF !important;
+  box-shadow: var(--ring-card) !important;
+}
+#section-memory-v3-center .mv3-vault-toolbar.ts-recessed-tray,
+#section-memory-v3-center .mv3-ledger-form.ts-recessed-tray,
+#section-memory-v3-center .mv3-recall-lab.ts-recessed-tray {
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#section-memory-v3-center .mv3-list.ts-recessed-tray {
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+}
+#section-memory-v3-center .mv3-list.ts-recessed-tray .mv3-row-card,
+#section-memory-v3-center .mv3-list.ts-recessed-tray .mv3-tl-card,
+#section-memory-v3-center .mv3-list.ts-recessed-tray .mv3-card-item {
+  background: #FFFFFF;
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+#section-memory-v3-center .mv3-list.ts-recessed-tray .mv3-empty {
+  background: var(--bg-canvas);
+  border-color: var(--border-control);
+}
+#section-memory-v3-center .mv3-people-sections.ts-recessed-tray {
+  padding: 12px;
+  border-radius: 12px;
+}
+#section-memory-v3-center .mv3-people-group-head {
+  background: #FFFFFF;
+  border: 1px solid var(--border-hairline);
+}
+#section-memory-v3-center .mv3-person-card {
+  border: 0;
+  box-shadow: var(--ring-card);
+}
+#section-memory-v3-center .mv3-person-card:hover {
+  box-shadow: var(--ring-card-hover);
+}
+}

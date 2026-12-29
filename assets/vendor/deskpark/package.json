@@ -1,0 +1,6 @@
+{
+  "name": "deskpark-runtime-bundle",
+  "private": true,
+  "type": "module",
+  "license": "MIT"
+}

@@ -1,0 +1,131 @@
+<div id="afterYouSubNavWrap" class="span-all" style="display:none" hidden aria-hidden="true">
+        <div class="v2-main-tabs" id="afterYouMainTabs" role="tablist" aria-label="离开之后的你功能分组">
+          <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-after-you-tab="voice"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>声音</button>
+          <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-after-you-tab="nai"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 4.6L18.5 9.4l-4.7 1.8L12 15.8l-1.8-4.6L5.5 9.4l4.7-1.8Z"/><path d="M18.5 16.5v4M16.5 18.5h4"/></svg>NAI 生图</button>
+          <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-after-you-tab="life"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.4"/><path d="M8 3.2v3.6M16 3.2v3.6M3.5 9.8h17M8 14h3M13 14h3"/></svg>生活</button>
+          <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-after-you-tab="watchdog"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6.2v5.3c0 4.6 3.2 8.7 7.5 9.8 4.3-1.1 7.5-5.2 7.5-9.8V6.2L12 3Z"/><path d="m9.2 12.2 2 2 3.8-4.2"/></svg>端口与守护</button>
+        </div>
+      </div>
+
+<section id="section-after-you-life" data-page="life" class="card span-all ts-bento-shell">
+        <!-- 顶部极简总开关细条 -->
+        <div class="ts-bento-card ay-life-topbar">
+          <div class="ay-life-topbar-copy">
+            <h2 class="ts-bento-title">生活日程与文字衣柜</h2>
+            <p class="ts-bento-sub">仅主人私聊生效（群聊零注入，自驱中心 v3 自动感知真实行程）；未排期默认在家，衣柜严格 6 标签。</p>
+          </div>
+          <div class="ay-life-topbar-actions">
+            <span class="ts-pill is-green" id="ayLifeStatusPill">加载中…</span>
+            <label class="inline-check-label u-inline-flex u-items-center u-gap-6 u-m-0 u-cursor-pointer">
+              <input type="checkbox" role="switch" id="ayLifeEnabled" checked>
+              <span class="meta">启用注入</span>
+            </label>
+            <button type="button" class="small" id="ayLifeRefreshBtn">刷新</button>
+          </div>
+        </div>
+
+        <!-- 蓝图 1:1 双栏独立纯白 Bento 卡片 -->
+        <div class="ts-grid-2">
+          <!-- 左卡：今日生活日程 -->
+          <div class="ts-bento-card">
+            <div class="ts-bento-head u-mb-10 u-nowrap">
+              <h2 class="ts-bento-title u-nowrap-text">今日生活日程</h2>
+              <button type="button" class="small primary u-shrink-0" id="ayLifeEvToggleDrawerBtn" data-ts-drawer-toggle="ayLifeEvDrawer" aria-expanded="false">+ 添加日程</button>
+            </div>
+            <div class="u-flex u-items-center u-justify-between u-gap-8 u-wrap u-mb-10">
+              <span class="ts-pill is-blue" id="ayLifeScheduleBadge">--</span>
+              <div class="ay-life-day-seg" role="group" aria-label="切换日程日期">
+                <button type="button" class="small primary active" id="ayLifeDayTodayBtn" aria-pressed="true">今天</button>
+                <button type="button" class="small" id="ayLifeDayTomorrowBtn" aria-pressed="false">明天</button>
+              </div>
+            </div>
+
+            <div class="ts-recessed-tray">
+              <div id="ayLifeTimeline" class="ts-timeline-list">
+                <div class="meta ay-life-empty">加载生活日程中…</div>
+              </div>
+            </div>
+
+            <div id="ayLifeEvDrawer" class="ts-drawer-panel" hidden>
+              <div class="row u-gap-8 u-wrap u-items-center u-m-0">
+                <input type="time" id="ayLifeEvStart" value="15:00" style="width:110px" aria-label="开始时间">
+                <span class="meta">~</span>
+                <input type="time" id="ayLifeEvEnd" value="18:00" style="width:110px" aria-label="结束时间">
+                <input class="u-flex-1 u-minw-170" type="text" id="ayLifeEvActivity" placeholder="日程内容（如：逛街买衣服）" aria-label="日程内容">
+              </div>
+              <div class="row u-gap-8 u-wrap u-items-center u-m-0">
+                <input class="u-flex-1" type="text" id="ayLifeEvLocation" placeholder="地点（选填）" style="min-width:130px" aria-label="日程地点">
+                <select class="u-flex-1 u-minw-160" id="ayLifeEvOutfit" aria-label="绑定衣柜衣服">
+                  <option value="">不绑定特定衣物</option>
+                </select>
+                <label class="apple-check-chip">
+                  <input type="checkbox" class="u-keep-checkbox u-w-auto" id="ayLifeEvIsOuting" checked>
+                  <span>出门</span>
+                </label>
+              </div>
+              <div class="row u-gap-8 u-wrap u-items-center u-m-0">
+                <input class="u-flex-1 u-minw-170" type="text" id="ayLifeEvNote" placeholder="备注（选填）" aria-label="日程备注">
+                <button type="button" class="small" id="ayLifeEvCancelEditBtn" hidden>取消编辑</button>
+                <button type="button" class="small primary" id="ayLifeEvSubmitBtn">添加日程</button>
+                <span class="meta" id="ayLifeEvMsg" role="status"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右卡：文字衣柜（6 标签） -->
+          <div class="ts-bento-card">
+            <div class="ts-bento-head u-mb-10 u-nowrap">
+              <div class="u-inline-flex u-items-center u-gap-8 u-minw-0 u-wrap">
+                <h2 class="ts-bento-title u-nowrap-text">文字衣柜</h2>
+                <span class="ts-pill is-purple" id="ayLifeWearLockPill">留白</span>
+              </div>
+              <button type="button" class="small primary u-shrink-0" id="ayLifeWdToggleDrawerBtn" data-ts-drawer-toggle="ayLifeWdDrawer" aria-expanded="false">+ 添置衣物</button>
+            </div>
+
+            <div class="ay-wear-strip">
+              <div class="ay-wear-strip-copy">
+                <strong>此刻穿着：</strong><span id="ayLifeCurrentWearText">加载中…</span>
+              </div>
+              <button type="button" class="small" id="ayLifeClearWearBtn" hidden>清空留白</button>
+            </div>
+
+            <div class="ay-tag-filter-bar" id="ayLifeTagFilterBar"></div>
+
+            <div class="ts-recessed-tray">
+              <div id="ayLifeWardrobeGrid" class="ts-wardrobe-grid">
+                <div class="meta ay-life-empty" style="grid-column:1/-1">加载衣柜中…</div>
+              </div>
+            </div>
+
+            <div id="ayLifeWdDrawer" class="ts-drawer-panel" hidden>
+              <div class="row u-gap-8 u-wrap u-items-center u-m-0">
+                <select id="ayLifeWdTag" style="width:105px" aria-label="衣柜标签">
+                  <option value="休闲">休闲</option>
+                  <option value="制服">制服</option>
+                  <option value="睡衣">睡衣</option>
+                  <option value="情趣">情趣</option>
+                  <option value="礼服">礼服</option>
+                  <option value="性感">性感</option>
+                </select>
+                <input class="u-flex-1 u-minw-170" type="text" id="ayLifeWdName" placeholder="衣服名称（必填，如：黑色修身OL套裙）" aria-label="衣服名称">
+              </div>
+              <div class="row u-gap-8 u-wrap u-items-center u-m-0">
+                <input class="u-flex-1 u-minw-180" type="text" id="ayLifeWdDesc" placeholder="中文细节描述（选填，聊天与香蕉用）" aria-label="中文细节描述">
+              </div>
+              <div class="row u-gap-8 u-wrap u-items-center u-m-0">
+                <input class="u-flex-1 u-minw-180" type="text" id="ayLifeWdNaiTags" placeholder="NAI 英文 Tag（选填，留空则发图时按中文描述自动直译）" aria-label="NAI 英文 Tag">
+                <button type="button" class="small" id="ayLifeWdCancelEditBtn" hidden>取消编辑</button>
+                <button type="button" class="small primary" id="ayLifeWdSubmitBtn">添加衣服</button>
+                <span class="meta" id="ayLifeWdMsg" role="status"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <details class="ts-details-bento">
+          <summary>预览主人私聊实际注入提示词</summary>
+          <div class="ts-details-body">
+            <pre class="u-text-12 u-m-0" id="ayLifePromptPreview" style="white-space:pre-wrap"></pre>
+          </div>
+        </details>
+      </section>

@@ -1,0 +1,604 @@
+@layer components {
+/* ============================================================================
+ * Studio Daylight v2.2 — Shared Bento Visual Grammar (public/styles/tessera-bento.css)
+ * 1:1 Design Primitives from after-you-left-studio-preview.html:
+ * BoardUI 3-Tier Surfaces · HeroUI 1px Rings · Bencho Recessed Trays ·
+ * beUI Pro Springs · Libraries.dev Voice Glow / Border Beam · Watermelon Controls
+ * ============================================================================ */
+
+html[data-theme="light"] {
+  --tone-blue-fg: #1D4ED8;
+  --tone-green-fg: #047857;
+  --tone-amber-fg: #B45309;
+  --tone-purple-fg: #6D28D9;
+  --tone-rose: #F43F5E;
+  --tone-rose-soft: #FFF1F2;
+  --tone-rose-fg: #BE123C;
+  --ring-inset: inset 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(15, 23, 42, 0.05);
+}
+
+/* ── 1. Bento Grid Layouts & Pure-White Ceramic Cards ── */
+.ts-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.ts-grid-2-asymm {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr);
+  gap: 16px;
+  align-items: start;
+}
+.ts-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.ts-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ts-bento-shell {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+.ts-bento-card {
+  position: relative;
+  background: var(--bg-canvas);
+  border: 0;
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: var(--ring-card);
+  min-width: 0;
+  transition: box-shadow 200ms var(--ease-soft), transform 220ms var(--ease-spring);
+}
+.ts-bento-card.is-interactive { cursor: pointer; }
+.ts-bento-card.is-interactive:hover {
+  box-shadow: var(--ring-card-hover);
+  transform: translateY(-2px);
+}
+.ts-bento-card.is-interactive:active { transform: translateY(0) scale(0.992); }
+
+.ts-bento-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.ts-bento-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ts-bento-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ts-bento-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* ── 2. Bencho Nested Recessed Tray & Inset Setting Rows ── */
+.ts-recessed-tray {
+  padding: 11px;
+  border-radius: 12px;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+}
+
+.ts-inset-list {
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+}
+.ts-inset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-top: 1px solid var(--border-hairline);
+  transition: background-color 140ms ease;
+}
+.ts-inset-row:first-child { border-top: 0; }
+.ts-inset-row:hover { background: var(--bg-hover, #F8F9FB); }
+.ts-inset-row-meta {
+  min-width: 0;
+  flex: 1;
+}
+.ts-inset-row-meta > strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+.ts-inset-row-meta > strong span {
+  display: inline;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  margin: 0;
+}
+.ts-inset-row-meta > span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.45;
+}
+.ts-bento-card select,
+.ts-recessed-tray select {
+  padding-right: 30px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ── 3. Semantic Soft Pills ── */
+.ts-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ts-pill.is-green { background: var(--tone-green-soft, #ECFDF5); color: var(--tone-green-fg, #047857); }
+.ts-pill.is-blue { background: var(--tone-blue-soft, #EFF6FF); color: var(--tone-blue-fg, #1D4ED8); }
+.ts-pill.is-purple { background: var(--tone-purple-soft, #F5F3FF); color: var(--tone-purple-fg, #6D28D9); }
+.ts-pill.is-amber { background: var(--tone-amber-soft, #FFFBEB); color: var(--tone-amber-fg, #B45309); }
+.ts-pill.is-rose { background: var(--tone-rose-soft, #FFF1F2); color: var(--tone-rose-fg, #BE123C); }
+.ts-pill.is-neutral { background: var(--bg-recessed, #F2F4F7); color: var(--text-secondary, #475569); }
+
+/* ── 4. Collapsible Bento Drawer (for + 添加日程 / + 添置衣物 / 高级配置) ── */
+.ts-drawer-panel {
+  margin-top: 12px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ts-drawer-panel[hidden] { display: none !important; }
+
+.ts-details-bento {
+  margin-top: 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+  overflow: hidden;
+}
+.ts-details-bento > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  list-style: none;
+  user-select: none;
+  transition: background-color 140ms ease;
+}
+.ts-details-bento > summary::-webkit-details-marker { display: none; }
+.ts-details-bento > summary:hover { background: var(--bg-hover, #F8F9FB); }
+.ts-details-bento > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 1.8px solid var(--text-muted);
+  border-bottom: 1.8px solid var(--text-muted);
+  transform: rotate(45deg);
+  transition: transform 200ms var(--ease-spring);
+  flex-shrink: 0;
+}
+.ts-details-bento[open] > summary::after { transform: rotate(225deg); }
+.ts-details-bento > .ts-details-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-subtle, #FAFAFC);
+}
+
+/* ── 5. Model Studio 2-Col Tile Grid + Top-Right Scope Dropdown ── */
+.ts-scope-select {
+  height: 30px;
+  padding: 0 28px 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-control);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 550;
+  max-width: 210px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.ts-scope-select:hover { border-color: var(--border-strong); }
+
+.ts-model-group-label {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-muted);
+  margin: 0 0 8px 4px;
+}
+.ts-model-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ts-model-tile {
+  position: relative;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 150ms ease, box-shadow 180ms ease, transform 200ms var(--ease-spring);
+}
+.ts-model-tile:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1.5px);
+  box-shadow: 0 8px 18px -10px rgba(15, 23, 42, 0.16);
+}
+.ts-model-tile:active { transform: scale(0.985); }
+.ts-model-tile.is-selected,
+.ts-model-tile.active {
+  border-color: var(--ln-border-selected);
+  box-shadow: 0 0 0 1px #111827, 0 8px 18px -10px rgba(15, 23, 42, 0.22);
+}
+.ts-model-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ts-model-tile-name {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-primary);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-model-tile-desc {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.ts-model-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--btn-primary-bg);
+  color: #FFFFFF;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ts-model-tile.is-selected .ts-model-check,
+.ts-model-tile.active .ts-model-check { display: inline-flex; }
+
+/* ── 6. Life Timeline & 6-Tag Bento Wardrobe ── */
+.ts-timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ts-tl-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  transition: border-color 140ms ease, box-shadow 180ms ease;
+}
+.ts-tl-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.ts-tl-item:hover {
+  border-color: var(--border-control);
+  box-shadow: 0 4px 12px -8px rgba(15, 23, 42, 0.14);
+}
+.ts-tl-item.is-now {
+  border-color: rgba(59, 130, 246, 0.36);
+  background: linear-gradient(90deg, var(--tone-blue-soft) 0%, var(--bg-canvas) 62%);
+}
+.ts-tl-time {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ts-tl-item.is-now .ts-tl-time { color: var(--tone-blue-fg, #1D4ED8); }
+.ts-tl-body { min-width: 0; width: 100%; }
+.ts-tl-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Doctor Score Bar & Horizontal Report Rows */
+.ts-doc-score-bar {
+  width: 100%;
+  height: 8px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+.ts-doc-score-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--tone-green, #10B981);
+  transition: width 360ms var(--ease-spring);
+}
+.ts-doc-score-fill.is-warn { background: var(--tone-amber, #F59E0B); }
+.ts-doc-score-fill.is-fail { background: var(--tone-red, #EF4444); }
+.ts-doc-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px;
+  padding: 12px 14px !important;
+  background: var(--bg-canvas);
+}
+.ts-doc-row-copy {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ts-doc-row-copy > strong {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--text-primary);
+}
+.ts-doc-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ts-wardrobe-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ts-outfit-card {
+  padding: 13px;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 200ms var(--ease-spring), border-color 150ms ease, box-shadow 180ms ease;
+}
+.ts-outfit-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: 0 8px 18px -10px rgba(15, 23, 42, 0.14);
+}
+.ts-outfit-card.is-worn {
+  border-color: var(--tone-purple, #7C3AED);
+  background: linear-gradient(180deg, var(--tone-purple-soft) 0%, var(--bg-canvas) 100%);
+  box-shadow: 0 0 0 1px rgba(124, 58, 237, 0.28), 0 8px 18px -10px rgba(124, 58, 237, 0.22);
+}
+
+/* ── 7. Libraries.dev Voice Glow Stage, EQ Bars & Vinyl ── */
+.ts-voice-stage {
+  position: relative;
+  overflow: hidden;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--bg-canvas);
+  box-shadow: var(--ring-card);
+}
+.ts-voice-stage > .ts-voice-stage-inner {
+  position: relative;
+  z-index: 1;
+}
+.ts-eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.ts-eq-bar {
+  width: 3px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #8B5CF6 0%, #3B82F6 100%);
+  transition: height 160ms ease;
+}
+.is-voice-glow-active .ts-eq-bar,
+.is-speaking .ts-eq-bar {
+  animation: tsEqBounce 720ms ease-in-out infinite alternate;
+}
+.is-voice-glow-active .ts-eq-bar:nth-child(2),
+.is-speaking .ts-eq-bar:nth-child(2) { animation-delay: 110ms; }
+.is-voice-glow-active .ts-eq-bar:nth-child(3),
+.is-speaking .ts-eq-bar:nth-child(3) { animation-delay: 240ms; }
+.is-voice-glow-active .ts-eq-bar:nth-child(4),
+.is-speaking .ts-eq-bar:nth-child(4) { animation-delay: 60ms; }
+.is-voice-glow-active .ts-eq-bar:nth-child(5),
+.is-speaking .ts-eq-bar:nth-child(5) { animation-delay: 190ms; }
+.is-voice-glow-active .ts-eq-bar:nth-child(6),
+.is-speaking .ts-eq-bar:nth-child(6) { animation-delay: 310ms; }
+.is-voice-glow-active .ts-eq-bar:nth-child(7),
+.is-speaking .ts-eq-bar:nth-child(7) { animation-delay: 140ms; }
+@keyframes tsEqBounce {
+  0% { height: 5px; }
+  50% { height: 22px; }
+  100% { height: 10px; }
+}
+
+/* ── 8. Watermelon Copy-Confirm Zero-Layout-Shift Button ── */
+.ts-copy-btn {
+  min-width: 82px;
+  justify-content: center;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms var(--ease-spring);
+}
+.ts-copy-btn.is-copied {
+  background: var(--tone-green-soft, #ECFDF5) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+  color: var(--tone-green-fg, #047857) !important;
+}
+
+/* ── 9. Telemetry Mini Tile inside Recessed Tray ── */
+.ts-mini-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ts-mini-stat {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-canvas);
+  box-shadow: var(--ring-card);
+  min-width: 0;
+}
+.ts-mini-stat-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.ts-mini-stat-val {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 680;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* ── 10. Upgrade Legacy Native Checkboxes inside Bento Setting Lists to Watermelon Switches ── */
+.ts-bento-card .setting-row-ctrl > input[type="checkbox"]:not(.u-keep-checkbox),
+.ts-inset-row > input[type="checkbox"]:not(.u-keep-checkbox) {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 23px !important;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--ln-switch-off-bg) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.11);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 220ms ease;
+}
+.ts-bento-card .setting-row-ctrl > input[type="checkbox"]:not(.u-keep-checkbox)::after,
+.ts-inset-row > input[type="checkbox"]:not(.u-keep-checkbox)::after {
+  content: "";
+  position: absolute;
+  top: 2.5px;
+  left: 2.5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+  transition: transform 280ms var(--ease-spring), width 180ms ease;
+}
+.ts-bento-card .setting-row-ctrl > input[type="checkbox"]:not(.u-keep-checkbox):checked,
+.ts-inset-row > input[type="checkbox"]:not(.u-keep-checkbox):checked {
+  background: var(--ln-switch-on-bg) !important;
+}
+.ts-bento-card .setting-row-ctrl > input[type="checkbox"]:not(.u-keep-checkbox):checked::after,
+.ts-inset-row > input[type="checkbox"]:not(.u-keep-checkbox):checked::after {
+  transform: translateX(17px);
+}
+.ts-bento-card .setting-row-ctrl > input[type="checkbox"]:not(.u-keep-checkbox):active::after,
+.ts-inset-row > input[type="checkbox"]:not(.u-keep-checkbox):active::after {
+  width: 22px;
+}
+.ts-bento-card .setting-row-ctrl > input[type="checkbox"]:not(.u-keep-checkbox):checked:active::after,
+.ts-inset-row > input[type="checkbox"]:not(.u-keep-checkbox):checked:active::after {
+  transform: translateX(13px);
+  width: 22px;
+}
+
+/* ── 11. Responsive Fallbacks ── */
+@media (max-width: 1099px) {
+  .ts-grid-2,
+  .ts-grid-2-asymm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .ts-model-grid,
+  .ts-wardrobe-grid,
+  .ts-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-voice-glow-active .ts-eq-bar,
+  .is-speaking .ts-eq-bar {
+    animation: none !important;
+  }
+}
+}

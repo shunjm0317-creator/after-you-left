@@ -1,0 +1,231 @@
+@property --beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@layer tokens {
+/* ============================================================================
+ * Tessera Daylight Design Tokens (public/styles/tessera-tokens.css)
+ * Phase A: 一期 100% 专注浅色晴空极简（Daylight）极致还原；
+ *          二期 Phase E 将在预留的 [data-theme="dark"] 槽位无痛补齐 Nightfall。
+ * ============================================================================ */
+
+:root,
+html[data-design="tessera-daylight"],
+html[data-theme="light"] {
+  /* ── 字体栈（零外部 CDN，原生光学清晰度） ── */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, "PingFang SC", Consolas, "Liberation Mono", monospace;
+
+  /* ── Studio Daylight 三层表面与底色（BoardUI + HeroUI Pro） ── */
+  --bg-canvas: #FFFFFF;
+  --bg-workspace: #F6F7F9;
+  --bg-subtle: #F8F9FB;
+  --bg-recessed: #F2F4F7;
+  --bg-rail: #FAFAFC;
+  --bg-muted: #EFF1F5;
+  --bg-search: #F3F5F8;
+  --bg-hover: #F8F9FB;
+
+  /* ── 1px Structural Ring 与发丝边框阶梯 ── */
+  --border-hairline: rgba(15, 23, 42, 0.075);
+  --border-control: rgba(15, 23, 42, 0.115);
+  --border-strong: rgba(15, 23, 42, 0.19);
+  --ring-card: 0 0 0 1px rgba(15, 23, 42, 0.065), 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --ring-card-hover: 0 0 0 1px rgba(15, 23, 42, 0.10), 0 10px 26px -12px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 1);
+  --ring-inset: inset 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(15, 23, 42, 0.05);
+
+  /* ── 弹簧物理动效曲线（beUI Pro / Watermelon UI） ── */
+  --ease-spring: cubic-bezier(0.34, 1.38, 0.64, 1);
+  --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ── 文字阶梯 ── */
+  --text-primary: #111827;
+  --text-secondary: #4B5563;
+  --text-muted: #6B7280;
+  --text-faint: #9CA3AF;
+
+  /* ── 主按钮（深炭黑实心） ── */
+  --btn-primary-bg: #111827;
+  --btn-primary-hover: #1F2937;
+  --btn-primary-fg: #FFFFFF;
+
+  /* ── 10% 克制语义色（主色 + 柔底） ── */
+  --tone-blue: #3B82F6;
+  --tone-blue-soft: #EFF6FF;
+  --tone-green: #22C55E;
+  --tone-green-soft: #ECFDF3;
+  --tone-amber: #F59E0B;
+  --tone-amber-soft: #FFF7ED;
+  --tone-purple: #8B5CF6;
+  --tone-purple-soft: #F5F3FF;
+  --tone-red: #EF4444;
+  --tone-red-soft: #FEF2F2;
+  --tone-neutral: #6B7280;
+  --tone-neutral-soft: #F3F4F6;
+
+  /* ── 轻影阶梯 ── */
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-sm: 0 2px 6px rgba(16, 24, 40, 0.06);
+  --shadow-pop: 0 12px 32px rgba(16, 24, 40, 0.12);
+
+  /* ── 右侧角色实时档案栏标志性柔彩弥散 ── */
+  --mesh-banner:
+    radial-gradient(120% 110% at 12% 18%, rgba(249, 168, 212, 0.78) 0%, rgba(249, 168, 212, 0) 58%),
+    radial-gradient(95% 115% at 52% 12%, rgba(196, 181, 253, 0.72) 0%, rgba(196, 181, 253, 0) 60%),
+    radial-gradient(110% 120% at 88% 22%, rgba(147, 197, 253, 0.80) 0%, rgba(147, 197, 253, 0) 58%),
+    radial-gradient(90% 90% at 64% 92%, rgba(253, 230, 138, 0.62) 0%, rgba(253, 230, 138, 0) 58%),
+    linear-gradient(135deg, #FDF2F8 0%, #EEF2FF 52%, #EFF6FF 100%);
+
+  --mesh-ai-card:
+    radial-gradient(125% 120% at 100% 0%, rgba(129, 140, 248, 0.22) 0%, rgba(196, 181, 253, 0.20) 34%, rgba(147, 197, 253, 0.14) 58%, rgba(255, 255, 255, 0) 82%),
+    #FFFFFF;
+
+  --grad-progress: linear-gradient(90deg, #F472B6 0%, #8B5CF6 52%, #3B82F6 100%);
+
+  /* ── 4/8pt 空间与壳层尺寸 ── */
+/* ── 全局呼吸感与留白密度旋钮（未来调整排版松紧只改此处） ── */
+  --density-scale: 1;
+  --canvas-max-w: 1280px;
+  --canvas-pad-x: calc(24px * var(--density-scale));
+  --canvas-pad-y: calc(20px * var(--density-scale));
+  --section-gap: calc(16px * var(--density-scale));
+  --card-pad-y: calc(16px * var(--density-scale));
+  --card-pad-x: calc(20px * var(--density-scale));
+  --bento-gap: calc(16px * var(--density-scale));
+
+  --ts-topbar-h: 52px;
+  --ts-rail-w: 56px;
+  --ts-sidebar-w: 228px;
+  --ts-companion-w: 296px;
+  --ts-space-1: 4px;
+  --ts-space-2: 8px;
+  --ts-space-3: 12px;
+  --ts-space-4: 16px;
+  --ts-space-5: 20px;
+  --ts-space-6: 24px;
+  --ts-space-7: 28px;
+  --ts-space-8: 36px;
+
+  /* ── 圆角阶梯 ── */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* ── Z-Index 阶梯（禁止 9999 乱飞） ── */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-rail: 30;
+  --z-drawer: 40;
+  --z-modal: 50;
+
+  /* ── 兼容映射 base.css 旧变量（未迁移页面立即继承 Daylight 纯白发丝质感） ── */
+  --bg: var(--bg-canvas);
+  --surface: var(--bg-canvas);
+  --surface-subtle: var(--bg-subtle);
+  --surface-sunken: var(--bg-subtle);
+  --surface-hover: var(--bg-hover);
+  --surface-chip: var(--bg-muted);
+  --surface-chip-strong: #E5E7EB;
+  --surface-open: var(--bg-subtle);
+  --card: var(--bg-canvas);
+  --topbar-bg: var(--bg-canvas);
+  --save-bar-bg: rgba(255, 255, 255, 0.96);
+  --modal-bg: var(--bg-canvas);
+  --overlay: rgba(17, 24, 39, 0.34);
+
+  --card-border: var(--border-hairline);
+  --border: var(--border-hairline);
+  --border-input: var(--border-control);
+  --border-chip: var(--border-hairline);
+  --border-strong: var(--border-strong);
+  --border-dashed: var(--border-control);
+  --border-subtle: var(--border-hairline);
+
+  --text: var(--text-primary);
+  --text-strong: var(--text-primary);
+  --text-input: var(--text-primary);
+  --text-secondary: var(--text-secondary);
+  --label: var(--text-secondary);
+  --muted: var(--text-muted);
+  --muted-soft: var(--text-faint);
+  --placeholder: var(--text-faint);
+  --icon: var(--text-secondary);
+  --eyebrow: var(--tone-blue);
+  --code-fg: #374151;
+  --code-fg-strong: var(--text-primary);
+  --pre-fg: var(--text-secondary);
+
+  --accent: var(--btn-primary-bg);
+  --accent-hover: var(--btn-primary-hover);
+  --accent-border: var(--btn-primary-bg);
+  --accent-soft-bg: var(--tone-blue-soft);
+  --accent-soft-bg-active: #DBEAFE;
+  --accent-soft-fg: #1D4ED8;
+  --accent-soft-fg-muted: #2563EB;
+  --accent-border-soft: #BFDBFE;
+  --accent-border-soft-hover: #93C5FD;
+  --accent-border-active: var(--tone-blue);
+  --accent-border-hover: #60A5FA;
+  --accent-border-focus: var(--tone-blue);
+  --accent-ring: rgba(59, 130, 246, 0.16);
+
+  --ok: #15803D;
+  --err: #B91C1C;
+  --danger: var(--tone-red-soft);
+  --danger-border: #FECACA;
+  --danger-hover-bg: #FEE2E2;
+  --warn-bg: var(--tone-amber-soft);
+  --warn-border: #FDE68A;
+  --warn-fg: #B45309;
+  --warn-fg-strong: #92400E;
+
+  --pill-blue-bg: var(--tone-blue-soft);
+  --pill-blue-fg: #1D4ED8;
+  --pill-green-bg: var(--tone-green-soft);
+  --pill-green-fg: #15803D;
+  --pill-red-bg: var(--tone-red-soft);
+  --pill-red-fg: #B91C1C;
+
+  --dot-idle: #9CA3AF;
+  --dot-offline: #9CA3AF;
+  --focus-ring: var(--tone-blue);
+  --focus-ring-modal: var(--tone-blue);
+  --toast-bg: #111827;
+  --toast-fg: #FFFFFF;
+
+  --shadow-card: var(--shadow-xs);
+  --shadow-md: var(--shadow-sm);
+  --shadow-modal: var(--shadow-pop);
+  --shadow-log: var(--shadow-sm);
+
+  --radius: var(--radius-md);
+  --log-bg: var(--bg-subtle);
+  --log-fg: var(--text-secondary);
+  --log-border: var(--border-hairline);
+
+  /* 覆盖旧布局密度令牌，保证全站统一 4/8pt 紧凑呼吸感 */
+  --layout-card-pad: 16px 20px;
+  --layout-card-pad-sm: 12px 14px;
+  --layout-card-pad-compact: 12px 16px;
+  --layout-grid-gap: 16px;
+  --layout-row-pad: 10px 14px;
+  --layout-row-gap: 12px;
+  --layout-switch-row-gap: 14px;
+  --layout-callout-pad: 10px 14px;
+  --z-seg-thumb: 0;
+  --z-seg-item: 2;
+  --z-bottom-dock: var(--z-sticky);
+
+  color-scheme: light;
+}
+
+/* ============================================================================
+ * Phase E Placeholder — [data-theme="dark"] (Nightfall)
+ * 预留槽位：二期在此处挂接深色语义变量表，一期暂不启用。
+ * ============================================================================ */
+}

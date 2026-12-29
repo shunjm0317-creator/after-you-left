@@ -1,0 +1,287 @@
+/* Extracted from public/partials/07d-game-center.html — Layered into @layer views */
+@layer views {
+/* ============================================================================
+ * Game Center — Studio Daylight v2.2 Bento Upgrade
+ * Strictly scoped to #section-game-center.
+ * ============================================================================ */
+
+#section-game-center[hidden],
+#section-game-center [hidden] {
+  display: none !important;
+}
+
+#section-game-center.ts-bento-card {
+  background: var(--bg-canvas);
+  border: 0;
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: var(--ring-card);
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+#section-game-center .card-head-unified {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+#section-game-center .card-head-unified h2 {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+#section-game-center .meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+#section-game-center .pill {
+  font-variant-numeric: tabular-nums;
+}
+
+#section-game-center .pill.b {
+  background: var(--tone-blue-soft);
+  color: var(--tone-blue-fg, #1D4ED8);
+}
+
+#section-game-center code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-muted);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
+}
+
+#section-game-center .ac-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+/* ── Watermelon Elastic Toggle Switch (.v2-switch) ── */
+#section-game-center .v2-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 40px;
+  height: 23px;
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+#section-game-center .v2-switch > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+#section-game-center .v2-switch > span {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 23px;
+  border-radius: var(--radius-pill);
+  background: var(--ln-switch-off-bg);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.11);
+  transition: background-color 220ms ease;
+}
+#section-game-center .v2-switch > span::after {
+  content: "";
+  position: absolute;
+  top: 2.5px;
+  left: 2.5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22);
+  transition: transform 280ms var(--ease-spring), width 180ms ease;
+}
+#section-game-center .v2-switch > input:checked + span {
+  background: var(--ln-switch-on-bg);
+}
+#section-game-center .v2-switch > input:checked + span::after {
+  transform: translateX(17px);
+}
+#section-game-center .v2-switch:active > span::after {
+  width: 22px;
+}
+#section-game-center .v2-switch > input:checked:active + span::after {
+  transform: translateX(13px);
+  width: 22px;
+}
+#section-game-center .v2-switch > input:focus-visible + span {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* ── Status Notice ── */
+#section-game-center #gcStatusMsg {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+/* ── Flat Underline Tabs (#gamesMainTabs) ── */
+#section-game-center #gamesMainTabs {
+  margin: 10px 0 16px;
+  gap: 22px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+#section-game-center #gamesMainTabs .v2-main-tab {
+  height: 38px;
+  font-size: 13px;
+}
+
+/* ── Telemetry Hero Strip & Ceramic Bento Tiles ── */
+#section-game-center .ac-hero-metrics {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-top: 0;
+}
+#section-game-center .ac-mini-card {
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--bg-canvas);
+  box-shadow: var(--ring-card);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+#section-game-center .ac-mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+#section-game-center .ac-mini-val {
+  font-weight: 650;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+#section-game-center .gc-origin-copy-btn {
+  height: 22px;
+  min-width: 66px;
+  padding: 0 8px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+
+/* ── Panels (Lobby, Tables, Media, AI Guardrails, History) ── */
+#section-game-center .gc-panel {
+  margin-top: 16px;
+  min-width: 0;
+}
+#section-game-center #gcCatalogGrid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(265px, 100%), 1fr)) !important;
+  gap: 12px !important;
+}
+#section-game-center #gcCatalogGrid > .ac-mini-card {
+  transition: transform 200ms var(--ease-spring), box-shadow 180ms ease;
+}
+#section-game-center #gcCatalogGrid > .ac-mini-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ring-card-hover);
+}
+#section-game-center #gcRoomsList > .ac-mini-card {
+  background: var(--bg-canvas);
+  border: 0;
+  border-radius: 14px;
+  box-shadow: var(--ring-card);
+}
+#section-game-center #gcRoomsList button:is([data-gc-copy-invite], [data-gc-copy-guest], [data-gc-copy-link]) {
+  min-width: 82px;
+  justify-content: center;
+}
+#section-game-center .gc-avatar-ring {
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+}
+
+#section-game-center :is(#gcGuardChecklist, #gcHourlyRatioText, #gcHistoryList) {
+  font-variant-numeric: tabular-nums;
+}
+#section-game-center #gcDiagLog {
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--bg-recessed, #F2F4F7);
+  box-shadow: var(--ring-inset);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  line-height: 1.55;
+  opacity: 1 !important;
+}
+
+#section-game-center :is(button, summary, a):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1020px) {
+  #section-game-center .ac-hero-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 860px) {
+  #section-game-center.ts-bento-card {
+    padding: 16px;
+  }
+  #section-game-center #gcPanelMedia .ts-grid-2,
+  #section-game-center #gcPanelAi .ts-grid-2,
+  #section-game-center #gcPanelHistory .ts-grid-2 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  #section-game-center .ac-hero-metrics,
+  #section-game-center #gcCatalogGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #section-game-center #gcQqTargetId {
+    width: 100% !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #section-game-center * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+}

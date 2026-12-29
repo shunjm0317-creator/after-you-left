@@ -1,0 +1,486 @@
+<div class="page-jump-nav v2-main-tabs span-all" id="memoryJumpNav" data-page="memory" role="tablist" aria-label="长期记忆功能分组" style="display:none" hidden>
+  <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-jump-target="section-memory-v3-center">记忆中心</button>
+</div>
+
+<section id="section-memory-v3-center" data-page="memory" class="card ts-bento-card span-all mv3-ios-shell">
+  <!-- 顶部 Studio Daylight 指挥栏 -->
+  <header class="mv3-cmd-bar">
+    <div class="mv3-cmd-brand">
+      <div class="mv3-cmd-emblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l1.9 5.3L19 10.2l-5.1 1.9L12 17.4l-1.9-5.3L5 10.2l5.1-1.9L12 3z"/>
+          <path d="M19 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/>
+        </svg>
+      </div>
+      <div class="mv3-cmd-title-group">
+        <div class="mv3-cmd-title-row">
+          <h2 class="mv3-cmd-title">记忆中心</h2>
+          <span class="mv3-ver-tag">MEMORY V3</span>
+        </div>
+        <span class="mv3-cmd-sub">纯文本真源 · 三路混合检索 · 跨窗不断片</span>
+      </div>
+    </div>
+
+    <div class="mv3-cmd-right">
+      <div class="mv3-metric-strip ts-recessed-tray" aria-label="记忆库概览计数">
+        <span class="mv3-metric-chip" id="mv3StatCards"><span class="mv3-metric-dot" style="background:#3B82F6" aria-hidden="true"></span>卡片 0</span>
+        <span class="mv3-metric-chip" id="mv3StatHot"><span class="mv3-metric-dot" style="background:#F43F5E" aria-hidden="true"></span>热区 0</span>
+        <span class="mv3-metric-chip" id="mv3StatEdges"><span class="mv3-metric-dot" style="background:#10B981" aria-hidden="true"></span>关联 0</span>
+      </div>
+      <div class="mv3-cmd-actions-right">
+        <button type="button" class="mv3-circ-pill" id="mv3CircGuardPill" title="动态作息引擎已移至「自驱中心 → 统一作息与防打扰」，点击直达">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span id="mv3CircGuardText">作息引擎</span>
+        </button>
+        <button type="button" class="mv3-btn" id="mv3RunDistillBtn" title="立即执行 0-LLM Auto-Dream 记忆整理">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+          <span>立即整理</span>
+        </button>
+        <button type="button" class="mv3-btn is-primary" id="mv3RefreshBtn" title="刷新记忆中心全部数据">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          <span>刷新</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 记忆中心平直下划线二级切换栏 -->
+  <div class="v2-main-tabs ts-subtabs" id="memMainTabs" role="tablist" aria-label="记忆中心功能分组">
+    <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-mv3-tab="starmap">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/><path d="M4 11.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/></svg>
+      记忆档案
+    </button>
+    <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-mv3-tab="today">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.8l3.2 2"/></svg>
+      今日记忆
+    </button>
+    <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-mv3-tab="longterm">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      长期与 L0
+    </button>
+    <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-mv3-tab="people">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      人物与账本
+    </button>
+    <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-mv3-tab="ops">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M3 12h3m12 0h3M4.9 19.1 7 17m10-10 2.1-2.1"/><circle cx="12" cy="12" r="4"/></svg>
+      诊断与运维
+    </button>
+  </div>
+
+  <!-- ═══ 面板 1：Linear 线性记忆档案库（分组列表 + 右侧实时检视） ═══ -->
+  <div class="mv3-panel" id="mv3PanelStarmap" data-mv3-panel="starmap">
+    <div class="ln-mem-toolbar">
+      <div class="ln-mem-tier-bar" id="lnMemTierBar" role="tablist" aria-label="按记忆层级筛选">
+        <button type="button" class="ln-mem-tier-btn is-active" data-ln-mem-tier=""><span>全部</span><span class="ln-mem-tier-cnt">0</span></button>
+        <button type="button" class="ln-mem-tier-btn" data-ln-mem-tier="L0"><span class="ln-mem-dot is-gold"></span><span>L0 核心</span><span class="ln-mem-tier-cnt">0</span></button>
+        <button type="button" class="ln-mem-tier-btn" data-ln-mem-tier="HOT"><span class="ln-mem-dot is-rose"></span><span>今日</span><span class="ln-mem-tier-cnt">0</span></button>
+        <button type="button" class="ln-mem-tier-btn" data-ln-mem-tier="L1"><span class="ln-mem-dot is-blue"></span><span>L1 活跃</span><span class="ln-mem-tier-cnt">0</span></button>
+        <button type="button" class="ln-mem-tier-btn" data-ln-mem-tier="L2"><span class="ln-mem-dot is-mint"></span><span>L2 沉淀</span><span class="ln-mem-tier-cnt">0</span></button>
+        <button type="button" class="ln-mem-tier-btn" data-ln-mem-tier="dormant"><span class="ln-mem-dot is-muted"></span><span>沉睡</span><span class="ln-mem-tier-cnt">0</span></button>
+      </div>
+
+      <div class="ln-mem-tools-right">
+        <select id="lnMemScopeSelect" class="u-w-auto" style="min-width:132px" aria-label="筛选记忆作用域">
+          <option value="all">全部作用域</option>
+          <option value="owner_private">主人私聊</option>
+        </select>
+        <div class="ln-mem-search-box">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="text" id="lnMemSearch" placeholder="检索记忆…" autocomplete="off" aria-label="检索记忆档案" />
+          <button type="button" class="ln-mem-search-clear" id="lnMemSearchClear" hidden aria-label="清空检索">
+            <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+          <span class="ln-mem-search-kbd" aria-hidden="true">/</span>
+        </div>
+        <button type="button" class="small primary" id="lnMemQuickAddBtn">
+          <svg class="lg-sf-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>写入记忆</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="ln-mem-workspace">
+      <div class="ln-mem-list-pane" id="lnMemGroupList" role="listbox" aria-label="分层记忆档案列表"></div>
+      <aside class="ln-mem-inspector-pane" id="lnMemInspector" aria-label="记忆详情检视"></aside>
+    </div>
+  </div>
+
+  <!-- ═══ 面板 2：今日记忆（KPI 摘要 + 晴空时间轴 + 可编辑热区转正 + 猫猫手账工坊） ═══ -->
+  <div class="mv3-panel" id="mv3PanelToday" data-mv3-panel="today" hidden>
+    <div class="mv3-kpi-row" id="mv3TodayKpis"></div>
+
+    <div class="mv3-today-grid">
+      <div class="mv3-bento ts-bento-card">
+        <div class="mv3-bento-head">
+          <div class="mv3-bento-title">
+            <div class="mv3-bento-title-row">
+              <h3>今日滚动记忆线</h3>
+              <span class="mv3-badge is-sky" id="mv3TimelineCount">0 条要点</span>
+            </div>
+            <span class="mv3-bento-sub">实时沉淀今日私聊、群聊镜像与跨端动态，支持单条直接收录为 L1 长期记忆。</span>
+          </div>
+          <div class="mv3-bento-tools">
+            <div class="mv3-ios-seg" id="mv3TimelineRoleSeg" role="tablist" aria-label="按说话人筛选">
+              <button type="button" class="mv3-ios-seg-btn is-active" data-mv3-tl-role="all">全部</button>
+              <button type="button" class="mv3-ios-seg-btn" data-mv3-tl-role="owner">主人</button>
+              <button type="button" class="mv3-ios-seg-btn" data-mv3-tl-role="self">猫猫</button>
+              <button type="button" class="mv3-ios-seg-btn" data-mv3-tl-role="peer">群聊/动态</button>
+            </div>
+            <button type="button" class="mv3-btn is-sm" id="mv3TimelineOrderBtn" title="切换时间顺序">最新优先</button>
+            <div class="mv3-ios-search">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input type="text" id="mv3TimelineSearchInput" placeholder="搜索时间、说话人或内容…" autocomplete="off" aria-label="搜索今日滚动记忆线" />
+              <button type="button" class="mv3-ios-search-clear" id="mv3TimelineSearchClear" hidden aria-label="清空搜索">
+                <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="mv3TodayTimelineList" class="mv3-timeline-rail mv3-list ts-recessed-tray"></div>
+      </div>
+
+      <div class="mv3-today-side">
+        <div class="mv3-bento ts-bento-card">
+          <div class="mv3-bento-head">
+            <div class="mv3-bento-title">
+              <div class="mv3-bento-title-row">
+                <h3>今日热区切片</h3>
+                <span class="mv3-badge is-rose" id="mv3HotChunksCount">0 块</span>
+              </div>
+              <span class="mv3-bento-sub">0-Token 实时召回段落，支持展开原文或编辑标题标签后转正 L1。</span>
+            </div>
+          </div>
+          <div id="mv3HotChunksList" class="mv3-list ts-recessed-tray" style="max-height:260px"></div>
+        </div>
+
+        <div class="mv3-bento ts-bento-card">
+          <div class="mv3-bento-head">
+            <div class="mv3-bento-title">
+              <div class="mv3-bento-title-row">
+                <h3>猫猫手账与周结</h3>
+                <span class="mv3-badge is-violet" id="mv3DiariesCount">0 篇</span>
+              </div>
+              <span class="mv3-bento-sub">支持自动提炼、手动撰写或点开任意旧手账微调情绪与小决定。</span>
+            </div>
+            <div class="mv3-bento-tools">
+              <button type="button" class="mv3-btn is-sm is-gold" id="mv3NewDiaryBtn">写手账</button>
+              <button type="button" class="mv3-btn is-sm" id="mv3GenDiaryBtn">今日日记</button>
+              <button type="button" class="mv3-btn is-sm is-primary" id="mv3GenWeeklyBtn">本周周结</button>
+            </div>
+          </div>
+          <div id="mv3DiariesList" class="mv3-list ts-recessed-tray" style="max-height:270px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 面板 3：长期与 L0（L0 真源预算编辑舱 + 候选与晋升双审批 + 完整记忆金库 CRUD/批量可见性） ═══ -->
+  <div class="mv3-panel" id="mv3PanelLongterm" data-mv3-panel="longterm" hidden>
+    <div class="mv3-kpi-row" id="mv3LongtermKpis"></div>
+
+    <div class="mv3-longterm-grid">
+      <div class="mv3-bento ts-bento-card">
+        <div class="mv3-bento-head">
+          <div class="mv3-bento-title">
+            <div class="mv3-bento-title-row">
+              <h3>L0 常驻真源编辑舱</h3>
+              <span class="mv3-dirty-dot" id="mv3L0DirtyDot" hidden title="有未保存修改"></span>
+            </div>
+            <span class="mv3-bento-sub">直接编辑纯文本 Markdown 真源（支持 Ctrl+S 快捷保存与实时 Token 预算校验）。</span>
+          </div>
+          <button type="button" class="mv3-btn is-sm is-primary" id="mv3SaveL0Btn">保存真源</button>
+        </div>
+
+        <div class="mv3-ios-seg" id="mv3L0TargetSeg" role="tablist" aria-label="选择 L0 文档">
+          <button type="button" class="mv3-ios-seg-btn is-active" data-mv3-l0="private">私密核心 ≤240</button>
+          <button type="button" class="mv3-ios-seg-btn" data-mv3-l0="public">公开核心 ≤180</button>
+          <button type="button" class="mv3-ios-seg-btn" data-mv3-l0="activeSummary">跨周主线 ≤350</button>
+        </div>
+        <select id="mv3L0TargetSelect" hidden aria-hidden="true">
+          <option value="private">private</option>
+          <option value="public">public</option>
+          <option value="activeSummary">activeSummary</option>
+        </select>
+
+        <div class="mv3-l0-meter-bar">
+          <div class="mv3-l0-track"><div class="mv3-l0-fill" id="mv3L0TokenFill" style="width:0%"></div></div>
+          <span class="mv3-l0-stat" id="mv3L0TokenStat">0 / 240 tok</span>
+        </div>
+        <textarea id="mv3L0Editor" class="mv3-textarea mv3-l0-editor" rows="8" placeholder="直接编辑纯文本 Markdown 真源…" aria-label="L0 真源编辑器"></textarea>
+        <div class="mv3-bento-sub u-mt-6" id="mv3L0Msg" style="min-height:18px"></div>
+
+        <div class="mv3-divider"></div>
+
+        <div class="mv3-bento-head u-mb-10">
+          <div class="mv3-ios-seg" id="mv3ApprovalTabSeg" role="tablist" aria-label="审批队列切换">
+            <button type="button" class="mv3-ios-seg-btn is-active" data-mv3-app-tab="l0cand">L0 候选 <span id="mv3L0CandCount">0</span></button>
+            <button type="button" class="mv3-ios-seg-btn" data-mv3-app-tab="promos">自动晋升建议 <span id="mv3PromoCount">0</span></button>
+          </div>
+        </div>
+        <div id="mv3L0CandidatesList" class="mv3-list ts-recessed-tray" style="max-height:230px"></div>
+        <div id="mv3PromotionsList" class="mv3-list ts-recessed-tray" style="max-height:230px" hidden></div>
+      </div>
+
+      <div class="mv3-bento ts-bento-card">
+        <div class="mv3-bento-head">
+          <div class="mv3-bento-title">
+            <div class="mv3-bento-title-row">
+              <h3>长期记忆卡片金库</h3>
+              <span class="mv3-badge is-sky" id="mv3VaultCountPill">0 张</span>
+            </div>
+            <span class="mv3-bento-sub">支持完整编辑、分层筛选、沉睡唤醒、防提权批量可见性治理与软归档/墓碑删除。</span>
+          </div>
+          <div class="mv3-bento-tools">
+            <button type="button" class="mv3-btn is-sm" id="mv3ToggleSelectModeBtn">批量治理</button>
+            <button type="button" class="mv3-btn is-sm is-primary" id="mv3OpenCreateCardBtn">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <span>写入记忆</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="mv3-vault-toolbar ts-recessed-tray">
+          <div class="mv3-vault-row">
+            <div class="mv3-ios-search u-flex-1 u-minw-180">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input type="text" id="mv3CardFilterInput" placeholder="过滤标题、正文、标签或作用域…" autocomplete="off" aria-label="过滤长期记忆卡片" />
+            </div>
+            <select id="mv3CardSortSelect" class="mv3-select" aria-label="卡片排序方式">
+              <option value="recent">按事件时间</option>
+              <option value="importance">按重要度</option>
+              <option value="reinforce">按强化次数</option>
+              <option value="referenced">按最近命中</option>
+            </select>
+          </div>
+          <div class="mv3-ios-seg" id="mv3CardTierSeg" role="tablist" aria-label="按层级过滤卡片">
+            <button type="button" class="mv3-ios-seg-btn is-active" data-mv3-card-filter="all">全部</button>
+            <button type="button" class="mv3-ios-seg-btn" data-mv3-card-filter="L0">L0 核心</button>
+            <button type="button" class="mv3-ios-seg-btn" data-mv3-card-filter="L1">L1 活跃</button>
+            <button type="button" class="mv3-ios-seg-btn" data-mv3-card-filter="L2">L2 沉淀</button>
+            <button type="button" class="mv3-ios-seg-btn" data-mv3-card-filter="dormant">沉睡/取代</button>
+            <button type="button" class="mv3-ios-seg-btn" data-mv3-card-filter="sensitive">敏感保护</button>
+          </div>
+        </div>
+
+        <div id="mv3BatchBar" class="mv3-batch-bar" hidden>
+          <span class="mv3-badge is-sky" id="mv3BatchSelCount">已选 0 张</span>
+          <div class="mv3-bento-tools">
+            <button type="button" class="mv3-btn is-sm" id="mv3BatchSelectAllBtn">全选当前</button>
+            <button type="button" class="mv3-btn is-sm" data-mv3-batch-vis="private">设为私密</button>
+            <button type="button" class="mv3-btn is-sm" data-mv3-batch-vis="scope_only">仅本作用域</button>
+            <button type="button" class="mv3-btn is-sm is-gold" data-mv3-batch-vis="global">设为全局</button>
+            <button type="button" class="mv3-btn is-sm is-ghost" id="mv3BatchClearBtn">取消</button>
+          </div>
+        </div>
+
+        <div id="mv3CardsList" class="mv3-list ts-recessed-tray" style="max-height:530px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 面板 4：人物与账本（L3 分群人物星册 + 三维好感档案编辑 + 三联关系账本） ═══ -->
+  <div class="mv3-panel" id="mv3PanelPeople" data-mv3-panel="people" hidden>
+    <div class="mv3-kpi-row" id="mv3PeopleKpis"></div>
+
+    <div class="mv3-bento ts-bento-card">
+      <div class="mv3-bento-head">
+        <div class="mv3-bento-title">
+          <div class="mv3-bento-title-row">
+            <h3>人物档案与三维好感（L3）</h3>
+            <span class="mv3-badge is-sky" id="mv3ProfilesCountPill">0 人</span>
+          </div>
+          <span class="mv3-bento-sub">点击任意人物卡片可打开完整档案，编辑关系称谓、印象摘要、别名标签与三维好感数值。</span>
+        </div>
+        <div class="mv3-bento-tools">
+          <div class="mv3-ios-seg" id="mv3PeopleChannelSeg" role="tablist" aria-label="按渠道筛选人物">
+            <button type="button" class="mv3-ios-seg-btn is-active" data-mv3-ch="all">全部人物</button>
+            <button type="button" class="mv3-ios-seg-btn" data-mv3-ch="private">私聊专属</button>
+            <button type="button" class="mv3-ios-seg-btn" data-mv3-ch="group">群聊成员</button>
+          </div>
+          <div class="mv3-ios-search">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="text" id="mv3ProfileFilterInput" placeholder="搜索昵称 / QQ / 群名 / 标签…" autocomplete="off" aria-label="搜索人物档案" />
+          </div>
+          <button type="button" class="mv3-btn is-sm is-primary" id="mv3NewProfileBtn">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>新建档案</span>
+          </button>
+        </div>
+      </div>
+      <div id="mv3ProfilesList" class="mv3-people-sections ts-recessed-tray"></div>
+    </div>
+
+    <div class="mv3-ledgers-3">
+      <!-- 未了约定账本 -->
+      <div class="mv3-bento ts-bento-card">
+        <div class="mv3-bento-head u-mb-10">
+          <div class="mv3-bento-title">
+            <div class="mv3-bento-title-row">
+              <h3>未了约定</h3>
+              <span class="mv3-badge is-gold" id="mv3PromisesCount">0</span>
+            </div>
+          </div>
+          <div class="mv3-ios-seg" id="mv3PromiseStatusSeg" role="tablist" aria-label="约定状态筛选">
+            <button type="button" class="mv3-ios-seg-btn is-active" data-mv3-pm-st="open">待履约</button>
+            <button type="button" class="mv3-ios-seg-btn" data-mv3-pm-st="done">已完成</button>
+            <button type="button" class="mv3-ios-seg-btn" data-mv3-pm-st="all">全部</button>
+          </div>
+        </div>
+        <div class="mv3-ledger-form ts-recessed-tray">
+          <input type="text" id="mv3NewPromiseInput" class="mv3-input" placeholder="新增约定，例如：周末一起看电影…" aria-label="约定内容" />
+          <div class="mv3-ledger-form-row">
+            <select id="mv3NewPromiseActor" class="mv3-select u-flex-1" aria-label="承诺方" style="min-width:92px">
+              <option value="mutual">共同约定</option>
+              <option value="owner">主人承诺</option>
+              <option value="bot">猫猫承诺</option>
+            </select>
+            <input type="date" id="mv3NewPromiseDue" class="mv3-input" aria-label="约定截止日期" style="flex:1.2;min-width:124px" />
+            <button type="button" class="mv3-btn is-sm is-primary" id="mv3AddPromiseBtn">添加</button>
+          </div>
+        </div>
+        <div id="mv3PromisesList" class="mv3-list ts-recessed-tray" style="max-height:280px"></div>
+      </div>
+
+      <!-- 重要纪念日 -->
+      <div class="mv3-bento ts-bento-card">
+        <div class="mv3-bento-head u-mb-10">
+          <div class="mv3-bento-title">
+            <div class="mv3-bento-title-row">
+              <h3>重要纪念日</h3>
+              <span class="mv3-badge is-rose" id="mv3SpecialDaysCount">0</span>
+            </div>
+          </div>
+          <button type="button" class="mv3-btn is-sm is-primary" id="mv3OpenAddDayBtn">添加纪念日</button>
+        </div>
+        <div id="mv3SpecialDaysList" class="mv3-list ts-recessed-tray" style="max-height:362px"></div>
+      </div>
+
+      <!-- 猫猫自述账本 -->
+      <div class="mv3-bento ts-bento-card">
+        <div class="mv3-bento-head u-mb-10">
+          <div class="mv3-bento-title">
+            <div class="mv3-bento-title-row">
+              <h3>猫猫自述</h3>
+              <span class="mv3-badge is-violet" id="mv3SelfFactsCount">0</span>
+            </div>
+          </div>
+        </div>
+        <div class="mv3-ios-search u-w-full u-mb-10">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="text" id="mv3SelfFactFilterInput" placeholder="过滤主题或自述内容…" autocomplete="off" aria-label="过滤猫猫自述" />
+        </div>
+        <div id="mv3SelfFactsList" class="mv3-list ts-recessed-tray" style="max-height:320px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 面板 5：诊断与运维（白盒召回实验室 + 引擎健康 + 可演练/单条回滚蒸馏 + 防复学墓碑） ═══ -->
+  <div class="mv3-panel" id="mv3PanelOps" data-mv3-panel="ops" hidden>
+    <div class="mv3-ops-grid">
+      <!-- 左栏：白盒召回实验室 + 历史 Trace -->
+      <div class="mv3-bento ts-bento-card">
+        <div class="mv3-bento-head">
+          <div class="mv3-bento-title">
+            <div class="mv3-bento-title-row">
+              <h3>白盒召回诊断实验室</h3>
+              <span class="mv3-badge is-violet" id="mv3TracesCount">0 轮</span>
+            </div>
+            <span class="mv3-bento-sub">实测 BM25 + 向量 + PPR 多跳三路混合得分，透明查看每张记忆入选或被淘汰的原因码。</span>
+          </div>
+        </div>
+
+        <div class="mv3-recall-lab ts-recessed-tray">
+          <div class="mv3-vault-row">
+            <input type="text" id="mv3TestRecallQuery" class="mv3-input u-flex-1 u-minw-180" placeholder="输入测试查询词验证三路混合召回…" aria-label="白盒召回测试查询词" />
+            <button type="button" class="mv3-btn is-sm is-primary" id="mv3TestRecallBtn">实测召回</button>
+          </div>
+          <div class="mv3-vault-row">
+            <select id="mv3TestRecallScope" class="mv3-select u-flex-1" aria-label="测试作用域" style="min-width:130px">
+              <option value="owner_private">主人私聊</option>
+            </select>
+            <input type="number" id="mv3TestRecallBudget" class="mv3-input" value="900" min="200" max="3000" step="50" style="width:92px" title="Token 预算上限" aria-label="Token 预算上限" />
+            <label class="u-inline-flex u-items-center u-gap-6 u-text-12 u-cursor-pointer u-nowrap-text" style="color:var(--mv3-text-2)">
+              <input type="checkbox" id="mv3TestRecallSuperseded" class="mv3-check u-m-0" />
+              <span>含已取代历史</span>
+            </label>
+          </div>
+          <div id="mv3TestRecallResult" hidden></div>
+        </div>
+
+        <div class="mv3-bento-head u-mb-10">
+          <div class="mv3-bento-title-row">
+            <h3>近期召回 Trace</h3>
+          </div>
+          <div class="mv3-ios-search u-minw-180">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="text" id="mv3TraceFilterInput" placeholder="过滤查询词或路由…" autocomplete="off" aria-label="过滤召回日志" />
+          </div>
+        </div>
+        <div id="mv3TracesList" class="mv3-list ts-recessed-tray" style="max-height:460px"></div>
+      </div>
+
+      <!-- 右栏：引擎健康 + WAL 蒸馏批次（含 Dry-Run & 单条回滚） + 墓碑 -->
+      <div class="mv3-today-side">
+        <div class="mv3-bento ts-bento-card">
+          <div class="mv3-bento-head">
+            <div class="mv3-bento-title">
+              <h3>引擎健康与索引重建</h3>
+              <span class="mv3-bento-sub">100% 纯文本 Markdown 为唯一真源，影子索引可随时无损重建。</span>
+            </div>
+            <div class="mv3-bento-tools">
+              <button type="button" class="mv3-btn is-sm" id="mv3RebuildEdgesBtn">重建图边</button>
+              <button type="button" class="mv3-btn is-sm is-primary" id="mv3RebuildShadowBtn">重建影子索引</button>
+            </div>
+          </div>
+          <div id="mv3EngineHealthBox" class="mv3-health-grid"></div>
+          <div id="mv3CorruptFilesBox" hidden></div>
+          <div class="mv3-bento-sub" id="mv3OpsMsg" style="min-height:18px"></div>
+        </div>
+
+        <div class="mv3-bento ts-bento-card">
+          <div class="mv3-bento-head">
+            <div class="mv3-bento-title">
+              <div class="mv3-bento-title-row">
+                <h3>蒸馏批次（WAL 可回滚）</h3>
+                <span class="mv3-badge is-mint" id="mv3BatchesCount">0 批</span>
+              </div>
+              <span class="mv3-bento-sub">支持先 Dry-Run 模拟演练，展开批次可做单条操作或整批 SHA-256 防冲突回滚。</span>
+            </div>
+            <div class="mv3-bento-tools">
+              <button type="button" class="mv3-btn is-sm is-gold" id="mv3DistillDryRunBtn">模拟演练</button>
+              <button type="button" class="mv3-btn is-sm" id="mv3DistillRunOpsBtn">立即整理</button>
+            </div>
+          </div>
+          <div id="mv3DistillBatchesList" class="mv3-list ts-recessed-tray" style="max-height:240px"></div>
+        </div>
+
+        <div class="mv3-bento ts-bento-card">
+          <div class="mv3-bento-head u-mb-10">
+            <div class="mv3-bento-title">
+              <div class="mv3-bento-title-row">
+                <h3>防复学墓碑</h3>
+                <span class="mv3-badge is-red" id="mv3TombCount">0 条</span>
+              </div>
+              <span class="mv3-bento-sub">已遗忘的记忆会在此留下词集哈希封印，防止夜间整理或后台任务复活。</span>
+            </div>
+          </div>
+          <div id="mv3TombstonesList" class="mv3-list ts-recessed-tray" style="max-height:190px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 向后兼容静态自动化测试锚点（不渲染视觉占用，保持旧脚本零报错） -->
+  <div hidden aria-hidden="true">
+    <button id="memTabV20"></button>
+    <div id="memPaneV20">
+      <div id="memV20DaysList"></div>
+      <div id="memV20PromisesList"></div>
+      <div id="memV20SelfFactsList"></div>
+      <div id="memV20WgEdgesList"></div>
+    </div>
+    <div id="memPaneWiki"></div>
+    <div id="memPaneDlq"></div>
+  </div>
+</section>

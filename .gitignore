@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.npm-cache/
+.cache/
+
+# Runtime user data & secrets (never commit)
+config.json
+.env
+.env.*
+state/
+audio/
+backups/
+*.db
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.log
+*.bak
+*.bak-*
+*credentials*.json
+
+# Personal privacy rules
+scripts/privacy-rules.json
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+dist/
+build/
+coverage/

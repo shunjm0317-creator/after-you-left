@@ -1,0 +1,125 @@
+<div class="page-jump-nav v2-main-tabs ts-sub-pills span-all" id="sessionsJumpNav" data-page="channels" data-subtab-scope="sessions" role="tablist" aria-label="群聊与白名单功能分组">
+      <button type="button" class="v2-main-tab is-active" data-jump-target="section-sessions" role="tab" aria-selected="true"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>白名单与会话列表</button>
+      <button type="button" class="v2-main-tab" data-jump-target="section-sessions-v2-tools" role="tab" aria-selected="false"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>全站工具流水与维护</button>
+    </div>
+
+<section id="section-whitelist-hub" data-page="channels" class="card span-all ts-bento-card">
+      <div class="card-head-unified ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">管理员与群聊准入设置</h2>
+          <div class="meta ts-bento-sub">只有开启白名单的群聊或私聊好友，猫猫才会接收和回复；下方列表可直接逐行开关白名单。</div>
+        </div>
+        <div class="card-head-actions ts-bento-head-actions">
+          <button type="button" class="small primary" id="obLoadContactsBtn">从机器人拉取群与好友</button>
+        </div>
+      </div>
+
+      <div class="setting-list ts-inset-list">
+        <div class="setting-row ts-inset-row">
+          <div class="setting-row-info">
+            <span class="setting-row-title">管理员 QQ 号 (ownerQQ)</span>
+            <div class="setting-row-desc">静默模式下仅管理员可对话，选定后自动加入私聊白名单。</div>
+          </div>
+          <div class="setting-row-ctrl u-flex u-gap-8 u-wrap u-justify-end u-items-center">
+            <div id="obOwnerPickerWrap" hidden style="min-width:min(240px,100%);max-width:100%">
+              <select class="u-w-full" id="obOwnerPicker" aria-label="从好友中选择管理员"><option value="">从好友中选择管理员…</option></select>
+            </div>
+            <input type="text" id="obOwnerQQ" placeholder="或手动输入 QQ 号" style="width:min(170px,100%)">
+          </div>
+        </div>
+      </div>
+      <div class="meta u-mt-6" id="obContactsMsg" role="status"></div>
+
+      <div id="obQuotaGuardBanner" class="quota-guard-banner u-mt-10">
+        <div class="u-flex-1-min240">
+          <strong id="obQuotaGuardTitle"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 19.5 6v5.7c0 4.9-3.2 8.7-7.5 10.1-4.3-1.4-7.5-5.2-7.5-10.1V6L12 2.8Z"/></svg>群聊额度保护贴士：热闹大群建议开启「大群省流档」</strong>
+          <div class="meta" id="obQuotaGuardDesc" style="margin-top:3px">百人活跃群建议设为「仅 @提及 / 叫名字 / 拍一拍唤醒」，可节省 80% 以上额度。</div>
+        </div>
+        <button type="button" class="small primary" id="obApplyEcoPresetBtn">一键开启大群省流保护</button>
+      </div>
+
+      <details class="ts-details-bento settings-group u-mt-10">
+        <summary>手动输入群号 / 私聊 QQ 号（拉取不到联系人列表时兜底）</summary>
+        <div class="ts-details-body settings-content">
+          <div class="row u-wrap u-gap-12">
+            <div class="u-flex-1-min220">
+              <label for="obAllowGroups">白名单群号（逗号分隔，与下方列表开关实时同步）</label>
+              <input type="text" id="obAllowGroups" placeholder="如：123456789, 987654321">
+            </div>
+            <div class="u-flex-1-min220">
+              <label for="obAllowPrivate">白名单私聊 QQ（逗号分隔）</label>
+              <input type="text" id="obAllowPrivate" placeholder="如：10001">
+            </div>
+          </div>
+          <div class="row u-mt-10 u-gap-10 u-items-center">
+            <button type="button" class="small primary" id="obSaveWhitelistBtn">保存白名单</button>
+            <span class="meta" id="obWhitelistMsg" role="status"></span>
+          </div>
+        </div>
+      </details>
+    </section>
+
+<section id="section-sessions" data-page="channels" class="card span-all ts-bento-card">
+      <div class="card-head-unified ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">群聊与好友列表</h2>
+          <div class="meta ts-bento-sub">行首开关控制准入；点击任意行打开右侧抽屉查看单群唤醒、人设覆盖与日志。</div>
+        </div>
+        <div class="card-head-actions ts-bento-head-actions">
+          <button type="button" class="small" id="sessionsCompactAllBtn" title="无损瘦身全部活跃会话上下文，保留记忆与近期前情">全部瘦身</button>
+          <button type="button" class="small" id="sessionsRefreshBtn">刷新列表</button>
+        </div>
+      </div>
+      <div class="sess-toolbar">
+        <div class="u-flex u-gap-10 u-wrap u-items-center">
+        <div class="sess-filter-tabs" id="sessKindTabs" role="tablist" aria-label="群聊与好友切换">
+          <button type="button" class="sess-filter-tab is-active" role="tab" aria-selected="true" data-sess-kind="group">群聊</button>
+          <button type="button" class="sess-filter-tab" role="tab" aria-selected="false" data-sess-kind="private">好友</button>
+        </div>
+        <div class="sess-filter-tabs" id="sessFilterTabs" role="tablist" aria-label="列表状态筛选">
+          <button type="button" class="sess-filter-tab is-active" role="tab" aria-selected="true" data-sess-filter="enabled">已启用</button>
+          <button type="button" class="sess-filter-tab" role="tab" aria-selected="false" data-sess-filter="disabled">未启用</button>
+          <button type="button" class="sess-filter-tab" role="tab" aria-selected="false" data-sess-filter="all">全部</button>
+        </div>
+        </div>
+        <input type="search" id="sessSearchInput" class="sess-search-input" placeholder="搜索群名或群号…" aria-label="搜索群聊或好友">
+      </div>
+      <div class="ts-recessed-tray sess-list-tray">
+        <div id="sessionList"><div class="skeleton-list" aria-hidden="true"><div class="skeleton-line is-tall is-full"></div><div class="skeleton-line is-mid"></div><div class="skeleton-line is-short"></div></div></div>
+      </div>
+    </section>
+
+<section id="section-sessions-v2-tools" data-page="channels" class="card span-all ts-bento-card">
+      <div class="card-head-unified ts-bento-head">
+        <div>
+          <h2 class="ts-bento-title">全站工具调用日志与状态维护</h2>
+          <div class="meta ts-bento-sub">汇总跨群 AI 工具调用流水，或一键重置运行时会话状态。</div>
+        </div>
+      </div>
+
+      <details class="ts-details-bento settings-group u-mt-0">
+        <summary>展开查看全站 AI 工具调用总览日志（跨会话汇总）</summary>
+        <div class="ts-details-body settings-content">
+          <div class="row">
+            <button id="v2ToolLogLoad" class="small">加载工具日志</button>
+            <button id="v2ToolLogClear" class="small is-subtle-danger">清空工具日志</button>
+            <span class="meta" id="v2ToolLogMsg"></span>
+          </div>
+          <div id="v2ToolLogOutput" class="tool-log-table"><div class="apple-empty-state is-compact" role="status"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4.5l1.5 2.5h4L15.5 13H20"/><path d="M5.4 6h13.2a1.5 1.5 0 0 1 1.46 1.15L21.5 13v5a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-5l1.44-5.85A1.5 1.5 0 0 1 5.4 6Z"/></svg><div class="apple-empty-copy"><span class="apple-empty-title">暂无工具调用记录</span></div></div></div>
+        </div>
+      </details>
+
+      <div class="danger-zone">
+        <div><strong>重置二代状态</strong><div class="meta" style="margin:2px 0 0">清空全部二代会话、唤醒配置、未读消息与定时器；工具调用日志会保留。</div></div>
+        <button id="v2ResetBtn" class="danger small">重置</button>
+      </div>
+    </section>
+
+<div class="save-bar span-all" id="wlSaveBar" data-page="channels">
+      <div class="row u-mt-0 u-items-center u-gap-12">
+        <span class="v2-dirty-hint" id="wlDirtyHint">白名单有未保存的修改</span>
+        <span class="meta" id="wlSaveMsg" role="status"></span>
+        <button type="button" class="small u-ml-auto" id="wlRevertBtn">撤销修改</button>
+        <button type="button" class="primary" id="wlSaveBtn">保存白名单</button>
+      </div>
+    </div>

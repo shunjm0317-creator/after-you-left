@@ -1,0 +1,729 @@
+/* Extracted from public/partials/01-overview-and-doctor.html — Layered into @layer views */
+@layer views {
+/* Tessera Daylight — Studio Blueprint scoped styles for Overview */
+  #section-observability.ts-ov-shell {
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  .ts-ov-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .ts-ov-toolbar-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .ts-ov-updated {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .ts-ov-updated-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tone-green);
+    flex-shrink: 0;
+  }
+  .ts-ov-toolbar-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ts-ov-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: var(--radius-pill);
+    background: var(--tone-neutral-soft);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .ts-ov-live-pill::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tone-red);
+    flex-shrink: 0;
+  }
+  .ts-ov-live-pill.is-live {
+    background: var(--tone-red-soft);
+    color: var(--tone-red-fg);
+  }
+  .ts-ov-live-pill.is-live::before {
+    background: var(--tone-red);
+    animation: ovDotPulse 1.6s ease-in-out infinite;
+  }
+  .ts-ov-toolbar-btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-control);
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .ts-ov-toolbar-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+  }
+  #ovMainTabs.ts-subtabs {
+    margin: 0 0 18px;
+  }
+  .ts-ov-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+  }
+  .ts-ov-panel[hidden] {
+    display: none !important;
+  }
+  /* Compact 1-Row 4-Column Ring Strip (1:1 Studio Daylight Blueprint) */
+  #section-observability .ts-ring-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+  }
+  #section-observability .ts-ring-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 13px 14px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--bg-canvas);
+    box-shadow: var(--ring-card);
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    transition: box-shadow 200ms var(--ease-soft), transform 220ms var(--ease-spring);
+  }
+  #section-observability .ts-ring-card:hover {
+    box-shadow: var(--ring-card-hover);
+    transform: translateY(-2px);
+  }
+  #section-observability .ts-ring-card:active {
+    transform: translateY(0) scale(0.985);
+  }
+  .ts-ring-card-body {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ts-ring-card-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ts-ring-card-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #section-observability .ov-tile-slot {
+    display: flex;
+    min-width: 0;
+  }
+  #section-observability .ts-workload-card.ov-live-item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    min-height: 92px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-canvas);
+    box-shadow: var(--shadow-xs);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+  #section-observability .ts-workload-card.ov-live-item::before {
+    display: none;
+  }
+  #section-observability .ts-workload-card.ov-live-item:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    background: var(--bg-hover);
+  }
+  #section-observability .ts-workload-card.ov-channels-tile {
+    cursor: default;
+  }
+  #section-observability .ts-workload-card.is-running {
+    border-color: #BFDBFE;
+  }
+  #section-observability .ts-workload-card.is-error {
+    border-color: var(--tone-red-border);
+  }
+  .ts-wl-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    width: 100%;
+  }
+  .ts-wl-ring-slot {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .ts-wl-copy {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ts-wl-kicker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    min-width: 0;
+  }
+  .ts-wl-kicker-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ts-wl-main {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .ts-wl-main .ov-tile-val {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .ts-wl-main .ov-tile-state {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: var(--bg-muted);
+    border-radius: var(--radius-xs);
+    padding: 1px 5px;
+  }
+  .ts-wl-sub {
+    margin-top: auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ts-wl-sub .ov-quota-row {
+    margin-top: 0;
+    gap: 6px;
+  }
+  .ts-wl-sub .ov-quota-text,
+  .ts-wl-sub .ov-preset-summary {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ts-wl-sub .ov-quota-sep {
+    color: var(--text-faint);
+    font-size: 10px;
+  }
+  .ts-wl-sub .ov-quota-bar {
+    height: 4px;
+    background: var(--bg-muted);
+    border-radius: var(--radius-pill);
+  }
+  .ts-wl-sub i.ov-quota-fill {
+    background: var(--tone-blue);
+  }
+  .ts-wl-sub i.ov-quota-fill.is-warn {
+    background: var(--tone-amber);
+  }
+  .ts-wl-sub i.ov-quota-fill.is-full {
+    background: var(--tone-red);
+  }
+  #section-observability .ov-flag-row {
+    gap: 4px;
+  }
+  #section-observability .ov-flag {
+    padding: 1px 5px;
+    font-size: 10.5px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    color: var(--text-muted);
+    opacity: 0.78;
+  }
+  #section-observability .ov-flag.is-on {
+    background: var(--tone-green-soft);
+    border-color: var(--tone-green-border);
+    color: var(--tone-green-fg);
+    opacity: 1;
+  }
+  #section-observability .ov-ch-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: auto;
+  }
+  #section-observability button.ov-ch-row {
+    padding: 3px 6px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-subtle);
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+  #section-observability button.ov-ch-row:hover:not(:disabled) {
+    background: var(--bg-muted);
+    border-color: var(--border-control);
+    color: var(--text-primary);
+  }
+  #section-observability .ov-tile-ellipsis {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    line-height: 1.38;
+    -webkit-line-clamp: 2;
+  }
+  /* Activity Feed enhancements */
+  #section-observability #ovActivityFilters.ts-activity-filters {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--bg-recessed, #F2F4F7);
+    box-shadow: var(--ring-inset);
+  }
+  #section-observability #ovActivityFilters .ts-activity-filter {
+    height: 24px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  }
+  #section-observability #ovActivityFilters .ts-activity-filter:hover {
+    color: var(--text-primary);
+    background: var(--ln-surface-hover);
+  }
+  #section-observability #ovActivityFilters .ts-activity-filter.is-active {
+    background: var(--ln-seg-active-bg);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  }
+  .ts-ov-act-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ts-ov-viewall-btn {
+    border: 0;
+    background: transparent;
+    padding: 2px 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    border-radius: var(--radius-xs);
+  }
+  .ts-ov-viewall-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+  }
+  .ts-act-avatar {
+    overflow: hidden;
+    position: relative;
+  }
+  .ts-act-avatar.has-img {
+    background: var(--ln-bg-control, var(--bg-muted)) !important;
+    box-shadow: 0 0 0 1px var(--ln-border-subtle, var(--border-hairline));
+    padding: 0;
+  }
+  .ts-act-avatar > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: inherit;
+  }
+  .ts-act-avatar.is-blue { background: var(--tone-blue-soft); color: var(--tone-blue-fg); }
+  .ts-act-avatar.is-green { background: var(--tone-green-soft); color: var(--tone-green-fg); }
+  .ts-act-avatar.is-amber { background: var(--tone-amber-soft); color: var(--tone-amber-fg); }
+  .ts-act-avatar.is-purple { background: var(--tone-purple-soft); color: var(--tone-purple-fg); }
+  .ts-act-avatar.is-red { background: var(--tone-red-soft); color: var(--tone-red-fg); }
+  .ts-act-avatar.is-neutral { background: var(--bg-muted); color: var(--text-secondary); }
+  .ts-act-title strong {
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-right: 6px;
+  }
+  .ts-act-title-snippet {
+    font-weight: 400;
+    color: var(--text-secondary);
+  }
+  .ts-act-meta-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .ts-act-model-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--bg-muted);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .ts-act-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .ts-act-more-btn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-faint);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .ts-act-more-btn:hover {
+    background: var(--bg-muted);
+    border-color: var(--border-hairline);
+    color: var(--text-primary);
+  }
+  .ts-act-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 12.5px;
+  }
+  .ts-act-empty-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--bg-muted);
+    color: var(--text-faint);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Diagnostics & Concurrency Studio Daylight Bento cards */
+  #ovClientLsSpeedupDrawer,
+  #ovClientLsSpeedupDrawer[open] {
+    padding: 0 !important;
+  }
+  .ts-ov-panel .ts-mini-stat-val.is-tone-green {
+    color: var(--tone-green-fg, #047857);
+  }
+  .ts-ov-panel .ts-mini-stat-val.is-tone-blue {
+    color: var(--tone-blue-fg, #1D4ED8);
+  }
+  .ts-ov-panel .ts-mini-stat-val.is-compact-val {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .ts-ov-metric-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px;
+  }
+  .ts-ov-metric-grid .ov-stat-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-canvas);
+    font-size: 11px;
+    color: var(--text-muted);
+    min-width: 0;
+  }
+  .ts-ov-metric-grid .ov-stat-chip strong {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+  }
+  .ts-ov-check-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ts-ov-check-grid .apple-check-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-canvas);
+    font-size: 12px;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+    min-width: 0;
+  }
+  .ts-ov-check-grid .apple-check-chip:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-control);
+  }
+  .ts-ov-check-grid .apple-check-chip input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--btn-primary-bg);
+    flex-shrink: 0;
+  }
+  .ts-ov-sub-details {
+    border: 1px solid var(--border-hairline);
+    border-radius: 10px;
+    background: var(--bg-canvas);
+    padding: 10px 12px;
+  }
+  .ts-ov-sub-details > summary {
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .ts-ov-panel .ts-details-body table {
+    width: 100%;
+    min-width: 0 !important;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 12px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .ts-ov-panel .ts-details-body th,
+  .ts-ov-panel .ts-details-body td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-hairline);
+    color: var(--text-secondary);
+  }
+  .ts-ov-panel .ts-details-body th {
+    color: var(--text-muted);
+    font-weight: 500;
+    font-size: 11.5px;
+  }
+  #ovConcurrency table {
+    table-layout: fixed;
+  }
+  #ovConcurrency table th:first-child,
+  #ovConcurrency table td:first-child {
+    text-align: left;
+    width: 42%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #ovConcurrency table th:not(:first-child),
+  #ovConcurrency table td:not(:first-child) {
+    white-space: nowrap;
+  }
+  .ts-ov-stat-extra {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .ts-ov-stat-extra:not(:has(.ov-stat-chip:not([hidden]))) {
+    display: none;
+  }
+  .ts-ov-stat-extra > .ov-stat-chip::before,
+  .ts-ov-stat-extra > .ov-stat-chip + .ov-stat-chip::before {
+    content: none !important;
+    display: none !important;
+  }
+  .ts-ov-stat-extra .ov-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: var(--bg-canvas);
+    box-shadow: var(--ring-card);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+  .ts-ov-stat-extra .ov-stat-chip strong {
+    color: var(--text-primary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .ts-ov-load-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+    gap: 10px;
+  }
+  .ts-ov-load-cards:empty::after {
+    content: "等待多群并发遥测样本…";
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 8px 4px;
+  }
+  #ovLoadCards > div {
+    background: var(--bg-canvas) !important;
+    border: 0 !important;
+    border-radius: 12px !important;
+    box-shadow: var(--ring-card) !important;
+    padding: 11px 12px !important;
+  }
+  /* Doctor Bento Card (#section-doctor) */
+  #section-doctor.ts-bento-card {
+    background: var(--bg-canvas);
+    border: 0;
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: var(--ring-card);
+  }
+  #section-doctor #doctorScoreBanner.ts-recessed-tray {
+    border: 0;
+    border-radius: 12px;
+    background: var(--bg-recessed, #F2F4F7);
+    box-shadow: var(--ring-inset);
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  #section-doctor #doctorReportBox.ts-inset-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border-radius: 12px;
+    background: var(--bg-canvas);
+    border: 1px solid var(--border-hairline);
+    overflow: hidden;
+  }
+  #section-doctor #doctorReportBox.ts-inset-list > .wake-monitor-item {
+    border: 0;
+    border-top: 1px solid var(--border-hairline);
+    border-radius: 0;
+    background: var(--bg-canvas);
+    box-shadow: none;
+    margin: 0;
+    padding: 12px 14px;
+    transition: background-color 140ms ease;
+  }
+  #section-doctor #doctorReportBox.ts-inset-list > .wake-monitor-item:first-child {
+    border-top: 0;
+  }
+  #section-doctor #doctorReportBox.ts-inset-list > .wake-monitor-item:hover {
+    background: var(--bg-hover, #F8F9FB);
+  }
+  .ts-ov-kpi-meta {
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  #section-observability .ov-tile-time {
+    flex-shrink: 0;
+  }
+  .ts-wl-sub .ov-quota-bar {
+    height: 4px;
+    min-width: 28px;
+    background: var(--bg-muted);
+    border-radius: var(--radius-pill);
+  }
+  .ts-wl-sub .ov-quota-text {
+    flex-shrink: 0;
+  }
+  .ts-wl-sub .ov-preset-summary {
+    min-width: 0;
+  }
+  @media (max-width: 959px) {
+    #section-observability .ts-ring-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ts-ov-check-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 639px) {
+    #section-observability .ts-ring-strip,
+    .ts-ov-check-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ts-ov-live-pill.is-live::before,
+    #section-observability i.ov-dot.is-pulse {
+      animation: none !important;
+    }
+  }
+}

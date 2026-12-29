@@ -1,0 +1,359 @@
+<section id="section-game-center" data-page="interact" class="card ts-bento-card span-all">
+  <div class="card-head-unified">
+    <div>
+      <div class="row u-items-center u-gap-8 u-wrap">
+        <h2 class="u-m-0">小游戏中心 · 网页联机牌桌</h2>
+        <span class="pill" id="gcProcPill">未启动</span>
+        <span class="pill" id="gcFunnelPill">公网已关</span>
+        <span class="pill" id="gcGuardPill">AGY 0/90</span>
+        <span class="pill" id="gcPort443Pill">443 受保护</span>
+      </div>
+      <div class="meta u-mt-4">独立沙箱牌桌引擎 + Tailscale Funnel 独占 :8443 隐匿本地 IP · 4 道刚性 AGY 护栏 · 预留五子棋与 4 人桌客座 AI 扩展位</div>
+    </div>
+    <div class="row u-gap-8 u-items-center u-wrap">
+      <label class="ac-inline-field" title="开启后经 Tailscale Funnel :8443 暴露独立游戏端口，不触碰 443 双端记忆网关">
+        <span class="meta">公网联机 (:8443)</span>
+        <span class="v2-switch">
+          <input type="checkbox" role="switch" id="gcFunnelToggle" aria-label="公网联机总开关">
+          <span></span>
+        </span>
+      </label>
+      <button type="button" class="small" id="gcToggleSvcBtn">启动引擎</button>
+      <button type="button" class="small" id="gcJumpMediaBtn">名片与外观</button>
+      <button type="button" class="small" id="gcRefreshBtn">刷新状态</button>
+      <button type="button" class="small primary" id="gcQuickDdzBtn">一键开斗地主</button>
+    </div>
+  </div>
+
+  <div class="meta u-mt-8" id="gcStatusMsg" hidden></div>
+
+  <!-- Studio Daylight 扁平下划线子页签导航 -->
+  <div class="v2-main-tabs" id="gamesMainTabs" role="tablist" aria-label="小游戏中心功能分组">
+    <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-gc-tab="lobby">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="8.5" cy="15.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/></svg>
+      游戏大厅
+    </button>
+    <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-gc-tab="tables">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      当前牌桌
+    </button>
+    <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-gc-tab="media">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+      名片与外观
+    </button>
+    <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-gc-tab="ai">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.8 3v5.8c0 4.7-3.3 7.9-7.8 9-4.5-1.1-7.8-4.3-7.8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+      AI 与护栏
+    </button>
+    <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-gc-tab="history">
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.8l3.2 1.9"/></svg>
+      战绩与日志
+    </button>
+  </div>
+
+  <!-- 顶部遥测概览内凹托盘（含 Watermelon Copy-Confirm 公网地址复制按钮） -->
+  <div class="ts-recessed-tray">
+    <div class="ac-hero-metrics">
+      <div class="ac-mini-card">
+        <div class="ac-mini-head">
+          <span>公网入口</span>
+          <button type="button" class="small ts-copy-btn gc-origin-copy-btn" data-ts-copy-source="gcHeroOrigin" title="复制公网联机入口地址">复制</button>
+        </div>
+        <div class="ac-mini-val u-text-13 u-break-all" id="gcHeroOrigin">未开启</div>
+        <div class="meta" id="gcHeroTunnelSub">Tailscale 检测中…</div>
+      </div>
+      <div class="ac-mini-card">
+        <div class="ac-mini-head"><span>当前陪玩档位</span></div>
+        <div class="ac-mini-val u-text-15" id="gcHeroMode">全脑模式</div>
+        <div class="meta" id="gcHeroModeSub">必选跳过 0 · 规则兜底 0</div>
+      </div>
+      <div class="ac-mini-card">
+        <div class="ac-mini-head"><span>活跃牌桌</span></div>
+        <div class="ac-mini-val u-text-15" id="gcHeroRooms">0 桌</div>
+        <div class="meta" id="gcHeroRoomsSub">仅房主可在控制台开桌</div>
+      </div>
+      <div class="ac-mini-card">
+        <div class="ac-mini-head"><span>隔离与防泄状态</span></div>
+        <div class="ac-mini-val u-text-15" id="gcHeroSec">安全就绪</div>
+        <div class="meta" id="gcHeroSecSub">127.0.0.1 · AI_PROXY=off</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 子页签 1：游戏大厅 ═══ -->
+  <div class="gc-panel" id="gcPanelLobby" data-gc-panel="lobby">
+    <div class="ts-bento-head">
+      <strong class="ts-bento-title">小游戏库与开桌默认策略</strong>
+      <span class="ts-pill is-green">本地沙箱隔离</span>
+    </div>
+    <div class="ts-inset-list u-mb-14">
+      <label class="ts-inset-row u-pointer">
+        <div class="ts-inset-row-meta">
+          <strong>开桌默认带 <span id="gcRoleNameInline">AI 角色</span> 入座（限 1 席）</strong>
+          <span>每桌硬锁最多 1 位本机 AI 陪玩，其余空位自动由零消耗规则电脑补齐。</span>
+        </div>
+        <input type="checkbox" id="gcCreateWithAi" checked>
+      </label>
+      <label class="ts-inset-row u-pointer">
+        <div class="ts-inset-row-meta">
+          <strong>开桌时自动开启公网联机</strong>
+          <span>经 Tailscale Funnel :8443 隐匿本地 IP，好友点链接即可跨网入座。</span>
+        </div>
+        <input type="checkbox" id="gcCreateAutoFunnel" checked>
+      </label>
+      <label class="ts-inset-row u-pointer">
+        <div class="ts-inset-row-meta">
+          <strong>展开更多内置玩法（含 4 人牌桌）<span class="meta" id="gcExtraCountLabel"></span></strong>
+          <span>显示五子棋、4 人桌等扩展牌桌与客座 AI 预留位。</span>
+        </div>
+        <input type="checkbox" id="gcShowExtraGames">
+      </label>
+    </div>
+    <div class="ts-recessed-tray">
+      <div id="gcCatalogGrid"></div>
+    </div>
+  </div>
+
+  <!-- ═══ 子页签 2：当前牌桌与邀请 ═══ -->
+  <div class="gc-panel" id="gcPanelTables" data-gc-panel="tables" hidden>
+    <div class="ts-bento-head">
+      <strong class="ts-bento-title">活跃房间与一键邀请</strong>
+      <span class="meta">支持复制群发邀请、好友专属认人链接与直发 QQ</span>
+    </div>
+    <div class="ts-recessed-tray u-mb-12">
+      <div class="row u-gap-8 u-items-center u-wrap">
+        <select class="u-minw-160" id="gcQqTargetType">
+          <option value="private">QQ 好友（专属认人链接）</option>
+          <option value="group">QQ 群聊（群公用链接）</option>
+        </select>
+        <input class="u-flex-1" type="text" id="gcQqTargetId" list="gcFriendOptions" placeholder="选择/输入好友 QQ 或群号" style="min-width:210px">
+        <datalist id="gcFriendOptions"></datalist>
+      </div>
+    </div>
+    <div class="ts-recessed-tray">
+      <div id="gcRoomsList"></div>
+    </div>
+  </div>
+
+  <!-- ═══ 子页签 3：名片头像、Bot 外观与牌桌共享 BGM ═══ -->
+  <div class="gc-panel" id="gcPanelMedia" data-gc-panel="media" hidden>
+    <input type="file" id="gcAvatarFileInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+
+    <!-- 1. 房主名片与一键拉取本机 QQ -->
+    <div class="ts-bento-card" style="padding:16px 18px">
+      <div class="ts-bento-head">
+        <div class="row u-items-center u-gap-8 u-wrap">
+          <strong class="ts-bento-title">房主名片与 QQ 头像</strong>
+          <span class="pill" id="gcOwnerQqPill">本机 QQ 未配置</span>
+        </div>
+        <button type="button" class="small primary" id="gcFetchOwnerQqBtn">一键拉取本机 QQ 头像与昵称</button>
+      </div>
+      <div class="ts-recessed-tray">
+        <div class="row u-gap-14 u-items-center u-wrap">
+          <div class="gc-avatar-ring" style="width:58px;height:58px">
+            <img class="u-w-full" id="gcHostPreviewImg" alt="房主头像" style="height:100%;object-fit:cover" hidden>
+            <span id="gcHostPreviewFallback" class="meta u-fw-700" style="font-size:18px">主</span>
+          </div>
+          <div class="u-flex-1 u-minw-240 u-grid u-gap-10" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
+            <div>
+              <label class="meta u-block u-mb-4">房主牌桌昵称</label>
+              <input class="u-w-full" type="text" id="gcHostName" maxlength="12" placeholder="自定义昵称（留空按网页端）">
+            </div>
+            <div>
+              <label class="meta u-block u-mb-4">房主 QQ 号（用于手动拉取高清头像）</label>
+              <div class="row u-gap-6">
+                <input class="u-flex-1 u-minw-0" type="text" id="gcHostQq" maxlength="15" placeholder="输入 QQ 号">
+                <button type="button" class="small" id="gcHostFetchQqBtn">拉取头像</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="row u-mt-10 u-justify-between u-items-center u-gap-8 u-wrap">
+        <span class="meta">拉取或上传的头像会缓存在本地并生成加盐随机地址，公网牌桌 URL 绝不泄露明文 QQ 号。</span>
+        <div class="row u-gap-6">
+          <button type="button" class="small" data-gc-upload-target="host">上传本地头像</button>
+          <button type="button" class="small" id="gcHostClearAvBtn">恢复像素头像</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. 本机 AI 角色与补位电脑外观 -->
+    <div class="ts-bento-card u-mt-12" style="padding:16px 18px">
+      <div class="ts-bento-head">
+        <strong class="ts-bento-title">Bot 外观自定义（本机 AI + 补位电脑）</strong>
+        <button type="button" class="small primary" id="gcSaveAppearanceBtn">保存并热更新牌桌外观</button>
+      </div>
+      <div class="ts-grid-2">
+        <div class="ts-recessed-tray" style="padding:13px">
+          <div class="row u-gap-12 u-items-center u-mb-10">
+            <div class="gc-avatar-ring" style="width:50px;height:50px;background:var(--bg-recessed)">
+              <img class="u-w-full" id="gcAgentPreviewImg" alt="AI 头像" style="height:100%;object-fit:cover" hidden>
+              <span id="gcAgentPreviewFallback" class="meta u-text-15 u-fw-700">AI</span>
+            </div>
+            <div class="u-flex-1 u-minw-0">
+              <strong class="u-text-13">本机 AI 角色席位</strong>
+              <div class="meta">可换名字与头像，支持同步角色卡 / 上传 / QQ 头像</div>
+            </div>
+          </div>
+          <div class="u-mb-8">
+            <label class="meta u-block u-mb-4">AI 展示昵称（留空跟随角色卡）</label>
+            <input class="u-w-full" type="text" id="gcAgentNameMedia" maxlength="12" placeholder="留空自动跟随当前角色名">
+          </div>
+          <div class="u-mb-8">
+            <label class="meta u-block u-mb-4">AI 头像来源</label>
+            <select class="u-w-full" id="gcAgentAvatarMode">
+              <option value="role">自动同步当前角色卡头像（默认）</option>
+              <option value="custom">自定义上传头像</option>
+              <option value="qq">指定 QQ 头像</option>
+              <option value="pixel">使用内置像素形象</option>
+            </select>
+          </div>
+          <div class="row u-gap-6 u-wrap">
+            <input class="u-flex-1 u-minw-110" type="text" id="gcAgentQqInput" maxlength="15" placeholder="QQ 号拉取 AI 头像">
+            <button type="button" class="small" id="gcAgentFetchQqBtn">拉取 QQ</button>
+            <button type="button" class="small" data-gc-upload-target="agent">上传图片</button>
+          </div>
+        </div>
+
+        <div class="ts-recessed-tray" style="padding:13px">
+          <div class="row u-gap-12 u-items-center u-mb-10">
+            <div class="gc-avatar-ring" style="width:50px;height:50px;background:var(--bg-recessed)">
+              <img class="u-w-full" id="gcBotPreviewImg" alt="补位电脑头像" style="height:100%;object-fit:cover" hidden>
+              <span id="gcBotPreviewFallback" class="meta u-text-15 u-fw-700">机</span>
+            </div>
+            <div class="u-flex-1 u-minw-0">
+              <strong class="u-text-13">补位规则电脑（0 消耗）</strong>
+              <div class="meta">空位补齐时循环套用这里的自定义名字与头像</div>
+            </div>
+          </div>
+          <div class="u-mb-8">
+            <label class="meta u-block u-mb-4">自定义电脑昵称（逗号分隔，最多 8 个）</label>
+            <input class="u-w-full" type="text" id="gcRuleBotNames" maxlength="120" placeholder="留空使用内置名字，如：小橘, 团团, 青锋">
+          </div>
+          <div class="row u-gap-6 u-wrap">
+            <input class="u-flex-1 u-minw-110" type="text" id="gcBotQqInput" maxlength="15" placeholder="QQ 号拉取电脑头像">
+            <button type="button" class="small" id="gcBotFetchQqBtn">拉取 QQ</button>
+            <button type="button" class="small" data-gc-upload-target="ruleBot">上传图片</button>
+            <button type="button" class="small" id="gcBotClearAvBtn">恢复像素</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="meta u-mt-10">提示：网易云牌桌共享音乐已直接集成进牌桌网页内——房主进房间后点击「♪ 网易云歌单」即可导入歌单与点歌，全桌好友同步收听并可切下一首（纯浏览器播放，0 AI Token 消耗）。</div>
+  </div>
+
+  <!-- ═══ 子页签 4：AI 陪玩与 4 道刚性护栏 ═══ -->
+  <div class="gc-panel" id="gcPanelAi" data-gc-panel="ai" hidden>
+    <div class="ts-bento-card" style="padding:16px 18px">
+      <div class="ts-bento-head">
+        <div class="row u-items-center u-gap-8 u-wrap">
+          <strong class="ts-bento-title">4 道刚性 AGY 护栏（强制开启）</strong>
+          <span class="ts-pill is-green">全部生效</span>
+        </div>
+        <button type="button" class="small" id="gcRunAuditBtn">运行防泄与护栏自检</button>
+      </div>
+      <div class="ts-recessed-tray">
+        <div class="u-grid u-gap-8" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))" id="gcGuardChecklist">
+          <div class="ac-mini-card"><span class="pill">护栏 1</span> <span class="meta">严禁公网触碰 AGY · 已关死 /api/ai-proxy/</span></div>
+          <div class="ac-mini-card"><span class="pill">护栏 2</span> <span class="meta">每桌硬锁最多 1 席本机 AI（其余走零消耗规则）</span></div>
+          <div class="ac-mini-card"><span class="pill">护栏 3</span> <span class="meta" id="gcGuardSkipText">必选动作 0 唤醒直接跳过（累计 0 次）</span></div>
+          <div class="ac-mini-card"><span class="pill">护栏 4</span> <span class="meta" id="gcGuardRateText">单车道串行 + 冷却 + 每小时上限熔断</span></div>
+        </div>
+      </div>
+      <div class="u-mt-12">
+        <div class="row u-justify-between u-items-center">
+          <span class="meta">近 1 小时 AGY 轻会话调用量（触顶自动平滑退回规则电脑，不卡桌）</span>
+          <strong class="u-text-125" id="gcHourlyRatioText">0 / 90</strong>
+        </div>
+        <div class="u-mt-6" style="height:7px;border-radius:999px;background:var(--bg-muted);overflow:hidden">
+          <div id="gcHourlyBar" style="height:100%;width:0%;border-radius:999px;background:var(--grad-progress);transition:width .25s ease"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ts-bento-card u-mt-12" style="padding:16px 18px">
+      <div class="ts-bento-head">
+        <strong class="ts-bento-title">陪玩模式与联动策略</strong>
+        <button type="button" class="small primary" id="gcSaveCfgBtn">保存配置</button>
+      </div>
+      <div class="ts-recessed-tray u-mb-12">
+        <div class="u-grid u-gap-12" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+          <div>
+            <label class="meta u-block u-mb-4">陪玩档位（随时一键切换）</label>
+            <select class="u-w-full" id="gcPlayMode">
+              <option value="full">全脑模式（默认）：本机 AGY 亲自选牌 + 吐槽 + 战报入库</option>
+              <option value="eco">省流陪玩档：规则引擎秒出牌 + 仅叫地主/炸弹/结算开口</option>
+            </select>
+          </div>
+          <div>
+            <label class="meta u-block u-mb-4">牌桌发言频率</label>
+            <select class="u-w-full" id="gcChatFreq">
+              <option value="quiet">安静（偶尔冒一句）</option>
+              <option value="normal">适中（自然互动）</option>
+              <option value="chatty">话痨（热场接梗）</option>
+            </select>
+          </div>
+          <div>
+            <label class="meta u-block u-mb-4">牌桌展示昵称（留空自动跟随当前角色名）</label>
+            <input class="u-w-full" type="text" id="gcAgentName" maxlength="12" placeholder="默认自动跟随当前角色卡">
+          </div>
+          <div>
+            <label class="meta u-block u-mb-4">单小时调用熔断上限 / 最小间隔 (ms)</label>
+            <div class="row u-gap-8">
+              <input type="number" id="gcMaxPerHour" min="15" max="240" step="5" value="90" style="width:50%">
+              <input type="number" id="gcMinInterval" min="1500" max="20000" step="500" value="4500" style="width:50%">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ts-inset-list">
+        <label class="ts-inset-row u-pointer">
+          <div class="ts-inset-row-meta">
+            <strong>自动好友软沙箱</strong>
+            <span>有其他好友入座时自动切冷壳，保护主人私密人设与记忆。</span>
+          </div>
+          <input type="checkbox" id="gcAutoSandbox" checked>
+        </label>
+        <label class="ts-inset-row u-pointer">
+          <div class="ts-inset-row-meta">
+            <strong>联动桌面 Live2D 桌宠表情与短气泡</strong>
+            <span>出炸弹、赢牌或被反超期间自动触发表情与桌面小反应。</span>
+          </div>
+          <input type="checkbox" id="gcPetLink" checked>
+        </label>
+        <label class="ts-inset-row u-pointer">
+          <div class="ts-inset-row-meta">
+            <strong>结算静默写入本地记忆库</strong>
+            <span>对局结束后自动沉淀简短战报，不向 QQ 群刷屏。</span>
+          </div>
+          <input type="checkbox" id="gcMemWriteback" checked>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 子页签 5：历史战绩与运行日志 ═══ -->
+  <div class="gc-panel" id="gcPanelHistory" data-gc-panel="history" hidden>
+    <div class="ts-grid-2">
+      <div class="ts-bento-card" style="padding:16px 18px">
+        <div class="ts-bento-head">
+          <strong class="ts-bento-title">最近对局战报</strong>
+          <span class="ts-pill is-neutral">本地记录</span>
+        </div>
+        <div class="ts-recessed-tray">
+          <div id="gcHistoryList" class="meta">暂无对局记录</div>
+        </div>
+      </div>
+      <div class="ts-bento-card" style="padding:16px 18px">
+        <div class="ts-bento-head">
+          <strong class="ts-bento-title">引擎与隔离日志</strong>
+          <span class="ts-pill is-blue">实时输出</span>
+        </div>
+        <pre class="u-m-0 u-overflow-auto" id="gcDiagLog" style="max-height:280px;font-size:11.5px;white-space:pre-wrap">暂无日志</pre>
+      </div>
+    </div>
+  </div>
+</section>

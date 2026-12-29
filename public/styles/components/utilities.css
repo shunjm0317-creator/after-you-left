@@ -1,0 +1,117 @@
+/* ============================================================================
+ * Semantic Layout & Spacing Utilities (public/styles/components/utilities.css)
+ *
+ * 位于 @layer utilities（高于 layout / components / views）：
+ * - 统一承接 HTML 分片中原先硬编码的 layout/spacing 行内 style="..."；
+ * - 所有间距类均消费 --ts-space-* 与 --density-scale 密度旋钮，
+ *   后续只需调整 tokens/daylight-tokens.css 即可全局拉开或收紧呼吸感。
+ * ============================================================================ */
+
+@layer utilities {
+  /* ── Display & Flex Direction ── */
+  .u-block { display: block; }
+  .u-flex { display: flex; }
+  .u-inline-flex { display: inline-flex; }
+  .u-grid { display: grid; }
+  .u-col, .u-flex-col { flex-direction: column; }
+  .u-flex-row { flex-direction: row; }
+  .u-row-center { display: flex; align-items: center; }
+  .u-row-between { display: flex; align-items: center; justify-content: space-between; }
+  .u-row-end { display: flex; align-items: center; justify-content: flex-end; }
+  .u-wrap { flex-wrap: wrap; }
+  .u-nowrap { flex-wrap: nowrap; }
+
+  /* ── Alignment ── */
+  .u-items-start { align-items: flex-start; }
+  .u-items-center { align-items: center; }
+  .u-items-end { align-items: flex-end; }
+  .u-items-stretch { align-items: stretch; }
+  .u-justify-start { justify-content: flex-start; }
+  .u-justify-between { justify-content: space-between; }
+  .u-justify-end { justify-content: flex-end; }
+  .u-justify-center { justify-content: center; }
+
+  /* ── Flex Sizing & Widths ── */
+  .u-flex-1 { flex: 1 1 0%; }
+  .u-flex-auto { flex: 1 1 auto; }
+  .u-shrink-0 { flex-shrink: 0; }
+  .u-w-full { width: 100%; }
+  .u-w-auto { width: auto; }
+  .u-minw-0 { min-width: 0; }
+  .u-minw-36 { min-width: 36px; }
+  .u-minw-74 { min-width: 74px; }
+  .u-minw-110 { min-width: 110px; }
+  .u-minw-120 { min-width: 120px; }
+  .u-minw-140 { min-width: 140px; }
+  .u-minw-160 { min-width: 160px; }
+  .u-minw-170 { min-width: 170px; }
+  .u-minw-180 { min-width: 180px; }
+  .u-minw-200 { min-width: 200px; }
+  .u-minw-220 { min-width: 220px; }
+  .u-minw-240 { min-width: 240px; }
+  .u-minw-260 { min-width: 260px; }
+  .u-flex-1-min180 { flex: 1 1 180px; min-width: 180px; }
+
+  /* ── Density-Aware Gap Scale ── */
+  .u-gap-0 { gap: 0; }
+  .u-gap-2 { gap: calc(2px * var(--density-scale, 1)); }
+  .u-gap-4 { gap: calc(var(--ts-space-1, 4px) * var(--density-scale, 1)); }
+  .u-gap-6 { gap: calc(6px * var(--density-scale, 1)); }
+  .u-gap-8 { gap: calc(var(--ts-space-2, 8px) * var(--density-scale, 1)); }
+  .u-gap-10 { gap: calc(10px * var(--density-scale, 1)); }
+  .u-gap-12 { gap: calc(var(--ts-space-3, 12px) * var(--density-scale, 1)); }
+  .u-gap-14 { gap: calc(14px * var(--density-scale, 1)); }
+  .u-gap-16 { gap: calc(var(--ts-space-4, 16px) * var(--density-scale, 1)); }
+  .u-gap-20 { gap: calc(var(--ts-space-5, 20px) * var(--density-scale, 1)); }
+
+  /* ── Density-Aware Margin & Padding Scale ── */
+  .u-m-0 { margin: 0; }
+  .u-mt-0 { margin-top: 0; }
+  .u-mt-2 { margin-top: calc(2px * var(--density-scale, 1)); }
+  .u-mt-4 { margin-top: calc(var(--ts-space-1, 4px) * var(--density-scale, 1)); }
+  .u-mt-6 { margin-top: calc(6px * var(--density-scale, 1)); }
+  .u-mt-8 { margin-top: calc(var(--ts-space-2, 8px) * var(--density-scale, 1)); }
+  .u-mt-10 { margin-top: calc(10px * var(--density-scale, 1)); }
+  .u-mt-12 { margin-top: calc(var(--ts-space-3, 12px) * var(--density-scale, 1)); }
+  .u-mt-14 { margin-top: calc(14px * var(--density-scale, 1)); }
+  .u-mt-16 { margin-top: calc(var(--ts-space-4, 16px) * var(--density-scale, 1)); }
+  .u-mb-0 { margin-bottom: 0; }
+  .u-mb-2 { margin-bottom: calc(2px * var(--density-scale, 1)); }
+  .u-mb-4 { margin-bottom: calc(var(--ts-space-1, 4px) * var(--density-scale, 1)); }
+  .u-mb-6 { margin-bottom: calc(6px * var(--density-scale, 1)); }
+  .u-mb-8 { margin-bottom: calc(var(--ts-space-2, 8px) * var(--density-scale, 1)); }
+  .u-mb-10 { margin-bottom: calc(10px * var(--density-scale, 1)); }
+  .u-mb-12 { margin-bottom: calc(var(--ts-space-3, 12px) * var(--density-scale, 1)); }
+  .u-mb-14 { margin-bottom: calc(14px * var(--density-scale, 1)); }
+  .u-mb-16 { margin-bottom: calc(var(--ts-space-4, 16px) * var(--density-scale, 1)); }
+  .u-ml-auto { margin-left: auto; }
+  .u-p-0 { padding: 0; }
+  .u-p-8 { padding: calc(var(--ts-space-2, 8px) * var(--density-scale, 1)); }
+  .u-p-10 { padding: calc(10px * var(--density-scale, 1)); }
+  .u-p-12 { padding: calc(var(--ts-space-3, 12px) * var(--density-scale, 1)); }
+  .u-p-14 { padding: calc(14px * var(--density-scale, 1)); }
+  .u-p-16 { padding: calc(var(--ts-space-4, 16px) * var(--density-scale, 1)); }
+
+  /* ── Grid Helpers ── */
+  .u-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .u-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  /* ── Typography & Overflow Helpers ── */
+  .u-text-11 { font-size: 11px; }
+  .u-text-12 { font-size: 12px; }
+  .u-text-125 { font-size: 12.5px; }
+  .u-text-13 { font-size: 13px; }
+  .u-text-14 { font-size: 14px; }
+  .u-text-15 { font-size: 15px; }
+  .u-text-right { text-align: right; }
+  .u-text-center { text-align: center; }
+  .u-fw-500 { font-weight: 500; }
+  .u-fw-600 { font-weight: 600; }
+  .u-fw-700 { font-weight: 700; }
+  .u-break-all { word-break: break-all; }
+  .u-nowrap-text { white-space: nowrap; }
+  .u-mono { font-family: var(--font-mono); }
+  .u-cursor-pointer { cursor: pointer; }
+  .u-overflow-auto { overflow: auto; }
+  .u-overflow-x-auto { overflow-x: auto; }
+}

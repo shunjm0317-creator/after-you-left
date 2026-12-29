@@ -1,0 +1,325 @@
+<section id="section-pet-center" data-page="interact" class="card ts-bento-shell span-all">
+  <!-- 顶部清爽双栏 Bento：左 桌宠舞台状态/皮肤/唤起主按钮 · 右 实时遥测与四维触碰体感曲线 -->
+  <div class="ts-grid-2 u-items-stretch">
+    <!-- 左栏：舞台主控 + 模型皮肤画廊 -->
+    <div class="ts-bento-card u-flex u-flex-col u-gap-14">
+      <div class="pet-stage-head">
+        <div class="u-minw-0 u-flex-1">
+          <div class="row u-items-center u-gap-6 u-wrap">
+            <h2>Live2D 桌宠 · 虚拟主播舞台</h2>
+            <span class="pill" id="petProcPill">未启动</span>
+            <span class="pill" id="petSsePill">离线</span>
+            <span class="pill" id="petRuntimePill">检测中…</span>
+          </div>
+          <div class="meta u-mt-4">Cubism 5/6 无背景 VTS 皮套 · 2D 快照防抖穿透 + 实时网格部位命中</div>
+        </div>
+        <label class="v2-switch" title="召唤或关闭桌面 Live2D 桌宠">
+          <input type="checkbox" role="switch" id="petMasterEnabled" aria-label="Live2D 桌宠总开关">
+          <span></span>
+        </label>
+      </div>
+
+      <div class="row u-gap-8 u-items-center u-wrap">
+        <button type="button" class="small primary" id="petLipSyncBtn">口型自检</button>
+        <button type="button" class="small" id="petRescanBtn">重扫模型</button>
+        <button type="button" class="small" id="petResetPosBtn">重置位置</button>
+        <button type="button" class="small" id="petInstallRuntimeBtn" hidden>安装 Electron 运行时</button>
+      </div>
+
+      <div class="meta" id="petStatusMsg" hidden></div>
+
+      <div class="ts-recessed-tray u-flex u-flex-col u-gap-10 u-flex-1">
+        <div class="ts-bento-head u-m-0">
+          <strong class="ts-bento-title">可用模型皮肤（点击卡片立即热切）</strong>
+          <span class="ts-pill is-neutral" id="petModelCount">0 款模型</span>
+        </div>
+        <div class="u-flex-1" id="petModelGrid" style="min-height:180px"></div>
+        <div class="meta">皮肤目录：<code id="petModelsDirPath">—</code></div>
+      </div>
+    </div>
+
+    <!-- 右栏：实时遥测 + 触碰部位/四维体感曲线内凹托盘卡 -->
+    <div class="ts-bento-card u-flex u-flex-col u-gap-14">
+      <div class="ts-bento-head u-m-0">
+        <strong class="ts-bento-title">舞台遥测与触碰体感曲线</strong>
+        <div class="ts-bento-head-actions">
+          <span class="pill" id="petMoodBadge">😌 平静自然</span>
+          <span class="pill" id="petAffectionBadge">好感 —</span>
+          <span class="pill b" id="petTactileStageBadge">Stage 0 常态</span>
+          <span class="pill" id="petNightBadge" hidden>深夜倍率 ×1.28</span>
+        </div>
+      </div>
+
+      <!-- 2×2 实时遥测内凹托盘 -->
+      <div class="ts-recessed-tray">
+        <div class="ac-hero-metrics">
+          <div class="ac-mini-card">
+            <div class="ac-mini-head"><span>当前加载皮套</span></div>
+            <div class="ac-mini-val" id="petTelModel">—</div>
+            <div class="meta" id="petTelModelSub">等待桌宠连接</div>
+          </div>
+          <div class="ac-mini-card">
+            <div class="ac-mini-head"><span>帧率 / 空闲限帧</span></div>
+            <div class="ac-mini-val" id="petTelFps">0 FPS</div>
+            <div class="meta" id="petTelFpsCap">上限 —</div>
+          </div>
+          <div class="ac-mini-card">
+            <div class="ac-mini-head"><span>口型 / 呼吸参数</span></div>
+            <div class="ac-mini-val" id="petTelMouth">待探测</div>
+            <div class="meta" id="petTelBreath">ParamBreath：—</div>
+          </div>
+          <div class="ac-mini-card">
+            <div class="ac-mini-head"><span>最近命中部位（网格）</span></div>
+            <div class="ac-mini-val" id="petTelHit">—</div>
+            <div class="meta" id="petTelHitMotion">左键点击桌宠任意部位测试</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 四维体感曲线内凹托盘 -->
+      <div class="u-flex u-flex-col u-gap-10" id="petTactileWrap">
+        <div class="ts-recessed-tray">
+          <div class="pet-tactile-bars">
+            <div class="ac-mini-card">
+              <div class="row u-justify-between u-items-center"><span class="meta">敏感度</span><strong class="u-text-125" id="petValSens">0</strong></div>
+              <div class="u-mt-6" style="height:6px;border-radius:999px;background:var(--bg-muted);overflow:hidden"><div id="petBarSens" style="height:100%;width:0%;border-radius:999px;background:#f472b6;transition:width .2s ease"></div></div>
+            </div>
+            <div class="ac-mini-card">
+              <div class="row u-justify-between u-items-center"><span class="meta">心跳紧绷</span><strong class="u-text-125" id="petValAro">0</strong></div>
+              <div class="u-mt-6" style="height:6px;border-radius:999px;background:var(--bg-muted);overflow:hidden"><div id="petBarAro" style="height:100%;width:0%;border-radius:999px;background:#fb7185;transition:width .2s ease"></div></div>
+            </div>
+            <div class="ac-mini-card">
+              <div class="row u-justify-between u-items-center"><span class="meta">害羞抗拒</span><strong class="u-text-125" id="petValShy">0</strong></div>
+              <div class="u-mt-6" style="height:6px;border-radius:999px;background:var(--bg-muted);overflow:hidden"><div id="petBarShy" style="height:100%;width:0%;border-radius:999px;background:#c084fc;transition:width .2s ease"></div></div>
+            </div>
+            <div class="ac-mini-card">
+              <div class="row u-justify-between u-items-center"><span class="meta">软化顺从</span><strong class="u-text-125" id="petValMelt">0</strong></div>
+              <div class="u-mt-6" style="height:6px;border-radius:999px;background:var(--bg-muted);overflow:hidden"><div id="petBarMelt" style="height:100%;width:0%;border-radius:999px;background:#38bdf8;transition:width .2s ease"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ts-inset-list">
+          <label class="ts-inset-row u-pointer">
+            <div class="ts-inset-row-meta">
+              <strong>启用触碰唤醒（四维心情双向联动）</strong>
+              <span id="petTactileLastHint">桌面保持纯净无 HUD；轻柔抚摸可哄回愉悦度，粗暴连戳/拉扯会拉低愉悦并加快呼吸。</span>
+            </div>
+            <input type="checkbox" id="petTactileEnabled" checked>
+          </label>
+          <div class="ts-inset-row u-wrap">
+            <div class="row u-gap-10 u-items-center u-wrap u-flex-1">
+              <label class="ac-inline-field">防抖<input type="number" id="petTactileDebounce" min="1500" max="6000" step="100" value="2700" class="u-w-80">ms</label>
+              <label class="ac-inline-field">冷却<input type="number" id="petTactileCooldown" min="6000" max="30000" step="500" value="12000" class="u-w-80">ms</label>
+            </div>
+            <button type="button" class="small" id="petTactileResetBtn">重置体感</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 动态皮套专属面板（当模型支持外观/表情/VTS 动作时由 pet.js 自动显隐） -->
+  <div class="pet-dynamic-panels">
+    <div class="ts-bento-card" id="petAppearanceWrap" hidden>
+      <div class="ts-bento-head">
+        <strong class="ts-bento-title">外观与姿态常驻开关（支持多选叠加，自动记忆）</strong>
+        <button type="button" class="small" id="petClearStickiesBtn">恢复默认造型</button>
+      </div>
+      <div class="ts-recessed-tray">
+        <div class="u-flex u-gap-8 u-wrap" id="petAppearanceBar"></div>
+      </div>
+    </div>
+
+    <div class="ts-bento-card" id="petEmotionWrap" hidden>
+      <div class="ts-bento-head">
+        <strong class="ts-bento-title">情绪表情预览（淡入淡出 + 微表情叠加）</strong>
+        <button type="button" class="small" id="petClearEmotionBtn">清除当前表情</button>
+      </div>
+      <div class="ts-recessed-tray">
+        <div class="u-flex u-gap-8 u-wrap" id="petEmotionBar"></div>
+      </div>
+    </div>
+
+    <div class="ts-bento-card" id="petVtsActionsWrap" hidden>
+      <div class="ts-bento-head">
+        <strong class="ts-bento-title">专属动画动作</strong>
+        <span class="meta">播放期间自动让出头身参数，水印与常驻造型保持生效</span>
+      </div>
+      <div class="ts-recessed-tray">
+        <div class="u-flex u-gap-8 u-wrap" id="petVtsActionsBar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 进阶配置收进 .ts-details-bento -->
+  <div class="pet-advanced-stack">
+    <!-- 进阶抽屉 1：部位标定器 -->
+    <details class="ts-details-bento">
+      <summary>
+        <span>部位标定器（点哪标哪 · 网格与热区微调）</span>
+        <span class="pill u-ml-auto" id="petCalibPartId" style="margin-right:8px">未选中部件</span>
+      </summary>
+      <div class="ts-details-body" id="petCalibWrap">
+        <div class="meta u-mb-10" id="petCalibActiveInfo">点击桌宠任意部位，这里会实时高亮命中部件并自动载入标定项。</div>
+        <div class="ts-recessed-tray u-flex u-flex-col u-gap-8">
+          <div class="row u-gap-8 u-wrap u-items-center">
+            <input class="u-minw-140" type="text" id="petCalibLabel" placeholder="中文部位名" maxlength="48" style="flex:1 1 140px">
+            <select id="petCalibZone" style="min-width:148px">
+              <option value="head">头顶发丝 (head)</option>
+              <option value="face">脸颊唇边 (face)</option>
+              <option value="neck_shoulder">颈肩锁骨 (neck_shoulder)</option>
+              <option value="arm_hand">手与手臂 (arm_hand)</option>
+              <option value="chest">胸前 (chest)</option>
+              <option value="waist_skirt">腰腹裙摆 (waist_skirt)</option>
+              <option value="leg_intimate">腿部丝袜/敏感区 (leg_intimate)</option>
+              <option value="intimate_core">小穴 (intimate_core)</option>
+            </select>
+            <label class="ac-inline-field u-gap-6">敏感度<input type="range" id="petCalibWeight" min="0.3" max="2.5" step="0.1" value="1" style="width:96px"><span id="petCalibWeightVal" class="meta" style="min-width:32px">1.0×</span></label>
+          </div>
+          <div class="row u-gap-8 u-wrap u-items-center">
+            <input class="u-minw-0" type="text" id="petCalibPrompt" placeholder="可选：该部位专属触感备注（唤醒时轻提示给当前角色）" maxlength="140" style="flex:1 1 160px">
+            <button type="button" class="small primary" id="petCalibSaveBtn">保存标定</button>
+            <button type="button" class="small" id="petCalibResetPartBtn">恢复默认</button>
+          </div>
+        </div>
+        <div id="petCalibRegionBox" class="u-mt-10" hidden>
+          <div class="row u-justify-between u-items-center u-gap-8 u-wrap u-mb-6">
+            <span class="meta"><strong>空间热区范围微调</strong>（拖动滑条可在桌宠上短暂预览 3 秒范围）</span>
+            <button type="button" class="small" id="petCalibPreviewRegionBtn">预览热区 3 秒</button>
+          </div>
+          <div class="row u-gap-10 u-wrap u-items-center">
+            <label class="ac-inline-field">左右 X<input type="range" id="petRegCx" min="0.15" max="0.85" step="0.01" value="0.49" style="width:86px"><span class="meta" id="petRegCxVal">0.49</span></label>
+            <label class="ac-inline-field">上下 Y<input type="range" id="petRegCy" min="0.2" max="0.92" step="0.01" value="0.66" style="width:86px"><span class="meta" id="petRegCyVal">0.66</span></label>
+            <label class="ac-inline-field">横向半径<input type="range" id="petRegRx" min="0.04" max="0.35" step="0.005" value="0.19" style="width:86px"><span class="meta" id="petRegRxVal">0.19</span></label>
+            <label class="ac-inline-field">纵向半径<input type="range" id="petRegRy" min="0.03" max="0.25" step="0.005" value="0.095" style="width:86px"><span class="meta" id="petRegRyVal">0.10</span></label>
+          </div>
+        </div>
+        <div id="petCalibPartsList" class="u-mt-10 u-flex u-gap-6 u-wrap u-overflow-auto" style="max-height:160px"></div>
+      </div>
+    </details>
+
+    <!-- 进阶抽屉 2：舞台物理、看屏陪玩与进程日志 -->
+    <details class="ts-details-bento">
+      <summary>
+        <span>进阶配置 · 舞台物理、实时看屏陪玩与进程日志</span>
+        <span class="pill u-ml-auto" id="petEcoModeBadge" style="margin-right:8px">常态待机</span>
+      </summary>
+      <div class="ts-details-body ts-bento-card u-flex u-flex-col u-gap-14" style="box-shadow:none;padding:14px 18px 18px;border-radius:0">
+        <!-- 舞台与物理参数 -->
+        <div class="ts-inset-list">
+          <div class="setting-row">
+            <div class="setting-row-info">
+              <span class="setting-row-title">眼神与头身跟随鼠标</span>
+              <div class="setting-row-desc">平滑驱动 ParamEyeBall / ParamAngle / ParamBodyAngle（保留 30% 待机呼吸底噪）。</div>
+            </div>
+            <div class="setting-row-ctrl u-gap-10">
+              <input type="range" id="petFollowStrength" min="0" max="1.5" step="0.05" value="0.7" style="width:110px">
+              <span class="meta" id="petFollowStrengthVal">70%</span>
+              <input type="checkbox" id="petMouseFollow" aria-label="启用眼神与头身跟随鼠标">
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row-info">
+              <span class="setting-row-title">缩放比例</span>
+              <div class="setting-row-desc">桌面上把鼠标停在人物上滚动滚轮亦可实时缩放并自动保存。</div>
+            </div>
+            <div class="setting-row-ctrl u-gap-10">
+              <input type="range" id="petScaleRange" min="0.25" max="1.8" step="0.05" value="1" style="width:160px">
+              <span class="meta" id="petScaleVal" style="min-width:44px">100%</span>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row-info">
+              <span class="setting-row-title">空闲降帧（省显卡护栏）</span>
+              <div class="setting-row-desc">鼠标静止超过 10 秒自动平滑降帧，交互瞬间恢复最高帧率。</div>
+            </div>
+            <div class="setting-row-ctrl u-gap-10">
+              <label class="ac-inline-field">峰值<input type="number" id="petMaxFps" min="15" max="120" value="60" class="u-w-80"></label>
+              <label class="ac-inline-field">空闲<input type="number" id="petIdleFps" min="8" max="60" value="24" class="u-w-80"></label>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row-info">
+              <span class="setting-row-title">鼠标后退侧键静默语音模式</span>
+              <div class="setting-row-desc">穿透式监听不拦截浏览器后退；改成「长按说话松手即发」可彻底防止浏览网页误开麦（自带 60 秒自动收麦保护）。</div>
+            </div>
+            <div class="setting-row-ctrl u-gap-8 u-wrap">
+              <select class="u-minw-170" id="petMouseBackMode">
+                <option value="toggle">单击静默开/关麦</option>
+                <option value="hold">长按说话松手即发（防误触）</option>
+                <option value="disabled">停用后退侧键</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row-info">
+              <span class="setting-row-title">自然呼吸与眨眼待机</span>
+              <div class="setting-row-desc">驱动 ParamBreath 与多频头身微晃带动作者物理；若模型自带 Motions 亦显示兼容动作按钮。</div>
+            </div>
+            <div class="setting-row-ctrl u-gap-8 u-wrap">
+              <span class="u-gap-6 u-items-center" id="petLegacyMotionRow" style="display:none">
+                <select id="petIdleIndex" style="min-width:96px"></select>
+                <button type="button" class="small" data-pet-motion="head">head</button>
+                <button type="button" class="small" data-pet-motion="body">body</button>
+                <button type="button" class="small" data-pet-motion="special">special</button>
+                <button type="button" class="small" data-pet-motion="Idle">Idle</button>
+              </span>
+              <input type="checkbox" id="petIdleLoop" aria-label="启用自然呼吸与眨眼待机">
+            </div>
+          </div>
+        </div>
+
+        <!-- 实时看屏陪玩与全生态同步 -->
+        <div id="petScreenWatchWrap" class="ts-recessed-tray u-flex u-flex-col u-gap-10" style="max-width:100%;box-sizing:border-box">
+          <div class="ts-bento-head u-m-0">
+            <div class="row u-items-center u-gap-6 u-wrap">
+              <strong class="ts-bento-title">实时看屏陪玩与全生态同步</strong>
+              <span class="pill" id="petScreenFgBadge">窗口未感知</span>
+              <span class="pill" id="petScreenAuxBadge">旁路视觉：未启用</span>
+            </div>
+            <div class="row u-gap-8 u-items-center u-wrap">
+              <label class="ac-inline-field">陪玩冷却<input type="number" id="petScreenCooldownSec" min="30" max="300" step="5" value="60" class="u-w-80">秒</label>
+              <button type="button" class="small primary" id="petScreenPeekBtn">立即看一眼</button>
+            </div>
+          </div>
+          <div class="ts-inset-list">
+            <label class="ts-inset-row u-pointer">
+              <div class="ts-inset-row-meta"><strong>日常桌面轻看屏 (~7分钟)</strong><span>非全屏状态下低频轻瞥当前桌面动态。</span></div>
+              <input type="checkbox" id="petScreenEnabled">
+            </label>
+            <label class="ts-inset-row u-pointer">
+              <div class="ts-inset-row-meta"><strong>游戏/全屏自动开启陪玩</strong><span>检测到游戏进程或全屏/无边框全屏自动进入陪玩模式（QQ 静默）。</span></div>
+              <input type="checkbox" id="petScreenAutoPlay" checked>
+            </label>
+            <label class="ts-inset-row u-pointer">
+              <div class="ts-inset-row-meta"><strong>注入前台窗口状态 (0 Token)</strong><span>零额外消耗向上下文注入当前活动窗口标题。</span></div>
+              <input type="checkbox" id="petScreenL0Inject" checked>
+            </label>
+            <label class="ts-inset-row u-pointer">
+              <div class="ts-inset-row-meta"><strong>全屏自动降帧</strong><span>游戏全屏时自动降低 Live2D 渲染帧率以让出显卡资源。</span></div>
+              <input type="checkbox" id="petScreenFsLowFps" checked>
+            </label>
+            <label class="ts-inset-row u-pointer">
+              <div class="ts-inset-row-meta"><strong>全屏自动靠边</strong><span>全屏游戏期间自动停靠屏幕边缘避免遮挡视野。</span></div>
+              <input type="checkbox" id="petScreenFsEdgeDock" checked>
+            </label>
+          </div>
+          <div class="meta" id="petScreenSightingLog">切窗需稳定停留 10 秒才触发防串台；非全屏约 7 分钟一次可选轻瞥，检测到游戏进程或全屏/无边框全屏自动开启陪玩模式（QQ 静默）。</div>
+        </div>
+
+        <!-- 诊断日志 -->
+        <details class="ts-details-bento u-mt-0">
+          <summary>查看桌宠进程诊断日志</summary>
+          <div class="ts-details-body">
+            <pre class="u-overflow-auto" id="petDiagLog" style="max-height:180px">暂无日志</pre>
+          </div>
+        </details>
+      </div>
+    </details>
+  </div>
+</section>
