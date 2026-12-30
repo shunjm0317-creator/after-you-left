@@ -806,6 +806,17 @@ export function createHeartbeatScheduler({
     if (!matched && !isGoodnightText) {
       dropHit = expectationWatch.evaluateCrossChannelDrop({ channel, actionText, cfg, nowMs });
       if (dropHit?.matched) matched = true;
+      else if (dropHit?.silentNoted) {
+        const noteEv = repo.appendAudit({
+          eventType: 'lease',
+          lane: 'scene_expectation',
+          reasonCode: 'expectation_group_silent_note',
+          message: `失联期间主人现身群聊 → 静默记入私聊期望本子（不打断正常群聊）：${dropHit.causeSummary}，${dropHit.observedDetail}`,
+          nowMs,
+        });
+        broadcast('audit_event', noteEv);
+        return { ok: true, busted: false, silentNoted: true, entry: dropHit.entry };
+      }
     }
     if (!matched) return { ok: true, busted: false };
 
@@ -844,7 +855,8 @@ export function createHeartbeatScheduler({
 
     const canWakeNow = triggerSeparateWake && targetKey && getDshReady() && getCurrentMode() === 'reserved2' && !getSocialV2()?.paused;
     const allowGroupFirst = seCfg.groupFirstRemark !== false;
-    const isGroupScene = Boolean(allowGroupFirst && groupKey && (channel === 'group' || channel === 'poke'));
+    // 仅在明确说过「晚安/去睡觉」的强反差抓包时允许群里轻点一句，避免非睡眠/日常场景打断正常群聊
+    const isGroupScene = Boolean(allowGroupFirst && isSleepBust && groupKey && (channel === 'group' || channel === 'poke'));
     if (isGroupScene) {
       const gSt = getSocialV2State(groupKey);
       if (gSt) {

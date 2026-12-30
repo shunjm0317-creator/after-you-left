@@ -945,14 +945,48 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
       : Math.max(3, Number(seCfg.proactiveIgnoreGraceMin) || 12);
     if (idleMin < graceMin) return { matched: false, reason: 'within_grace' };
 
-    const laneCheck = isSceneLaneAvailable(cfg, nowMs);
-    if (!laneCheck.ok) return { matched: false, reason: `lane_${laneCheck.reason}` };
-
-    dropState.escalated = true;
+    const isGroupChannel = channel === 'group' || channel === 'poke';
     const causeSummary = dropState.mode === 'mid_chat'
       ? `热聊到一半停在你上一句后，已约 ${Math.round(idleMin)} 分钟未回私聊`
       : `你主动发消息后已约 ${Math.round(idleMin)} 分钟未回私聊`;
     const cleanAct = String(actionText || '在别的渠道活跃').trim().slice(0, 120);
+
+    // 未报备失联在群聊/拍一拍现身：绝不抢跑打断正常群聊，仅 0-Token 静默记入私聊期望本子（不扣唤醒配额）
+    if (isGroupChannel) {
+      dropState.escalated = true;
+      const saved = repo.upsertNotebookEntry({
+        dedupeKey: `drop:${dropState.anchorAt}:cc:${channel}`,
+        triggerKind: 'cross_channel_drop',
+        causeSummary,
+        observedChannel: channel,
+        observedCategory: channel,
+        observedApp: channel,
+        observedDetail: cleanAct,
+        dwellMin: 0,
+        idleMin: Math.round(idleMin),
+        screenshotPath: '',
+        status: 'noted',
+        ttlMs: getNotebookTtlMs(cfg),
+        nowMs,
+      });
+      persistDropState(nowMs);
+      onBroadcast('notebook_delta', { action: 'upsert', entry: rowToNotebookObj(saved) });
+      return {
+        matched: false,
+        silentNoted: true,
+        reason: 'group_silent_note',
+        entry: rowToNotebookObj(saved),
+        causeSummary,
+        observedDetail: cleanAct,
+        elapsedMin: Math.max(1, Math.round(idleMin)),
+        hook: { kind: 'custom', scene: '' },
+      };
+    }
+
+    const laneCheck = isSceneLaneAvailable(cfg, nowMs);
+    if (!laneCheck.ok) return { matched: false, reason: `lane_${laneCheck.reason}` };
+
+    dropState.escalated = true;
     const saved = repo.upsertNotebookEntry({
       dedupeKey: `drop:${dropState.anchorAt}:cc:${channel}`,
       triggerKind: 'cross_channel_drop',

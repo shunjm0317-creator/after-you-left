@@ -118,6 +118,11 @@ export function inferExpectedChannelsFromScene(sceneText = '', kind = 'custom') 
   if (/(?:微信|回个?微信)/i.test(s)) {
     expected.add('wechat_window');
   }
+  if (kind === 'brb' && /(?:玩一?会|放松|休息|摸会?鱼|缓一?会)/i.test(s)) {
+    expected.add('group');
+    expected.add('poke');
+    expected.add('qq_window');
+  }
   if (kind === 'brb' && /(?:玩一?会|放松|休息|摸会?鱼|抖音|刷会?视频|刷短视频|刷视频|b站|B站|bilibili|看(?:会|个)?(?:视频|电影|剧|动漫|番|直播)|游戏|开(?:一?把)|听会?歌|网易云)/i.test(s)) {
     expected.add('video');
     expected.add('game');

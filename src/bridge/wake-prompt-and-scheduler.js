@@ -1161,10 +1161,7 @@ export function createWakePromptAndScheduler(deps) {
     if (
       isGroupSessionKey(key)
       && autonomyV3?.getConfigRecord?.()?.config?.sceneExpectation?.mode !== 'off'
-      && (
-        (Array.isArray(st.unread) && st.unread.some((m) => m && m.isOwner))
-        || (Array.isArray(st.recentMessages) && st.recentMessages.slice(-15).some((m) => m && m.isOwner))
-      )
+      && Array.isArray(st.unread) && st.unread.some((m) => m && m.isOwner)
     ) {
       resultPrompt = `${resultPrompt}\n【私下记本子（仅你自己可见，绝不发到群里）】若你结合上下文留意到群里与他有关的在意动向（系统不预设你是否介意），可在常规回复或静默标签后另起一行附带 <cat-note mode="later">一句话客观记录</cat-note> 静默记入私聊期望本子留待之后算账；仅当你此刻压不住、想稍后在私聊找他时才用 mode="now"。若只是普通闲聊或玩梗无需记账则不要输出该标签；群聊发言仍严守软沙箱（禁私聊称呼/真名）。`;
     }

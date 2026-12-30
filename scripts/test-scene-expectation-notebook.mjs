@@ -244,7 +244,7 @@ await runTest('5. 期望本子 6h 持久化、沉默留痕注入、回聊 2 轮�
     h.v3.onOwnerPrivateSent(h.ownerKey, null, ['吃饭没'], t0 + 20_000);
     h.v3.repo.patchDriveState({ unanswered_count: 3 }, t0 + 30_000);
 
-    // 8 分钟后未回私聊却去群里冒泡 → 独立车道不因未回 3 条被挡，触发跨通道失联
+    // 8 分钟后未回私聊却去群里冒泡 → 绝不抢跑打断正常群聊，改为 0-Token 静默记入私聊期望本子且不累加普通未回计数
     const t8 = t0 + 8 * 60_000;
     const bust = h.v3.reportOwnerCrossChannelActivity({
       channel: 'group',
@@ -253,12 +253,13 @@ await runTest('5. 期望本子 6h 持久化、沉默留痕注入、回聊 2 轮�
       nowMs: t8,
       triggerSeparateWake: true,
     });
-    assert.equal(bust.busted, true);
+    assert.equal(bust.busted, false);
+    assert.equal(bust.silentNoted, true);
     assert.equal(h.v3.repo.getDriveState().unanswered_count, 3); // 未累加普通未回计数
-    assert.equal(h.wakes.some((w) => w.reason === 'scene_hook_group'), true);
+    assert.equal(h.wakes.some((w) => w.reason === 'scene_hook_group'), false, '未报备失联进群绝不能抢跑 scene_hook_group 打断正常群聊');
+    assert.equal(h.wakes.length, 0, '未报备失联进群仅静默记本子，不立刻轰炸私聊');
 
-    // 模型选择沉默收尾 → 本子留在 noted，私聊上下文可注入
-    h.v3.onOwnerProactiveTurnEnded(h.ownerKey, false, t8 + 5000);
+    // 条目静默留在 noted，后续私聊上下文自动带入
     const ctxLine = h.v3.buildNotebookContextLine(t8 + 60_000);
     assert.match(ctxLine, /期望本子/);
 
@@ -644,6 +645,70 @@ await runTest('13. 方案 B 模型自选 mode=now 立刻转私聊 + 独立车道
     assert.equal(r2.entry.status, 'noted');
     assert.match(r2.downgradeReason, /lane_lane_cooldown/);
     assert.equal(h.wakes.length, 1);
+  } finally {
+    h.cleanup();
+  }
+});
+
+await runTest('14. 群聊冷点仅限睡眠强反差：晚安偷跑水群允许 scene_hook_group；工作钩子水群仅私聊跟进、不打断群聊', async () => {
+  const hSleep = makeHarness();
+  try {
+    const t0 = 1_760_090_000_000;
+    hSleep.v3.onOwnerPrivateIncoming(hSleep.ownerKey, null, '晚安我先睡了', t0);
+    const res = hSleep.v3.reportOwnerCrossChannelActivity({
+      channel: 'group',
+      groupKey: hSleep.groupKey,
+      actionText: '跑到群里水群了',
+      nowMs: t0 + 10 * 60_000,
+      triggerSeparateWake: true,
+    });
+    assert.equal(res.busted, true);
+    assert.equal(res.isSleepBust, true);
+    assert.equal(hSleep.wakes.some((w) => w.reason === 'scene_hook_group'), true, '明确说晚安后跑去群里应保留群聊轻点能力');
+  } finally {
+    hSleep.cleanup();
+  }
+
+  const hWork = makeHarness();
+  try {
+    const t0 = 1_760_095_000_000;
+    hWork.v3.onOwnerPrivateIncoming(hWork.ownerKey, null, '我去写代码了', t0);
+    const res = hWork.v3.reportOwnerCrossChannelActivity({
+      channel: 'group',
+      groupKey: hWork.groupKey,
+      actionText: '跑到群里回了一句',
+      nowMs: t0 + 10 * 60_000,
+      triggerSeparateWake: true,
+    });
+    assert.equal(res.busted, true);
+    assert.equal(res.isSleepBust, false);
+    assert.equal(hWork.wakes.some((w) => w.reason === 'scene_hook_group'), false, '工作钩子不应抢跑 scene_hook_group 打断群聊');
+    assert.equal(hWork.wakes.some((w) => w.reason === 'scene_hook_private'), true, '工作钩子仅在私聊侧跟进');
+  } finally {
+    hWork.cleanup();
+  }
+});
+
+await runTest('15. 泛休闲/摸鱼报备默认豁免群聊：说「去摸会鱼/去放松一会」进群聊天 0-Token 放行不误抓', async () => {
+  const h = makeHarness();
+  try {
+    const t0 = 1_760_100_000_000;
+    for (const msg of ['我去摸会鱼', '去放松一会', '去休息一会', '我去玩一会']) {
+      const hook = detectSceneWatchFromOwnerMessage(msg, t0);
+      assert.equal(hook?.kind, 'brb', `${msg} 应识别为 brb`);
+      assert.ok(hook.expectedChannels.includes('group'), `${msg} 应默认放行 group 通道`);
+      assert.ok(hook.expectedChannels.includes('qq_window'), `${msg} 应默认放行 qq_window 通道`);
+    }
+    h.v3.onOwnerPrivateIncoming(h.ownerKey, null, '我去摸会鱼', t0);
+    const res = h.v3.reportOwnerCrossChannelActivity({
+      channel: 'group',
+      groupKey: h.groupKey,
+      actionText: '在群里水了两句',
+      nowMs: t0 + 8 * 60_000,
+      triggerSeparateWake: true,
+    });
+    assert.equal(res.busted, false);
+    assert.equal(h.wakes.length, 0);
   } finally {
     h.cleanup();
   }
