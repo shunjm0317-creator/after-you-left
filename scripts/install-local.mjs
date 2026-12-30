@@ -315,10 +315,45 @@ async function hotReloadInstalledRuntime(dstDir, dataDir) {
     ensureRuntimeInitialized(dataDir);
   } catch {}
 
-  // 1. 平滑热重启正在运行的 bridge.js 子进程（Sidecar 守护壳会在 5 秒内自动拉起新版代码；独立运行模式则自动补拉起）
+  // 1. 平滑热重启正在运行的 bridge.js 子进程（Windows 优先走本地管理接口，兜底查 PID；非 Windows 保持 ps 精准校验）
+  let restartedViaHttp = false;
+  if (process.platform === 'win32') {
+    try {
+      let port = 3120;
+      let tok = '';
+      try {
+        const cfgObj = JSON.parse(fs.readFileSync(path.join(dataDir, 'config.json'), 'utf8').replace(/^\uFEFF/, ''));
+        const p = Number(cfgObj?.consolePort);
+        if (Number.isInteger(p) && p >= 1 && p <= 65535) port = p;
+        if (typeof cfgObj?.consoleToken === 'string' && cfgObj.consoleToken.trim()) tok = cfgObj.consoleToken.trim();
+      } catch {}
+      if (!tok) {
+        try { tok = fs.readFileSync(path.join(dataDir, 'state', 'console-token'), 'utf8').trim(); } catch {}
+      }
+      if (tok) {
+        const ac = new AbortController();
+        const timer = setTimeout(() => ac.abort(), 2000);
+        try {
+          const r = await fetch(`http://127.0.0.1:${port}/api/restart?recycle=1`, {
+            method: 'POST',
+            headers: { 'x-console-token': tok, 'content-type': 'application/json' },
+            body: '{}',
+            signal: ac.signal,
+          });
+          if (r.ok) {
+            restartedViaHttp = true;
+            console.log(`  桥接热重载    : 已通过本地管理接口通知 bridge.js (:${port}) 平滑重启并加载新版代码`);
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    } catch {}
+  }
+
   const lockFile = path.join(dataDir, 'state', 'bridge.lock');
   try {
-    if (fs.existsSync(lockFile)) {
+    if (!restartedViaHttp && fs.existsSync(lockFile)) {
       const lockPid = Number(fs.readFileSync(lockFile, 'utf8').trim());
       if (Number.isInteger(lockPid) && lockPid > 1 && lockPid !== process.pid) {
         let cmdLine = '';
@@ -330,6 +365,17 @@ async function hotReloadInstalledRuntime(dstDir, dataDir) {
             if (Number.isInteger(ppid) && ppid > 1) {
               parentCmd = execFileSync('ps', ['-p', String(ppid), '-o', 'command='], { encoding: 'utf8', timeout: 2000 }).trim();
             }
+          } catch {}
+        } else {
+          try {
+            const psOut = execFileSync('powershell.exe', [
+              '-NoProfile',
+              '-Command',
+              `$p = Get-CimInstance Win32_Process -Filter "ProcessId=${lockPid}" -ErrorAction SilentlyContinue; if ($p) { $pp = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ParentProcessId)" -ErrorAction SilentlyContinue; "$($p.CommandLine)\`n$($pp.CommandLine)" }`,
+            ], { encoding: 'utf8', timeout: 3500, windowsHide: true }).trim();
+            const [c1 = '', c2 = ''] = psOut.split(/\r?\n/);
+            cmdLine = c1.trim();
+            parentCmd = c2.trim();
           } catch {}
         }
         if (cmdLine && /(?:^|[\\/])bridge\.js\b/.test(cmdLine)) {

@@ -540,19 +540,38 @@ export function createBootstrapFsAndLockManager({
     appendBridgeLog(`${line}\n`);
   }
 
-  function appendActivity(line) {
-    appendActivityLog(`[${localClock()}] ${redactSensitiveText(String(line).replace(/[\r\n]+/g, ' '))}\n`);
-  }
+  const ACTIVITY_RING_MAX = 200;
+  let activityRing = null;
 
-  function readActivityTail(n) {
+  function ensureActivityRingLoaded() {
+    if (activityRing !== null) return activityRing;
     try {
       const raw = fs.readFileSync(ACTIVITY_LOG, 'utf8');
-      const lines = raw.split('\n').filter(Boolean);
-      return lines.slice(-n).join('\n');
+      activityRing = raw.split('\n').filter(Boolean).slice(-ACTIVITY_RING_MAX);
     } catch {
-      return '';
+      activityRing = [];
     }
+    return activityRing;
   }
+
+  function appendActivity(line) {
+    const entry = `[${localClock()}] ${redactSensitiveText(String(line).replace(/[\r\n]+/g, ' '))}`;
+    const ring = ensureActivityRingLoaded();
+    ring.push(entry);
+    if (ring.length > ACTIVITY_RING_MAX) ring.splice(0, ring.length - ACTIVITY_RING_MAX);
+    appendActivityLog(`${entry}\n`);
+  }
+
+  function readActivityTail(n = 100) {
+    const count = Math.max(1, Math.min(ACTIVITY_RING_MAX, Number(n) || 100));
+    return ensureActivityRingLoaded().slice(-count).join('\n');
+  }
+
+  function clearActivityLog() {
+    activityRing = [];
+    try { fs.writeFileSync(ACTIVITY_LOG, ''); } catch {}
+  }
+  readActivityTail.clear = clearActivityLog;
 
   function loadOrCreateConsoleToken() {
     const tokenFile = path.join(STATE_DIR, 'console-token');
@@ -849,6 +868,7 @@ export function createBootstrapFsAndLockManager({
     log,
     appendActivity,
     readActivityTail,
+    clearActivityLog,
     loadOrCreateConsoleToken,
     loadOrCreateDesktopOwnerToken,
     hardenStateDirAcl,

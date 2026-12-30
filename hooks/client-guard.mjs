@@ -15,8 +15,18 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { decide } from '../cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mjs';
+import { createRequire } from 'node:module';
 import { resolveDataDir } from '../src/runtime-paths.js';
+
+const lazyRequire = createRequire(import.meta.url);
+let cachedGuardDecide = null;
+function getGuardDecide() {
+  if (!cachedGuardDecide) {
+    const mod = lazyRequire('../cat-workspace/.agents/plugins/qq-cat-runtime/guard-hook.mjs');
+    cachedGuardDecide = mod.decide;
+  }
+  return cachedGuardDecide;
+}
 
 export const SANDBOX_PROMPT_MARKER = '<!-- qq-cat-sandbox -->';
 export const NORMAL_SESSION_POLICIES = Object.freeze(['conservative', 'permissive']);
@@ -101,8 +111,9 @@ export function resolveCatConversationSession(conversationId, extraDataDirs = []
   const dirs = [...extraDataDirs, ...getCandidateDataDirs()];
   let ownerQQ = '';
   let ownerMid = '';
+  const ownerWechatIdSet = new Set();
   for (const dir of dirs) {
-    if (!ownerQQ || !ownerMid) {
+    if (!ownerQQ || !ownerMid || ownerWechatIdSet.size === 0) {
       const cfgFile = path.join(dir, 'config.json');
       try {
         if (fs.existsSync(cfgFile)) {
@@ -112,6 +123,37 @@ export function resolveCatConversationSession(conversationId, extraDataDirs = []
           }
           if (!ownerMid && cfg?.bilibili?.ownerMid != null && String(cfg.bilibili.ownerMid).trim() !== '') {
             ownerMid = String(cfg.bilibili.ownerMid).trim();
+          }
+          const rawWxOwner = cfg?.wechat?.ownerWechatId != null ? String(cfg.wechat.ownerWechatId).trim() : '';
+          if (rawWxOwner) {
+            ownerWechatIdSet.add(rawWxOwner);
+            // 同步解析 wechat-id-map.json 里的映射数字 UID（支持填 wxid_* / 昵称 / 数字 ID）
+            try {
+              const idMapFile = path.join(dir, 'state', 'wechat-id-map.json');
+              if (fs.existsSync(idMapFile)) {
+                const mapObj = JSON.parse(fs.readFileSync(idMapFile, 'utf8').replace(/^\uFEFF/, ''));
+                const entries = mapObj?.users && typeof mapObj.users === 'object'
+                  ? mapObj.users
+                  : (mapObj?.map && typeof mapObj.map === 'object' ? mapObj.map : mapObj);
+                if (entries && typeof entries === 'object') {
+                  for (const [k, v] of Object.entries(entries)) {
+                    const ks = String(k || '').trim();
+                    const vs = (v && typeof v === 'object')
+                      ? String(v.uid ?? v.id ?? v.numericId ?? v.wxid ?? '').trim()
+                      : String(v ?? '').trim();
+                    const vName = (v && typeof v === 'object')
+                      ? String(v.name ?? v.nickname ?? v.remark ?? '').trim()
+                      : '';
+                    if (ks === rawWxOwner && vs) ownerWechatIdSet.add(vs);
+                    if (vs === rawWxOwner && ks) ownerWechatIdSet.add(ks);
+                    if (vName && vName === rawWxOwner) {
+                      if (ks) ownerWechatIdSet.add(ks);
+                      if (vs) ownerWechatIdSet.add(vs);
+                    }
+                  }
+                }
+              }
+            } catch {}
           }
         }
       } catch {}
@@ -124,13 +166,18 @@ export function resolveCatConversationSession(conversationId, extraDataDirs = []
         const map = sess?.sessions && typeof sess.sessions === 'object' ? sess.sessions : {};
         for (const [sessId, item] of Object.entries(map)) {
           if (item && item.conversationId === cid) {
-            return { sessionKey: String(item.sessionKey || item.key || sessId || '').trim(), ownerQQ, ownerMid };
+            return {
+              sessionKey: String(item.sessionKey || item.key || sessId || '').trim(),
+              ownerQQ,
+              ownerMid,
+              ownerWechatIds: [...ownerWechatIdSet],
+            };
           }
         }
       }
     } catch {}
   }
-  return { sessionKey: '', ownerQQ, ownerMid };
+  return { sessionKey: '', ownerQQ, ownerMid, ownerWechatIds: [...ownerWechatIdSet] };
 }
 
 function parseHookArgsObject(raw) {
@@ -167,10 +214,15 @@ function evaluatePrivateBiliDouyinHookAccess(bareTool, ctx, args = {}) {
   const sk = String(ctx?.sessionKey || '').trim();
   const ownerQQ = String(ctx?.ownerQQ || '').trim();
   const ownerMid = String(ctx?.ownerMid || '').trim();
+  const ownerWechatIds = Array.isArray(ctx?.ownerWechatIds)
+    ? ctx.ownerWechatIds.map((x) => String(x || '').trim()).filter(Boolean)
+    : [];
   const ownerRe = ownerQQ ? new RegExp(`^qqb-p-${ownerQQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-[0-9a-f]{8,}$`, 'i') : null;
+  const isWechatOwner = ownerWechatIds.some((wxId) => sk === `wechat:private:${wxId}`);
   const isOwnerSession = Boolean(
     (ownerQQ && (sk === `private:${ownerQQ}` || sk === `qq:private:${ownerQQ}` || (ownerRe && ownerRe.test(sk))))
     || (ownerMid && sk === `bili-dm:${ownerMid}`)
+    || isWechatOwner
   );
   if (isOwnerSession) return null;
 
@@ -268,7 +320,7 @@ export function evaluateClientHook(payload, extraDataDirs = [], options = {}) {
 
   if (!isCatSession) {
     // 非猫猫会话：PreToolUse 协议要求必填 decision 字段（返回空对象 {} 会被宿主当作空 decision 拒绝）
-    const toolName = String(payload?.toolCall?.name || '').trim();
+    const toolName = String(payload?.toolCall?.name || payload?.tool_name || payload?.name || '').trim();
     const rawPolicy = options?.normalSessionPolicy || resolveNormalSessionPolicy(extraDataDirs);
     const policy = rawPolicy === 'conservative' ? 'conservative' : 'permissive';
     const decision = policy === 'permissive'
@@ -277,7 +329,7 @@ export function evaluateClientHook(payload, extraDataDirs = [], options = {}) {
     return { decision };
   }
 
-  const out = decide(payload);
+  const out = getGuardDecide()(payload);
   if (out?.decision === 'allow') {
     const info = extractCalledToolInfo(payload);
     const bareTool = normalizeBarePrivateToolName(info.name);

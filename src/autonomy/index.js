@@ -223,6 +223,27 @@ export function createAutonomySystemV3(opts = {}) {
     return { ok: false, error: `未知 action: ${action}` };
   }
 
+  function getMoodSnapshot(nowMs = Date.now()) {
+    try {
+      const ds = repo.getDriveState() || {};
+      const circ = getCirc(nowMs) || {};
+      const social = Math.max(0.05, Math.min(1, Number(ds.social_energy ?? 0.88)));
+      const isSleeping = Number(ds.is_sleeping) === 1;
+      const drowsiness = isSleeping ? 1 : Math.max(0, Math.min(1, Number(circ.drowsiness) || 0));
+      const unanswered = Math.max(0, Math.min(5, Number(ds.unanswered_count) || 0));
+      const arousal = Math.max(10, Math.min(95, Math.round(50 + (social - 0.5) * 34 - drowsiness * 30)));
+      const valence = Math.max(-60, Math.min(65, Math.round(12 + (social - 0.65) * 36 - Math.min(3, unanswered) * 8 - drowsiness * 10)));
+      let moodLabel = '安静';
+      if (isSleeping || drowsiness >= 0.52) moodLabel = '犯困';
+      else if (social < 0.3) moodLabel = '疲惫';
+      else if (valence <= -15) moodLabel = '低落';
+      else if (valence >= 18 && arousal >= 55) moodLabel = '轻快';
+      return { valence, arousal, drowsiness, social, moodLabel };
+    } catch {
+      return null;
+    }
+  }
+
   return {
     db: dbHandle.db,
     repo,
@@ -230,6 +251,7 @@ export function createAutonomySystemV3(opts = {}) {
     planner,
     scheduler,
     migration,
+    getMoodSnapshot,
     start: () => scheduler.start(),
     stop: () => { scheduler.stop(); dbHandle.close(); },
     close: () => { scheduler.stop(); dbHandle.close(); },

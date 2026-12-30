@@ -19,6 +19,37 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CODE_ROOT, ensureRuntimeInitialized, resolveDataDir, resolveNodeRuntimeExecutable } from '../../src/runtime-paths.js';
 import { readConsoleHtmlCached } from '../../src/console-template-assembler.js';
+import { readStaticAssetWithGzipCache } from '../../src/http/security-and-io.js';
+
+let _sidecarAssetVerCache = '';
+let _sidecarAssetVerAt = 0;
+function getSidecarAssetVer(codeRoot) {
+  const now = Date.now();
+  if (_sidecarAssetVerCache && now - _sidecarAssetVerAt < 3000) return _sidecarAssetVerCache;
+  try {
+    const h = crypto.createHash('sha256');
+    const statTag = (p) => {
+      try { const st = fs.statSync(p); h.update(`${p}:${st.size}:${Math.trunc(st.mtimeMs)};`); } catch {}
+    };
+    const walkTag = (dir, extRe) => {
+      if (!fs.existsSync(dir)) return;
+      for (const ent of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        const full = path.join(dir, ent.name);
+        if (ent.isDirectory()) walkTag(full, extRe);
+        else if (ent.isFile() && extRe.test(ent.name)) statTag(full);
+      }
+    };
+    statTag(path.join(codeRoot, 'public', 'console.html'));
+    walkTag(path.join(codeRoot, 'public', 'partials'), /\.html$/i);
+    walkTag(path.join(codeRoot, 'public', 'styles'), /\.css$/i);
+    walkTag(path.join(codeRoot, 'public', 'views'), /\.js$/i);
+    _sidecarAssetVerCache = h.digest('hex').slice(0, 10);
+  } catch {
+    _sidecarAssetVerCache = String(now);
+  }
+  _sidecarAssetVerAt = now;
+  return _sidecarAssetVerCache;
+}
 
 function readBridgePort() {
   try {
@@ -247,9 +278,18 @@ export function createSidecarRequestHandler({
         return;
       }
       try {
-        const cssBuf = fs.readFileSync(fullCss);
-        res.writeHead(200, { 'content-type': 'text/css; charset=utf-8', ...BASE_SECURITY_HEADERS, ...trustedCorsHeaders });
-        res.end(cssBuf);
+        const asset = readStaticAssetWithGzipCache(fullCss);
+        const useGz = Boolean(asset.gz && /\bgzip\b/i.test(String(req.headers['accept-encoding'] || '')));
+        const cacheControl = urlObj.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'no-cache';
+        res.writeHead(200, {
+          ...BASE_SECURITY_HEADERS,
+          ...trustedCorsHeaders,
+          'content-type': 'text/css; charset=utf-8',
+          'cache-control': cacheControl,
+          vary: 'Accept-Encoding',
+          ...(useGz ? { 'content-encoding': 'gzip' } : {}),
+        });
+        res.end(useGz ? asset.gz : asset.raw);
       } catch {
         res.writeHead(404, BASE_SECURITY_HEADERS);
         res.end();
@@ -265,9 +305,18 @@ export function createSidecarRequestHandler({
         return;
       }
       try {
-        const jsBuf = fs.readFileSync(fullJs);
-        res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', ...BASE_SECURITY_HEADERS, ...trustedCorsHeaders });
-        res.end(jsBuf);
+        const asset = readStaticAssetWithGzipCache(fullJs);
+        const useGz = Boolean(asset.gz && /\bgzip\b/i.test(String(req.headers['accept-encoding'] || '')));
+        const cacheControl = urlObj.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'no-cache';
+        res.writeHead(200, {
+          ...BASE_SECURITY_HEADERS,
+          ...trustedCorsHeaders,
+          'content-type': 'application/javascript; charset=utf-8',
+          'cache-control': cacheControl,
+          vary: 'Accept-Encoding',
+          ...(useGz ? { 'content-encoding': 'gzip' } : {}),
+        });
+        res.end(useGz ? asset.gz : asset.raw);
       } catch {
         res.writeHead(404, BASE_SECURITY_HEADERS);
         res.end();
@@ -286,10 +335,14 @@ export function createSidecarRequestHandler({
     ).trim();
     const providedConsoleTok = String(req.headers['x-console-token'] ?? '').trim();
 
-    // 3. 首页静态 HTML 壳：绝不向 HTML 注入明文 consoleToken 或 sidecarToken
+    // 3. 首页静态 HTML 壳：绝不向 HTML 注入明文 consoleToken 或 sidecarToken（附加静态资源指纹 ?v= 开启长缓存与 Gzip）
     if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
       try {
         let html = readConsoleHtmlCached(codeRoot);
+        const verSuffix = encodeURIComponent(getSidecarAssetVer(codeRoot));
+        html = html
+          .replace(/(<link\b[^>]*?\shref="\/styles\/[a-z0-9/-]+\.css)(")/gi, `$1?v=${verSuffix}$2`)
+          .replace(/(<script\b[^>]*?\ssrc="\/views\/[a-z0-9/-]+\.js)(")/gi, `$1?v=${verSuffix}$2`);
         const bootPayload = JSON.stringify({
           embedded: true,
           bridgePort,

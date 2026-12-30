@@ -43,6 +43,7 @@ import {
   isPrivateSessionKey,
 } from '../platform-key.js';
 import { isDefaultInternalSummaryOutput } from '../v2-hybrid-speedup.js';
+import { computeMoodTypingScale } from '../autonomy-v20.js';
 import { createRuntimeDb } from '../runtime-db.js';
 import { createSlowWorkerPool } from '../slow-worker-pool.js';
 import { compressImageForSticker } from '../media-normalize.js';
@@ -322,7 +323,7 @@ export async function assembleCoreMessaging(ctx) {
     getOwnerQq: () => cfg.ownerQQ,
     getOwnerWechatId: () => identity.resolveOwnerWechatUid(),
     getRoleName: () => String(readRoleState()?.role || '').trim(),
-    getMoodState: () => null,
+    getMoodState: () => services.optional('autonomy')?.getMoodSnapshot?.() ?? null,
     log,
   });
   lifecycle.register('sqlite-memory', () => sqliteMemory.close(), { priority: 40 });
@@ -794,7 +795,10 @@ export async function assembleCoreMessaging(ctx) {
     rememberSelfSentMessageId: (k, id) => services.get('mediaActions').rememberSelfSentMessageId(k, id),
     cancelProactiveCheckV2: (k) => services.get('social.scheduler').cancelProactiveCheckV2(k),
     markGroupMuted: (...a) => services.get('snapshotAndNotices').markGroupMuted(...a),
-    getTypingScale: () => 1,
+    getTypingScale: () => {
+      const snap = services.optional('autonomy')?.getMoodSnapshot?.();
+      return snap ? computeMoodTypingScale(snap) : 1;
+    },
     beforeAiTextSend: (k) => eventBus.emit(EVENTS.AI_BEFORE_TEXT_SEND, { key: k }),
     outboundGuards,
     isProactiveSessionTurn: (k) => Boolean(wakeAndRoleHelpers.findSocialV2StateReadOnly(k)?.lastWakeReason === 'proactiveCheck'),

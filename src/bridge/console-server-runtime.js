@@ -115,6 +115,13 @@ export function startConsoleServerRuntime(deps) {
     isOwnerBiliSessionKey,
   });
 
+  const ffCache = { key: null, at: 0, info: null };
+  const getCachedFfmpegInfo = (ffmpegPath = null) => {
+    const k = String(ffmpegPath || ''), now = Date.now();
+    if (ffCache.info && ffCache.key === k && now - ffCache.at < 60_000) return ffCache.info;
+    return (ffCache.key = k, ffCache.at = now, ffCache.info = probeFfmpegExecutable({ ffmpegPath: ffmpegPath || null }));
+  };
+
   const verifyDesktopOwnerCall = (reqObj) => {
     if (!reqObj || !reqObj.headers) return false;
     if (reqObj.headers['x-agent-self-key']) return false;
@@ -385,7 +392,7 @@ export function startConsoleServerRuntime(deps) {
         const agyStatus = isAgyBackend ? (api.getLiveStatus?.() ?? null) : null;
         const agyReady = isAgyBackend ? isAgyEngineReady(agyStatus) : false;
         if (agyStatus) agyStatus.engineReady = agyReady;
-        const ffmpegInfo = probeFfmpegExecutable({ ffmpegPath: cfg.socialV2?.voice?.ffmpegPath || null });
+        const ffmpegInfo = getCachedFfmpegInfo(cfg.socialV2?.voice?.ffmpegPath || null);
         sendJson({
           version: PLUGIN_VERSION,
           backend: cfg.backend,

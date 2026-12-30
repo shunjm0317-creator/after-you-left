@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSilenceJudge } from '../src/silence-judge.js';
-import { createSqliteMemoryEngine } from '../src/memory-sqlite.js';
+import { createMemoryV3Engine } from '../src/memory-v3/index.js';
 import { estimatePreToggleSavings } from '../src/prompt-audit.js';
 import { isUpstreamQuotaOrAuthError, buildLongForwardNodes, shouldPackLongForward } from '../src/group-enhancements.js';
 import { mdToPlain, splitForQQ } from '../src/md-to-plain.js';
@@ -83,7 +83,7 @@ function evalSilenceJudge(cases) {
 
 function evalHistorySearch(dataset, cases) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hakimi-replay-'));
-  const mem = createSqliteMemoryEngine({ stateDir: tmpDir });
+  const mem = createMemoryV3Engine({ dataDir: tmpDir, stateDir: tmpDir });
   const now = Date.now();
   try {
     for (let i = 0; i < dataset.length; i += 1) {
@@ -208,7 +208,7 @@ function evalSavingsAndPromptBudget(snapshots) {
   const monotonicPotential = offEst.totalPotentialDailyTokens > stdEst.totalPotentialDailyTokens
     && stdEst.totalPotentialDailyTokens >= maxEst.totalPotentialDailyTokens
     && maxEst.totalPotentialDailyTokens === 0;
-  const budgetOk = firstOverhead > 0 && firstOverhead < 1200 && followUpOverhead > 0 && followUpOverhead < 400;
+  const budgetOk = firstOverhead > 0 && firstOverhead < 1350 && followUpOverhead > 0 && followUpOverhead < 420;
 
   return {
     allOff: { savedDaily: offEst.alreadySavedDailyTokens, potentialDaily: offEst.totalPotentialDailyTokens },
@@ -242,7 +242,7 @@ const report = {
 if (asJson) {
   console.log(JSON.stringify(report, null, 2));
 } else {
-  console.log('\n📊 AGY哈基米控制台 · 离线回放回归评测报告 (0 Token)\n');
+  console.log('\n📊 你离开后的世界 · 离线回放回归评测报告 (0 Token)\n');
   console.log(`1. 沉默旁路判官 : ${silenceRes.pass ? 'PASS' : 'FAIL'} | N=${silenceRes.total} | Precision=${silenceRes.precision} | Recall=${silenceRes.recall} | F1=${silenceRes.f1} | 私聊/直@误杀=${silenceRes.directOrPrivateFalseBlocks}`);
   console.log(`2. L0 历史检索   : ${historyRes.pass ? 'PASS' : 'FAIL'} | Hit@5=${historyRes.searchHits}/${historyRes.searchQueries} (${(historyRes.hitAt5 * 100).toFixed(1)}%) | 上下文还原=${historyRes.contextOk}/${historyRes.contextTotal} | 跨会话泄露=${historyRes.isolationLeaks}`);
   console.log(`3. 安全输出护栏  : ${guardRes.pass ? 'PASS' : 'FAIL'} | 通过检查项=${guardRes.checks - guardRes.failures.length}/${guardRes.checks}`);

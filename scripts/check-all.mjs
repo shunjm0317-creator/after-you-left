@@ -154,6 +154,13 @@ for (const rule of LINE_BUDGET_RULES) {
 }
 console.log(`[check-all]    架构行数护栏通过（${LINE_BUDGET_RULES.length} 个核心巨型文件均在预算内）`);
 
+const archRes = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-arch-deps.mjs'), '--strict'], {
+  cwd: ROOT,
+  stdio: 'inherit',
+  windowsHide: true,
+});
+if (archRes.status !== 0) process.exit(archRes.status || 1);
+
 if (syntaxOnly) {
   process.exit(0);
 }

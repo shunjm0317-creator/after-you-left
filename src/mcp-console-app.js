@@ -906,19 +906,43 @@ export function buildMcpConsoleHtml() {
     ].join('\n');
     return `<script>\n(function () {\n${chunks.join('\n;\n')}\n;\n${postBoot}\n})();\n</script>\n`;
   });
+  // 品牌头像单次内联去重：避免多处 <img src="/plugin-logo.jpg"> 把 110KB+ Base64 重复复制 5 份导致单文件 HTML 膨胀 ~500KB
+  const BLANK_IMG_DATA_URI = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const inlineBrandAssets = {};
   try {
     const logoPath = fs.existsSync(path.join(CODE_ROOT, 'assets', 'plugin-logo.jpg'))
       ? path.join(CODE_ROOT, 'assets', 'plugin-logo.jpg')
       : path.join(CODE_ROOT, 'assets', 'author-avatar.jpg');
     const logoBuf = fs.readFileSync(logoPath);
     const logoUri = `data:image/jpeg;base64,${logoBuf.toString('base64')}`;
-    outHtml = outHtml.replace(/\/plugin-logo\.jpg(?:\?[^"'\s)]*)?/g, logoUri);
+    if (/\/plugin-logo\.jpg(?:\?[^"'\s)]*)?/i.test(outHtml)) {
+      inlineBrandAssets.logo = logoUri;
+      outHtml = outHtml.replace(
+        /(<img\b[^>]*?)\ssrc="\/plugin-logo\.jpg(?:\?[^"]*)?"/gi,
+        `$1 src="${BLANK_IMG_DATA_URI}" data-ayl-brand-asset="logo"`,
+      );
+      // 兼容非 <img> 标签内的零星残留引用
+      outHtml = outHtml.replace(/\/plugin-logo\.jpg(?:\?[^"'\s)]*)?/g, logoUri);
+    }
   } catch {}
   try {
-    const avatarBuf = fs.readFileSync(path.join(CODE_ROOT, 'assets', 'author-avatar.jpg'));
-    const dataUri = `data:image/jpeg;base64,${avatarBuf.toString('base64')}`;
-    outHtml = outHtml.replace(/\/author-avatar\.jpg(?:\?[^"'\s)]*)?/g, dataUri);
+    if (/\/author-avatar\.jpg(?:\?[^"'\s)]*)?/i.test(outHtml)) {
+      const avatarBuf = fs.readFileSync(path.join(CODE_ROOT, 'assets', 'author-avatar.jpg'));
+      const dataUri = `data:image/jpeg;base64,${avatarBuf.toString('base64')}`;
+      inlineBrandAssets.avatar = dataUri;
+      outHtml = outHtml.replace(
+        /(<img\b[^>]*?)\ssrc="\/author-avatar\.jpg(?:\?[^"]*)?"/gi,
+        `$1 src="${BLANK_IMG_DATA_URI}" data-ayl-brand-asset="avatar"`,
+      );
+      outHtml = outHtml.replace(/\/author-avatar\.jpg(?:\?[^"'\s)]*)?/g, dataUri);
+    }
   } catch {}
+  if (Object.keys(inlineBrandAssets).length > 0) {
+    const hydrateScript = `<script>(function(){var A=${JSON.stringify(inlineBrandAssets)};window.__AYL_BRAND_ASSETS__=A;var els=document.querySelectorAll('img[data-ayl-brand-asset]');for(var i=0;i<els.length;i++){var k=els[i].getAttribute('data-ayl-brand-asset');if(k&&A[k])els[i].src=A[k];}})();</script>`;
+    outHtml = outHtml.includes('</body>')
+      ? outHtml.replace('</body>', () => `${hydrateScript}\n</body>`)
+      : `${outHtml}\n${hydrateScript}`;
+  }
   cachedMcpHtmlKey = cacheKey;
   cachedMcpHtmlBody = outHtml;
   return outHtml;
