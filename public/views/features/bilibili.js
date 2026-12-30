@@ -237,7 +237,7 @@ function fillBiliConfigForm(cfg = {}) {
   if (coverChk) coverChk.checked = cfg.roamShareCover !== false;
   const roamCommentChk = document.getElementById('biliRoamCommentEnabled');
   if (roamCommentChk) roamCommentChk.checked = Boolean(cfg.roamCommentEnabled);
-  document.getElementById('biliRoamKeywords').value = Array.isArray(cfg.roamKeywords) ? cfg.roamKeywords.join(', ') : '哈基米, 猫咪, 鬼畜';
+  document.getElementById('biliRoamKeywords').value = Array.isArray(cfg.roamKeywords) ? cfg.roamKeywords.join(', ') : '日常, 音乐, 科普';
   document.getElementById('biliRoamBlacklist').value = Array.isArray(cfg.roamBlacklist) ? cfg.roamBlacklist.join(', ') : '带货, 擦边, 标题党, 纯搬运';
   renderBiliTargetChips();
   biliFormLoaded = true;
@@ -492,7 +492,7 @@ document.getElementById('biliTestDmBtn')?.addEventListener('click', async () => 
 document.getElementById('biliRoamNowBtn')?.addEventListener('click', async function () {
   this.disabled = true;
   const msgEl = document.getElementById('biliRoamNowMsg');
-  msgEl.textContent = '⏳ 正在按选题偏好静默搜片并唤醒哈基米品鉴…';
+  msgEl.textContent = '⏳ 正在按选题偏好静默搜片并唤醒角色品鉴…';
   msgEl.className = 'meta';
   try {
     const r = await api('/api/bili/admin/roam-now', 'POST', {});
@@ -510,7 +510,7 @@ document.getElementById('biliRoamNowBtn')?.addEventListener('click', async funct
         ? `（开口分享时自动附封面：${r.coverSentTargets.join(', ')}）`
         : '';
       const warnNote = r.warn ? ` · ⚠️ ${r.warn}` : '';
-      msgEl.textContent = `✅ 已刷到《${r.title}》(${r.bvid})，已投递给 ${r.deliveredTo}${covNote}${warnNote}！可前往「实时围观」查看`;
+      msgEl.textContent = `✅ 已刷到《${r.title}》(${r.bvid})，已投递给 ${r.deliveredTo}${covNote}${warnNote}！可前往「猫猫围观」查看`;
       msgEl.className = r.warn ? 'meta warn' : 'meta ok';
     }
   } catch (err) {

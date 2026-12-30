@@ -161,13 +161,13 @@ function renderObAgyChecklistItem(agyInfo) {
     ready = Boolean(ext.openaiReady);
     titleTxt = ready ? `✅ AI 引擎：OpenAI 兼容 API 已就绪 (${ext.openaiModel || '自定义模型'})` : '⬜ AI 引擎：OpenAI 兼容 API 待填写密钥';
     descTxt = ready
-      ? `直连 ${ext.openaiBaseUrl || 'OpenAI 兼容接口'}，完整保留角色卡、唤醒词与猫的记忆。`
+      ? `直连 ${ext.openaiBaseUrl || 'OpenAI 兼容接口'}，完整保留角色卡、唤醒词与长期记忆。`
       : '请前往「模型与思考 -> AI 推理引擎」填写 Base URL、API Key 与默认模型。';
   } else if (bMode === 'gemini-api') {
     ready = Boolean(ext.geminiReady);
     titleTxt = ready ? `✅ AI 引擎：Google Gemini API 已就绪 (${ext.geminiModel || 'gemini-2.5-flash'})` : '⬜ AI 引擎：Google Gemini API 待填写密钥';
     descTxt = ready
-      ? `通过 Google Gemini 官方 API 直连（模型 ${ext.geminiModel || 'gemini-2.5-flash'}），完整支持多模态看图与猫的记忆。`
+      ? `通过 Google Gemini 官方 API 直连（模型 ${ext.geminiModel || 'gemini-2.5-flash'}），完整支持多模态看图与长期记忆。`
       : '请前往「模型与思考 -> AI 推理引擎」填写 Gemini API Key 与默认模型。';
   } else {
     ready = Boolean(agyInfo?.clientLsConnected || agyInfo?.binaryExists || ext.fallbackReady);
@@ -207,8 +207,8 @@ function renderObChecklist(r, w) {
     }
     if (wlDesc) {
       wlDesc.textContent = wlDone
-        ? '只有已勾选的群聊或私聊好友，猫猫才会接收和回复；可随时去白名单页增删。'
-        : '默认安全白名单处于空置状态，请前往勾选允许猫猫发言的 QQ 群或好友。';
+        ? '只有已勾选的群聊或私聊好友，才会接收和回复；可随时去白名单页增删。'
+        : '默认安全白名单处于空置状态，请前往勾选允许发言的 QQ 群或好友。';
     }
     wlItem.classList.toggle('is-done', wlDone);
     wlItem.open = !wlDone;

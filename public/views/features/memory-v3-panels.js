@@ -35,7 +35,7 @@
         <div class="mv3-kpi-card">
           <div class="mv3-kpi-head"><span>今日记忆要点</span><span class="mv3-badge is-sky">${esc(tl?.dateStr || todayYmd())}</span></div>
           <div class="mv3-kpi-val">${allEntries.length}</div>
-          <div class="mv3-kpi-foot">主人 ${ownerCnt} · 猫猫 ${selfCnt}${peerCnt ? ` · 群/动态 ${peerCnt}` : ''}</div>
+          <div class="mv3-kpi-foot">主人 ${ownerCnt} · 角色 ${selfCnt}${peerCnt ? ` · 群/动态 ${peerCnt}` : ''}</div>
         </div>
         <div class="mv3-kpi-card">
           <div class="mv3-kpi-head"><span>今日热区切片</span><span class="mv3-badge is-rose">HOT</span></div>
@@ -426,7 +426,7 @@
           <div class="mv3-kpi-foot">${nextDay?.nextSolarYmd ? `下次日期 ${nextDay.nextSolarYmd}` : `已登记 ${allDays.length} 个纪念日`}</div>
         </div>
         <div class="mv3-kpi-card">
-          <div class="mv3-kpi-head"><span>猫猫自述账本</span><span class="mv3-badge is-violet">SelfFacts</span></div>
+          <div class="mv3-kpi-head"><span>角色自述账本</span><span class="mv3-badge is-violet">SelfFacts</span></div>
           <div class="mv3-kpi-val">${allSelfFacts.length}</div>
           <div class="mv3-kpi-foot">保证跨天人设与过往口径一致</div>
         </div>
@@ -567,7 +567,7 @@
           </div>
           <div style="font-size:12.5px;color:var(--mv3-text-1);line-height:1.52">${esc(s.statement)}</div>
         </div>`).join('')
-      : '<div class="mv3-empty">暂无匹配的猫猫自述记录。</div>';
+      : '<div class="mv3-empty">暂无匹配的角色自述记录。</div>';
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -1203,7 +1203,7 @@
         });
       } else if (t.dataset.mv3SfDel) {
         await core.req('/api/memory-v3/ledgers/self-fact', { method: 'POST', body: { action: 'delete', id: t.dataset.mv3SfDel } });
-        core.toast('已撤回该条猫猫自述');
+        core.toast('已撤回该条角色自述');
         await core.refreshAll();
       } else if (t.dataset.mv3RbBatch) {
         ev.preventDefault();

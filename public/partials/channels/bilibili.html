@@ -5,7 +5,7 @@
         </div>
 
 <section id="section-bili-auth" data-page="channels" class="card ts-bento-card span-all">
-          <h2 data-note="凭据仅加密存放在本机独立数据目录，绝不上传"><span class="ob-step-pill">1</span>连接你的 Bilibili 账号（App 扫码 / Cookie 导入）</h2>
+          <h2 data-note="凭据仅加密存放在本机独立数据目录，绝不上传"><span class="ob-step-pill">1</span>登录 Bilibili 账号（扫码 / Cookie）</h2>
           <div class="meta">扫码连接后可在群聊看懂 B 站视频并后台收发白名单私信（建议使用专属小号）。</div>
 
           <div id="biliAccountCard" class="bili-account-card ts-recessed-tray is-offline">
@@ -67,7 +67,7 @@
         </section>
 
 <section id="section-bili-config" data-page="channels" class="card ts-bento-card span-all">
-          <h2 data-note="白名单外严禁收发私信，默认关闭公开评论防误发"><span class="ob-step-pill">2</span>B 站联动总开关、主人绑定与安全边界</h2>
+          <h2 data-note="白名单外严禁收发私信，默认关闭公开评论防误发"><span class="ob-step-pill">2</span>B 站互动权限与主人绑定</h2>
           <div class="ts-recessed-tray">
             <div class="row u-wrap u-gap-12">
               <div class="u-flex-1-min200">
@@ -109,7 +109,7 @@
             </label>
             <label class="bili-switch-item setting-row u-pointer">
               <div class="setting-row-info">
-                <strong>允许哈基米发送 B 站私信</strong>
+                <strong>允许发送 B 站私信</strong>
                 <div class="meta">仅限发给主人与白名单 UID（建议双方互相关注）。</div>
               </div>
               <div class="setting-row-ctrl"><input type="checkbox" id="biliAllowSendDm" checked></div>
@@ -143,7 +143,7 @@
         </section>
 
 <section id="section-bili-roam" data-page="channels" class="card ts-bento-card span-all">
-          <h2 data-note="0-Token 本地静默选题护栏 · 支持分享到 QQ 群/私聊与 B 站私信"><span class="ob-step-pill">3</span><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg>B 站自主漫游</h2>
+          <h2 data-note="0-Token 本地静默选题护栏 · 支持分享到 QQ 群/私聊与 B 站私信"><span class="ob-step-pill">3</span><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg>B 站定时逛站与分享</h2>
           <div class="meta u-mb-10">在作息窗口内本地 0-Token 静默选片，打包字幕与九宫格画面后唤醒品鉴分享。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看漫游安全机制" data-tip="非窗口时段或达日上限时 0 Token 消耗；全程禁止自动点赞以防 -403 风控，开关拨动即自动保存生效。">?</span></div>
           <div class="bili-switch-grid setting-list ts-inset-list u-mb-12">
             <label class="bili-switch-item setting-row u-pointer">
@@ -181,7 +181,7 @@
             <label class="bili-switch-item setting-row u-pointer">
               <div class="setting-row-info">
                 <strong><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.6"/><circle cx="8.8" cy="8.8" r="1.5"/><path d="m20.5 15.2-4.6-4.6L6 20.5"/></svg>分享到 QQ 时自动附带视频封面图</strong>
-                <div class="meta">投递给 QQ 群或私聊时先发高清视频封面图，再由猫猫自然补上分享感受与链接。</div>
+                <div class="meta">投递给 QQ 群或私聊时先发高清视频封面图，再由角色自然补上分享感受与链接。</div>
               </div>
               <div class="setting-row-ctrl"><input type="checkbox" id="biliRoamShareCover" checked></div>
             </label>
@@ -197,7 +197,7 @@
             <div class="row u-wrap u-gap-12">
               <div class="u-flex-1-min220">
                 <label for="biliRoamKeywords">爱看的选题关键词（逗号分隔）</label>
-                <input type="text" id="biliRoamKeywords" placeholder="哈基米, 猫咪, 鬼畜">
+                <input type="text" id="biliRoamKeywords" placeholder="日常, 音乐, 科普">
               </div>
               <div class="u-flex-1-min220">
                 <label for="biliRoamBlacklist">屏蔽黑名单词（逗号分隔）</label>
@@ -222,7 +222,7 @@
               <label for="biliTestDmMid">收信人 UID（留空默认用主人 UID）</label>
               <input type="text" id="biliTestDmMid" placeholder="留空自动使用主人 UID">
               <label for="biliTestDmText">测试消息内容</label>
-              <textarea id="biliTestDmText" rows="2">哈喽！我是 AGY 哈基米，B 站私信通道已经打通啦～</textarea>
+              <textarea id="biliTestDmText" rows="2">你好，B 站私信通道已经连接成功啦～</textarea>
               <div class="row u-mt-8 u-gap-8">
                 <button type="button" id="biliTestDmBtn">发送测试私信</button>
                 <span class="meta" id="biliTestDmMsg"></span>
@@ -236,7 +236,7 @@
           <details class="settings-group ts-details-bento u-mt-0">
             <summary>展开调试面板</summary>
             <div class="settings-content ts-details-body">
-              <div class="meta">输入任意 <code>BV</code> 号或视频链接，实测哈基米调用 <code>bili_read_video</code> 抽取 <b>FFmpeg 3×3 九宫格雪碧图 / 高清封面</b> + WBI 字幕 + 热评的效果。</div>
+              <div class="meta">输入任意 <code>BV</code> 号或视频链接，实测调用 <code>bili_read_video</code> 抽取 <b>FFmpeg 3×3 九宫格雪碧图 / 高清封面</b> + WBI 字幕 + 热评的效果。</div>
               <div class="row u-mt-8 u-gap-8 u-wrap">
                 <input class="u-flex-1-min180" type="text" id="biliPreviewTarget" placeholder="如：BV1Wf1bzsE2f 或 https://www.bilibili.com/video/BV...">
                 <select class="u-w-auto" id="biliPreviewVisualMode" style="min-width:155px">

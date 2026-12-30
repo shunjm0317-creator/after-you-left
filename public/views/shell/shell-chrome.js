@@ -309,7 +309,7 @@ function updateOverview(status, modeLabel) {
       }
     } else if (!hasAllow) {
       document.getElementById('onboardingBannerTitle').textContent = '✅ OneBot 机器人已连上！还差最后一步：勾选白名单群或管理员 QQ';
-      document.getElementById('onboardingBannerDesc').textContent = '为安全起见默认不响应未授权群聊，点击右侧按钮直接勾选要让猫猫进驻的 QQ 群。';
+      document.getElementById('onboardingBannerDesc').textContent = '为安全起见默认不响应未授权群聊，点击右侧按钮直接勾选要启用的 QQ 群。';
       if (bannerBtn) {
         bannerBtn.dataset.view = 'sessions';
         bannerBtn.dataset.target = 'section-sessions';
@@ -378,7 +378,7 @@ function setConnectionError(error) {
   renderSidebarServiceMonitor(null);
 }
 document.getElementById('refreshConsole').addEventListener('click', async function () {
-  if (!(await uiConfirm('确定重启插件后台服务吗？\n白名单、角色卡与猫猫记忆均会完整保留。'))) return;
+  if (!(await uiConfirm('确定重启插件后台服务吗？\n白名单、角色卡与长期记忆均会完整保留。'))) return;
   this.disabled = true;
   if (typeof showConsoleToast === 'function') {
     showConsoleToast('🔄 正在重启插件后台…');

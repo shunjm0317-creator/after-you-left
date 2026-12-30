@@ -86,7 +86,7 @@ document.getElementById('simPromptPreset').addEventListener('change', async () =
 });
 document.getElementById('simPromptSave').addEventListener('click', async () => {
   const content = document.getElementById('simPromptText').value;
-  if (!(await uiConfirm('确定保存猫猫沙箱提示词（cat-workspace/AGENTS.md）？保存前会自动备份原文件，下一轮对话即生效。'))) return;
+  if (!(await uiConfirm('确定保存沙箱提示词（cat-workspace/AGENTS.md）？保存前会自动备份原文件，下一轮对话即生效。'))) return;
   setSimMsg('保存中…');
   const r = await api('/api/preset/sim-prompt', 'POST', { preset: simPromptPreset, content });
   if (!r.ok) { setSimMsg('❌ ' + (r.error || '保存失败'), false); return; }
@@ -98,7 +98,7 @@ document.getElementById('simPromptSave').addEventListener('click', async () => {
   }
   simPromptOriginal = content;
   setSimEditing(false);
-  setSimMsg('✅ 已保存猫猫沙箱提示词（下一轮生效）', true);
+  setSimMsg('✅ 已保存沙箱提示词（下一轮生效）', true);
   showConsoleToast('✅ 沙箱提示词已保存');
   document.getElementById('simPromptWarnings').textContent = (r.warnings || []).length ? '⚠️ ' + r.warnings.join('；') : '';
   document.getElementById('simPromptStatus').textContent = `${r.status?.label || simPromptPreset} · ${content.length} 字符 · 已保存`;
@@ -384,7 +384,7 @@ function renderRemindersList() {
   const box = document.getElementById('remListBody');
   if (!box) return;
   if (!remindersCache.length) {
-    box.innerHTML = '<div class="meta">当前尚未设置任何持久化闹钟；在 QQ 聊天中直接告诉哈基米“每天 07:30 叫我起床”即可自动写入，也可在下方展开手动补录。</div>';
+    box.innerHTML = '<div class="meta">当前尚未设置任何持久化闹钟；在 QQ 聊天中直接发送“每天 07:30 叫我起床”即可自动写入，也可在下方展开手动补录。</div>';
     return;
   }
   const typeLabels = { daily: '每天', weekdays: '工作日', once: '单次' };

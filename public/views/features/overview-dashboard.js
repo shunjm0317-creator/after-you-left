@@ -900,7 +900,7 @@
       if (stickerNoticeEl) {
         stickerNoticeEl.hidden = false;
         stickerNoticeEl.innerHTML = available
-          ? `<strong>FFmpeg 动图引擎已就绪</strong>${ff.path ? `（<code>${safeEsc(ff.path)}</code>）` : ''}：支持 QQ 动态 GIF 自动抽帧拼成多帧网格供猫猫识别，并支持表情动图压缩。`
+          ? `<strong>FFmpeg 动图引擎已就绪</strong>${ff.path ? `（<code>${safeEsc(ff.path)}</code>）` : ''}：支持 QQ 动态 GIF 自动抽帧拼成多帧网格供模型识别，并支持表情动图压缩。`
           : missingHtml;
       }
     }
@@ -1419,7 +1419,7 @@
               const ringTone = it.state === 'running' ? 'blue' : (it.state === 'error' ? 'red' : 'green');
               const ringPct = activeCount > 0 ? Math.min(100, activeCount * 35) : 100;
               return (
-                `<button type="button" class="ov-live-item ts-workload-card${itemCls}" data-live-key="${safeEsc(it.sessionKey)}" title="点击进入实时围观（${safeEsc(it.stateLabel)}）">`
+                `<button type="button" class="ov-live-item ts-workload-card${itemCls}" data-live-key="${safeEsc(it.sessionKey)}" title="点击进入猫猫围观（${safeEsc(it.stateLabel)}）">`
                 + `<div class="ts-wl-top">`
                 + `<span class="ts-wl-ring-slot" aria-hidden="true">${latestRingHtml(String(activeCount || 1), ringPct, ringTone, false)}</span>`
                 + `<div class="ts-wl-copy">`
@@ -1431,7 +1431,7 @@
               );
             }).join('')
           : (
-            '<button type="button" class="ov-live-item ts-workload-card is-idle" data-live-open="1" title="点击进入实时围观">'
+            '<button type="button" class="ov-live-item ts-workload-card is-idle" data-live-open="1" title="点击进入猫猫围观">'
             + `<div class="ts-wl-top"><span class="ts-wl-ring-slot" aria-hidden="true">${latestRingHtml('0', 0, 'muted', true)}</span>`
             + '<div class="ts-wl-copy"><div class="ts-wl-kicker"><span class="ts-wl-kicker-label">最新动态</span><span class="ov-tile-time">—</span></div>'
             + '<div class="ts-wl-main"><i class="ov-dot is-idle"></i><span class="ov-tile-val">安静待命中</span></div></div></div>'

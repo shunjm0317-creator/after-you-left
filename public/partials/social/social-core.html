@@ -74,7 +74,7 @@
           <strong class="u-text-13" title="点选后立即同步到所有群会话并热生效；手动改下方参数不会覆盖已存预设">场景预设</strong>
           <div class="row u-gap-10 u-items-center u-wrap">
             <button type="button" class="small" id="v2SaveCustomPresetBtn">+ 另存当前为预设</button>
-            <label class="u-inline-flex u-items-center u-gap-8 u-text-125 u-cursor-pointer u-m-0" title="禁止猫猫自行调高活跃档位">
+            <label class="u-inline-flex u-items-center u-gap-8 u-text-125 u-cursor-pointer u-m-0" title="禁止自动调高活跃档位">
               <span>锁定档位</span>
               <input class="u-w-auto" type="checkbox" role="switch" id="v2LockAgentWakeOverride" checked>
             </label>
@@ -146,7 +146,7 @@
             <label class="ts-inset-row u-pointer">
               <div class="ts-inset-row-meta">
                 <strong>叫名字唤醒</strong>
-                <span>群友提到猫猫昵称或角色设定名字时自然接话</span>
+                <span>群友提到角色昵称或设定名字时自然接话</span>
               </div>
               <input type="checkbox" role="switch" id="v2RecName">
             </label>
@@ -451,7 +451,7 @@
                   <strong id="cgCarryoverVal" class="cg-val-editable u-accent" tabindex="0" role="button" title="点击手动输入数值">14 条</strong>
                 </div>
                 <input type="range" id="cgCarryover" class="lg-slider" min="0" max="40" step="2" value="14">
-                <div class="meta u-sub-note">开新窗口时顺手带过去的前情条数，防止猫猫突然失忆。</div>
+                <div class="meta u-sub-note">开新窗口时顺手带过去的前情条数，防止上下文衔接断层。</div>
               </div>
             </div>
 
@@ -550,7 +550,7 @@
               <label class="u-flex-1">推荐普通消息概率</label><input class="u-w-80" type="number" id="v2RecProb" step="0.05" min="0" max="1">
             </div>
             <div class="row">
-              <label class="u-flex-1">推荐关键词（逗号分隔）</label><input class="u-flex-1" type="text" id="v2RecKeywords" placeholder="哈基米, 小猫, 猫猫, 咪, Gemini">
+              <label class="u-flex-1">推荐关键词（逗号分隔）</label><input class="u-flex-1" type="text" id="v2RecKeywords" placeholder="角色名, 昵称, 常用称呼">
             </div>
             <label>唤醒推荐提示（给 AI 看的文字）</label>
             <textarea id="v2WakeHint" rows="2" placeholder="例如：如果你在潜水，推荐 5~120 分钟、普通消息概率 0.05…"></textarea>
@@ -606,7 +606,7 @@
                 <div class="setting-row">
                   <div class="setting-row-info">
                     <span class="setting-row-title">思考过程使用简体中文</span>
-                    <div class="setting-row-desc">唤醒时引导模型用简洁的简体中文输出内部思考过程，方便在「实时围观」中直接阅读（零额外翻译开销）。</div>
+                    <div class="setting-row-desc">唤醒时引导模型用简洁的简体中文输出内部思考过程，方便在「猫猫围观」中直接阅读（零额外翻译开销）。</div>
                   </div>
                   <div class="setting-row-ctrl">
                     <input type="checkbox" role="switch" id="v2ChineseThinkingEnabled" aria-label="思考过程使用简体中文">
@@ -671,7 +671,7 @@
             </label>
           </div>
 
-          <div class="meta u-mb-10">免配置解析网易云与 QQ 音乐链接及分享卡，支持主动搜歌发卡。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看多模态听歌原理" data-tip="自动提取签名音源流、双语时间轴歌词、热评与封面，经 FFmpeg 截取精华段供猫猫原生多模态收听。">?</span></div>
+          <div class="meta u-mb-10">免配置解析网易云与 QQ 音乐链接及分享卡，支持主动搜歌发卡。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看多模态听歌原理" data-tip="自动提取签名音源流、双语时间轴歌词、热评与封面，经 FFmpeg 截取精华段供原生多模态收听。">?</span></div>
 
           <div class="v2-op-panel">
             <div class="v2-op-panel-head">
@@ -751,12 +751,12 @@
           <summary><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.4 1.5M5 4.5 3 6.5M19 4.5l2 2"/></svg>已保存的持久化闹钟 <span class="meta" id="v2RemCountBadge"></span>（对话自动创建，点击展开管理）</summary>
           <div class="settings-content">
             <div class="row u-justify-between u-items-center u-gap-8 u-mb-8 u-wrap">
-              <div class="meta">平时 0 Token 消耗，独立保存在本地 <code>state/reminders.json</code>，跨会话与重启不丢失；在 QQ 对猫猫说「每天 07:30 叫我起床」即可自动写入。</div>
+              <div class="meta">平时 0 Token 消耗，独立保存在本地 <code>state/reminders.json</code>，跨会话与重启不丢失；在 QQ 中发送「每天 07:30 叫我起床」即可自动写入。</div>
               <button type="button" class="small" id="remRefreshBtn">刷新</button>
             </div>
             <div id="remListBody" class="meta">加载闹钟列表中…</div>
             <details class="u-mt-10">
-              <summary class="u-cursor-pointer u-text-125" style="color:var(--text-secondary)">手动补录一条闹钟（一般直接跟猫猫说话即可，无需手填）</summary>
+              <summary class="u-cursor-pointer u-text-125" style="color:var(--text-secondary)">手动补录一条闹钟（一般直接聊天口头交代即可，无需手填）</summary>
               <div class="u-mt-8">
                 <div class="row u-gap-8 u-wrap u-items-center u-mb-8">
                   <select class="u-flex-1" id="remKeyPicker" style="min-width:190px">
@@ -855,7 +855,7 @@
               <label class="setting-row u-pointer">
                 <div class="setting-row-info">
                   <span class="setting-row-title">启用表情包体系</span>
-                  <div class="setting-row-desc">开启后允许猫猫浏览与发送 QQ 收藏表情及内置表情包库。</div>
+                  <div class="setting-row-desc">开启后允许浏览与发送 QQ 收藏表情及内置表情包库。</div>
                 </div>
                 <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="v2StickerEnabled"></div>
               </label>
@@ -875,7 +875,7 @@
             </div>
             <div class="row">
               <label class="u-flex-1">启用插件自带内置表情包</label><input class="u-w-auto" type="checkbox" role="switch" id="v2StickerIncludeBuiltin" checked>
-              <span class="meta u-flex-2">关闭后屏蔽内置「哈基米」图包，仅使用扩展包、自定义目录与 QQ 收藏表情。</span>
+              <span class="meta u-flex-2">关闭后屏蔽内置默认图包，仅使用扩展包、自定义目录与 QQ 收藏表情。</span>
             </div>
             <div class="row">
               <label class="u-flex-1">AI 收藏表情</label><input class="u-w-auto" type="checkbox" role="switch" id="v2StickerCollectEnabled">

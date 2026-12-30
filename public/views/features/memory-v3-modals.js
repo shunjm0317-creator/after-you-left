@@ -59,7 +59,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
   const PROMISOR_LABELS = {
     owner: { text: '主人承诺', cls: 'is-gold' },
-    bot: { text: '猫猫承诺', cls: 'is-rose' },
+    bot: { text: '角色承诺', cls: 'is-rose' },
     mutual: { text: '共同约定', cls: 'is-sky' },
     other: { text: '他人约定', cls: '' },
   };
@@ -471,7 +471,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
     const curDecision = existing?.decision_text || '';
 
     core.openModal({
-      title: isEdit ? `编辑手账 · ${curDate}` : '撰写猫猫手账',
+      title: isEdit ? `编辑手账 · ${curDate}` : '撰写角色手账',
       bodyHtml: `
         <div class="mv3-field-grid-2">
           <div class="mv3-field">
@@ -624,7 +624,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
         </div>
         <div class="mv3-field">
           <label class="mv3-label" for="mv3mProfSummary"><span>印象与画像摘要（<=260字）</span></label>
-          <textarea id="mv3mProfSummary" class="mv3-textarea" rows="4" placeholder="记录猫猫对 TA 的长期印象、相处边界与性格特点…">${esc(existing?.summary_body || '')}</textarea>
+          <textarea id="mv3mProfSummary" class="mv3-textarea" rows="4" placeholder="记录角色对 TA 的长期印象、相处边界与性格特点…">${esc(existing?.summary_body || '')}</textarea>
         </div>
         ${isEdit ? `<div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--mv3-border-1)">
           <span style="font-size:11.5px;color:var(--mv3-text-3)">累计互动 ${existing.interaction_cnt || 0} 次 · 更新于 ${formatDateTime(existing.updated_at_ms)}</span>

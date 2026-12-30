@@ -666,7 +666,7 @@
           notesEl.innerHTML = `<div class="ncm-lyric-empty-stage">`
             + `<span class="ncm-ambient-rings" aria-hidden="true"><span></span><span></span></span>`
             + `<strong>暂无本曲听感手记</strong>`
-            + `<span>共听完一首歌或解析单曲链接后，猫猫会自动生成完整听感卡片</span>`
+            + `<span>共听完一首歌或解析单曲链接后，会自动生成完整听感卡片</span>`
             + `</div>`;
         }
       }

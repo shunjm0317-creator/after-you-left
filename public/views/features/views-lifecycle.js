@@ -23,7 +23,7 @@
       {
         id: 'overview',
         domain: 'daily',
-        title: '运行总览',
+        title: '猫的世界',
         mount: () => { callIfFn('tickBridgeUptimeDisplay'); },
         refresh: () => {
           callIfFn('loadOnboardingConfig');
@@ -36,7 +36,7 @@
       {
         id: 'live',
         domain: 'daily',
-        title: '实时围观',
+        title: '猫猫围观',
         mount: () => {
           if (typeof document !== 'undefined' && !document.hidden) {
             callIfFn('ensureLiveStream');
@@ -52,7 +52,7 @@
       {
         id: 'memory',
         domain: 'daily',
-        title: '长期记忆',
+        title: '记忆中心',
         refresh: () => {
           callIfFn('refreshMemoryV3Center');
           return true;

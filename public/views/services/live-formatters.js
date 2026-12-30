@@ -217,7 +217,7 @@ const LIVE_TRIGGER_TAG_LABELS = Object.freeze({
   anymessage: '消息触发',
   message: '消息触发',
   proactive: '主动冒泡',
-  fact_check: '基米求真',
+  fact_check: '事实核验',
   group_increase: '新人入群',
   alarm: '闹钟提醒',
   ncm: '网易云联动',
@@ -286,7 +286,7 @@ function formatLivePromptPreview(raw) {
     } else if (/^(?:atMention|被\s*@|直接\s*@)/i.test(s) || /@提及/.test(s)) {
       badge = '被 @';
     } else if (/^(?:fact_check|基米求真)/i.test(s) || s.includes('【唤醒 · 基米求真')) {
-      badge = '基米求真';
+      badge = '事实核验';
     } else if (/^(?:proactive|主动冒泡)/i.test(s) || s.includes('【主动机会】')) {
       badge = '主动冒泡';
     } else if (/^(?:probability|随机)/i.test(s)) {

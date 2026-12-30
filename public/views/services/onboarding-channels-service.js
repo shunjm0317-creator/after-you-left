@@ -319,7 +319,7 @@ async function saveWechatDualConfig({ silent = false } = {}) {
   const payload = {
     enabled: true,
     autoStart: Boolean(document.getElementById('wxDualAutoStart')?.checked),
-    selfName: document.getElementById('wxDualSelfName')?.value?.trim() || '微信哈基米',
+    selfName: document.getElementById('wxDualSelfName')?.value?.trim() || '微信伴侣',
     ownerWechatId: document.getElementById('wxDualOwnerId')?.value?.trim() || '',
     watch: document.getElementById('wxDualWatch')?.value?.trim() || '',
   };

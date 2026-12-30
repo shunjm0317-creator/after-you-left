@@ -7,7 +7,7 @@
 <section id="section-doctor" data-page="ops" class="card span-all ts-bento-card">
   <div class="ts-bento-head">
     <div>
-      <h2 class="ts-bento-title">环境与架构深度体检</h2>
+      <h2 class="ts-bento-title">运行环境自检</h2>
       <p class="ts-bento-sub">一键诊断运行环境、网关连通、推理引擎与安全沙箱状态 <span class="apple-help-tip" tabindex="0" role="note" aria-label="查看体检覆盖项" data-tip="涵盖 10 项全链路检测：Node/SQLite WAL、端口冲突、OneBot 连通、白名单、Antigravity 引擎与 MCP、FFmpeg、防 SSRF / 22 项权限 / 扩展沙箱、死信队列与弹性会话轮转。">?</span></p>
     </div>
     <div class="ts-bento-head-actions">
@@ -61,7 +61,7 @@
         <div class="ts-inset-row">
           <div class="ts-inset-row-meta">
             <strong>重启桥接后台进程</strong>
-            <span>由本地守护器自动拉起恢复，白名单、角色卡与猫的记忆均完整保留。<span class="meta" id="restartMsg"></span></span>
+            <span>由本地守护器自动拉起恢复，白名单、角色卡与长期记忆均完整保留。<span class="meta" id="restartMsg"></span></span>
           </div>
           <div class="setting-row-ctrl">
             <button id="restartBtn" class="small is-subtle-danger">重启桥接</button>
@@ -114,8 +114,8 @@
 <section id="section-reference" data-page="reference" class="card span-all ts-bento-card" style="display:none">
       <div class="ts-bento-head">
         <div>
-          <h2 class="ts-bento-title">隔离沙箱 MCP 工具清单</h2>
-          <p class="ts-bento-sub">由插件内置的隔离沙箱 MCP 服务提供给 Antigravity CLI 猫猫会话，PreToolUse 守卫硬拦截一切非白名单宿主机工具。</p>
+          <h2 class="ts-bento-title">沙箱可用 MCP 工具</h2>
+          <p class="ts-bento-sub">由插件内置的隔离沙箱 MCP 服务提供给 Antigravity CLI 聊天会话，PreToolUse 守卫硬拦截一切非白名单宿主机工具。</p>
         </div>
       </div>
       <table>
@@ -137,7 +137,7 @@
         <tr><td>bili_send_dm</td><td>向主人或白名单 UID 发送 B 站私信（支持附带表情包 <code>stickerId</code>）</td></tr>
         <tr><td>bili_reply_comment</td><td>发表视频/动态评论或二级回复（需控制台显式开启公开评论开关，受每日配额限制）</td></tr>
         <tr><td>desktop_hakimi_memory_*</td><td>桌面客户端主人专用（list/add/delete）：读写全量跨端共享记忆（聊天沙箱内物理拦截）</td></tr>
-        <tr><td>qq_shared_memory_*</td><td>猫猫会话共享记忆（list/add）：主人私聊互通完整记忆，公开群聊强制锁定仅读写公开层</td></tr>
+        <tr><td>qq_shared_memory_*</td><td>聊天会话共享记忆（list/add）：主人私聊互通完整记忆，公开群聊强制锁定仅读写公开层</td></tr>
       </table>
       <div class="meta u-mt-10">发言模式工具：qq_get_prompt / qq_get_unread_messages / qq_get_recent_messages / qq_social_state / qq_send_burst / qq_send_message / qq_wait_for_messages / qq_set_wake_config / qq_mark_read / qq_memory_* / qq_slang_query / qq_slang_submit 等。</div>
     </section>

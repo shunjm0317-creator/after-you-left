@@ -1,4 +1,4 @@
-<div class="page-jump-nav v2-main-tabs span-all" id="memoryJumpNav" data-page="memory" role="tablist" aria-label="长期记忆功能分组" style="display:none" hidden>
+<div class="page-jump-nav v2-main-tabs span-all" id="memoryJumpNav" data-page="memory" role="tablist" aria-label="记忆中心功能分组" style="display:none" hidden>
   <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-jump-target="section-memory-v3-center">记忆中心</button>
 </div>
 
@@ -124,7 +124,7 @@
             <div class="mv3-ios-seg" id="mv3TimelineRoleSeg" role="tablist" aria-label="按说话人筛选">
               <button type="button" class="mv3-ios-seg-btn is-active" data-mv3-tl-role="all">全部</button>
               <button type="button" class="mv3-ios-seg-btn" data-mv3-tl-role="owner">主人</button>
-              <button type="button" class="mv3-ios-seg-btn" data-mv3-tl-role="self">猫猫</button>
+              <button type="button" class="mv3-ios-seg-btn" data-mv3-tl-role="self">角色</button>
               <button type="button" class="mv3-ios-seg-btn" data-mv3-tl-role="peer">群聊/动态</button>
             </div>
             <button type="button" class="mv3-btn is-sm" id="mv3TimelineOrderBtn" title="切换时间顺序">最新优先</button>
@@ -158,7 +158,7 @@
           <div class="mv3-bento-head">
             <div class="mv3-bento-title">
               <div class="mv3-bento-title-row">
-                <h3>猫猫手账与周结</h3>
+                <h3>角色手账与周结</h3>
                 <span class="mv3-badge is-violet" id="mv3DiariesCount">0 篇</span>
               </div>
               <span class="mv3-bento-sub">支持自动提炼、手动撰写或点开任意旧手账微调情绪与小决定。</span>
@@ -333,7 +333,7 @@
             <select id="mv3NewPromiseActor" class="mv3-select u-flex-1" aria-label="承诺方" style="min-width:92px">
               <option value="mutual">共同约定</option>
               <option value="owner">主人承诺</option>
-              <option value="bot">猫猫承诺</option>
+              <option value="bot">角色承诺</option>
             </select>
             <input type="date" id="mv3NewPromiseDue" class="mv3-input" aria-label="约定截止日期" style="flex:1.2;min-width:124px" />
             <button type="button" class="mv3-btn is-sm is-primary" id="mv3AddPromiseBtn">添加</button>
@@ -361,14 +361,14 @@
         <div class="mv3-bento-head u-mb-10">
           <div class="mv3-bento-title">
             <div class="mv3-bento-title-row">
-              <h3>猫猫自述</h3>
+              <h3>角色自述</h3>
               <span class="mv3-badge is-violet" id="mv3SelfFactsCount">0</span>
             </div>
           </div>
         </div>
         <div class="mv3-ios-search u-w-full u-mb-10">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="text" id="mv3SelfFactFilterInput" placeholder="过滤主题或自述内容…" autocomplete="off" aria-label="过滤猫猫自述" />
+          <input type="text" id="mv3SelfFactFilterInput" placeholder="过滤主题或自述内容…" autocomplete="off" aria-label="过滤角色自述" />
         </div>
         <div id="mv3SelfFactsList" class="mv3-list ts-recessed-tray" style="max-height:320px"></div>
       </div>

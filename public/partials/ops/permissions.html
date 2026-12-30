@@ -68,7 +68,7 @@
           <div class="row u-gap-12 u-wrap u-items-end u-m-0">
             <div class="u-flex-1 u-minw-220">
               <label for="jrApproveKeywords">自动同意暗号关键词（逗号分隔，防伪造仅匹配 <code>答案：</code> 段）</label>
-              <input type="text" id="jrApproveKeywords" placeholder="例如：哈基米, B站粉丝">
+              <input type="text" id="jrApproveKeywords" placeholder="例如：暗号, 群友推荐">
             </div>
             <div class="u-flex-1 u-minw-220">
               <label for="jrRejectKeywords">优先拒绝黑名单关键词（逗号分隔，全文扫描一票否决）</label>
@@ -208,7 +208,7 @@
         <div class="ts-inset-row">
           <div class="ts-inset-row-meta">
             <strong>普通对话客户端钩子（PreToolUse）策略</strong>
-            <span>保存在独立数据目录 <code>config.json</code> 中，在线更新不会覆盖；QQ 猫猫会话始终执行最严格的白名单沙箱。</span>
+            <span>保存在独立数据目录 <code>config.json</code> 中，在线更新不会覆盖；QQ 聊天会话始终执行最严格的白名单沙箱。</span>
           </div>
           <div class="setting-row-ctrl">
             <select class="u-minw-220" id="secNormalSessionPolicy" aria-label="普通对话客户端钩子策略" style="max-width:340px">
@@ -232,7 +232,7 @@
 <section id="section-token" data-page="ops" class="card span-all ts-bento-card">
       <div class="ts-bento-head">
         <div>
-          <h2 class="ts-bento-title">开发者：本机控制台访问令牌</h2>
+          <h2 class="ts-bento-title">本机控制台访问令牌</h2>
           <p class="ts-bento-sub">仅用于独立浏览器访问或调用管理 API（客户端侧边栏内置面板免填）。</p>
         </div>
       </div>

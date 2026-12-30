@@ -31,7 +31,7 @@ async function refreshSharedMemory({ fillForm = false } = {}) {
     if (fillForm && r.config) fillSharedMemoryForm(r.config);
     const items = Array.isArray(r.items) ? r.items : [];
     if (!items.length) {
-      box.innerHTML = '<div class="empty-state"><strong>暂无匹配的跨端共享记忆</strong><p>你可以在上方手动添加，或直接在桌面客户端对 AI 说「帮我记进哈基米共享记忆：…」。</p></div>';
+      box.innerHTML = '<div class="empty-state"><strong>暂无匹配的跨端共享记忆</strong><p>你可以在上方手动添加，或直接在桌面客户端对 AI 说「帮我记进跨端共享记忆：…」。</p></div>';
       return;
     }
     const catMap = {

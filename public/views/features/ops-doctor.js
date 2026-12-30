@@ -167,7 +167,7 @@ document.getElementById('doctorCopyReportBtn')?.addEventListener('click', async 
     return;
   }
   const lines = [
-    `### AGY哈基米 · 环境与架构体检报告 (${rep.score ?? '-'} / 100)`,
+    `### 你离开后的世界 · 运行环境自检报告 (${rep.score ?? '-'} / 100)`,
     `- 时间：${rep.checkedAt || new Date().toISOString()} · Node ${rep.nodeVersion || ''} · 耗时 ${rep.durationMs ?? 0}ms`,
     `- 结论：${redactDoctorText(rep.summary || '')}`,
     '',

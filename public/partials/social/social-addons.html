@@ -1,6 +1,6 @@
 <section id="section-v2-factcheck" data-page="social-v2" class="card span-all ts-bento-card">
       <div class="bili-section-head">
-        <h2><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.8"/><path d="m20 20-3.6-3.6"/></svg>基米求真</h2>
+        <h2><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.8"/><path d="m20 20-3.6-3.6"/></svg>事实核验</h2>
         <span class="pill" id="v2FcStatusPill">未启用</span>
       </div>
       <div class="meta">引用截图、合并转发或链接发送「求真」触发联网交叉辟谣，同谣言 24h 本地 0-Token 秒回。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看求真静默嗅探机制" data-tip="自动拆包识图并调用 web_search 交叉核验官方辟谣库输出五档求真卡；静默嗅探仅在确凿属谣言或旧闻时出声，属实或无定论保持静默。">?</span></div>
@@ -8,8 +8,8 @@
       <div class="bili-switch-grid ts-inset-list u-mt-10">
         <label class="bili-switch-item ts-inset-row">
           <div class="ts-inset-row-meta">
-            <strong>启用基米求真功能</strong>
-            <div class="meta">开启后，群里发送触发词（「基米求真」「求真」「查真假」「这是真的吗」）即可召唤联网查证。</div>
+            <strong>启用事实核验功能</strong>
+            <div class="meta">开启后，群里发送触发词（「求真」「查真假」「事实核验」「这是真的吗」）即可召唤联网查证。</div>
           </div>
           <input type="checkbox" role="switch" id="v2FcEnabled">
         </label>
@@ -26,7 +26,7 @@
         <div class="row u-gap-10 u-wrap">
           <div class="u-flex-1-min220">
             <label for="v2FcKeywords">主动召唤触发词（逗号分隔）</label>
-            <input type="text" id="v2FcKeywords" value="基米求真, 求真, 查真假, 帮查真假, 这是真的吗, 真的假的" placeholder="基米求真, 求真, 查真假, 这是真的吗, 真的假的">
+            <input type="text" id="v2FcKeywords" value="求真, 查真假, 事实核验, 帮查真假, 这是真的吗, 真的假的" placeholder="求真, 查真假, 事实核验, 这是真的吗, 真的假的">
           </div>
           <div style="flex:0 0 130px">
             <label for="v2FcCooldown">自动嗅探冷却(秒)</label>
@@ -164,14 +164,14 @@
         <label class="bili-switch-item ts-inset-row">
           <div class="ts-inset-row-meta">
             <strong>大成功 / 大失败 AI 人设吐槽</strong>
-            <div class="meta">本地出结果后，若触发大成功/大失败则唤醒猫猫用人设口吻顺嘴吐槽一句。</div>
+            <div class="meta">本地出结果后，若触发大成功/大失败则唤醒角色用人设口吻顺嘴吐槽一句。</div>
           </div>
           <input type="checkbox" role="switch" id="v2TrpgRoast" checked>
         </label>
         <label class="bili-switch-item ts-inset-row">
           <div class="ts-inset-row-meta">
             <strong>开放 AI KP/DM 真骰子与人物卡工具</strong>
-            <div class="meta">允许猫猫主动调 <code>qq_roll_dice</code> / <code>qq_trpg_sheet</code> 真随机暗骰/明骰与扣改 HP/SAN。</div>
+            <div class="meta">允许角色主动调 <code>qq_roll_dice</code> / <code>qq_trpg_sheet</code> 真随机暗骰/明骰与扣改 HP/SAN。</div>
           </div>
           <input type="checkbox" role="switch" id="v2TrpgAiTools" checked>
         </label>
@@ -216,7 +216,7 @@
       <div class="ts-bento-head">
         <div>
           <h2 class="ts-bento-title">黑话词库</h2>
-          <p class="ts-bento-sub">自动从群聊提炼新梗候选并联网考证，人工确认后注入聊天上下文供猫猫自然运用。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看黑话学习流程" data-tip="猫猫也可通过 qq_slang_submit 提交陌生词；候选词支持批量联网考证，审核确认后才会写入黑话词库生效。">?</span></p>
+          <p class="ts-bento-sub">自动从群聊提炼新梗候选并联网考证，人工确认后注入聊天上下文供自然运用。<span class="apple-help-tip" tabindex="0" role="note" aria-label="查看黑话学习流程" data-tip="也可通过 qq_slang_submit 提交陌生词；候选词支持批量联网考证，审核确认后才会写入黑话词库生效。">?</span></p>
         </div>
         <span class="meta" id="slangMsg"></span>
       </div>

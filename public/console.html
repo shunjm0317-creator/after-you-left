@@ -98,11 +98,11 @@
       <button type="button" class="ln-sidebar-toggle-btn" id="lnSidebarCollapseBtn" aria-label="折叠或展开侧边栏 ([)" aria-pressed="false" title="折叠 / 展开侧边栏 ([)">
         <svg class="lg-sf-ico" viewBox="0 0 24 24" width="15" height="15" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
       </button>
-      <a href="#overview" class="ts-brand-link" title="返回运行总览">
+      <a href="#overview" class="ts-brand-link" title="返回猫的世界">
         <img src="/plugin-logo.jpg?v=4" alt="你离开后的世界" class="ts-brand-avatar">
         <span class="ts-brand-name">你离开后的世界</span>
       </a>
-      <div class="breadcrumb"><span aria-hidden="true">/</span><span id="breadcrumbPage">运行总览</span></div>
+      <div class="breadcrumb"><span aria-hidden="true">/</span><span id="breadcrumbPage">猫的世界</span></div>
     </div>
 
     <div class="search-wrap topbar-search">
@@ -173,7 +173,7 @@
 
     <button type="button" class="ts-sidebar-quick-btn" id="sidebarQuickLiveBtn" data-view="live">
       <svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-      <span>进入实时围观</span>
+      <span>进入猫猫围观</span>
     </button>
 
     <div id="sidebarDrawerBar" class="sidebar-drawer-bar" role="tablist" aria-label="侧边栏模块抽屉" hidden>
@@ -199,9 +199,9 @@
       <div class="nav-module-group" data-nav-module="daily">
         <div class="nav-label"><span>常用工作台</span><span class="nav-label-count">3</span></div>
         <div class="nav-module-items">
-          <button data-view="overview" class="nav-item active" aria-current="page"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg></span>运行总览</button>
-          <button data-view="live" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>实时围观<span class="nav-count" id="liveActiveCount">0</span></button>
-          <button data-view="memory" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/><path d="M4 11.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/></svg></span>长期记忆<span class="nav-count" id="navMemoryCount">—</span></button>
+          <button data-view="overview" class="nav-item active" aria-current="page"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg></span>猫的世界</button>
+          <button data-view="live" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>猫猫围观<span class="nav-count" id="liveActiveCount">0</span></button>
+          <button data-view="memory" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/><path d="M4 11.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/></svg></span>记忆中心<span class="nav-count" id="navMemoryCount">—</span></button>
         </div>
       </div>
       <div class="nav-module-group" data-nav-module="behavior">
@@ -239,7 +239,7 @@
       </div>
     </nav>
 
-    <div class="sidebar-bottom service-monitor" id="sidebarServiceMonitor" role="status" aria-live="polite" title="点击前往运行总览">
+    <div class="sidebar-bottom service-monitor" id="sidebarServiceMonitor" role="status" aria-live="polite" title="点击前往猫的世界">
       <div class="sm-head">
         <span class="sm-label">服务状态</span>
         <span class="sm-pill" id="smPill"><span class="sm-lead-dot" id="smLeadDot" aria-hidden="true"></span><span class="sm-title" id="smTitle">检测中</span></span>
@@ -257,7 +257,7 @@
   <div class="workspace ts-main-workspace">
     <main id="mainContent" tabindex="-1">
       <div class="page-heading ts-page-head">
-        <div class="ts-page-head-copy"><h1 id="pageTitle">运行总览</h1><p id="pageDescription">首页保持晴空极简呼吸感，模型路由与极速测速收进顶部标签。</p></div>
+        <div class="ts-page-head-copy"><h1 id="pageTitle">猫的世界</h1><p id="pageDescription">首页保持晴空极简呼吸感，模型路由与极速测速收进顶部标签。</p></div>
         <div class="ts-page-head-actions" id="pageHeadActions" data-page="overview">
           <span class="ts-ov-sync-pill" id="ovSyncPill"><span class="ts-ov-updated-dot" aria-hidden="true"></span><span>实时回水 · </span><span id="ovUpdatedAt">刚刚</span></span>
           <button type="button" class="ts-btn-ghost-sm" id="ovManualRefreshBtn">刷新状态</button>
@@ -333,7 +333,7 @@
   </button>
   <aside id="companionRail" class="ts-companion-rail" aria-label="角色实时档案">
     <div class="ts-cr-banner" id="crBanner">
-      <button type="button" class="ts-cr-banner-edit" data-view="persona" aria-label="编辑猫猫形象" title="编辑猫猫形象">
+      <button type="button" class="ts-cr-banner-edit" data-view="persona" aria-label="编辑角色形象" title="编辑角色形象">
         <svg class="lg-sf-ico" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
       </button>
     </div>
@@ -350,7 +350,7 @@
         <div class="ts-cr-status"><span class="ts-pill-dot" style="background:var(--tone-green)" aria-hidden="true"></span><span id="crStatusText">连接检测中</span></div>
       </div>
       <div class="ts-cr-actions">
-        <button type="button" data-view="live">实时围观</button>
+        <button type="button" data-view="live">猫猫围观</button>
         <button type="button" data-view="persona">切换角色</button>
         <button type="button" data-view="interact" data-target="section-pet-center">唤起桌宠</button>
       </div>
@@ -373,7 +373,7 @@
       </div>
     </div>
     <div class="ts-cr-ai-card" id="crAiSummaryCard">
-      <h4>猫猫今日动态小结</h4>
+      <h4>今日动态小结</h4>
       <p id="crAiSummaryText">实时状态与夜思草稿将在总览加载后自动同步展示。</p>
       <div class="ts-cr-ai-actions">
         <button type="button" class="primary" data-view="memory">查看记忆与夜思</button>
@@ -415,7 +415,7 @@
           <div class="meta u-break-all u-mb-6" id="stickerEditMeta"></div>
           <label class="u-inline-flex u-items-center u-gap-6 u-m-0 u-cursor-pointer u-text-13">
             <input class="u-w-auto" type="checkbox" id="stickerEditEnabled">
-            <span>允许猫猫在聊天中使用此表情</span>
+            <span>允许在聊天中使用此表情</span>
           </label>
         </div>
       </div>
