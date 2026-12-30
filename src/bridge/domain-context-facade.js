@@ -33,7 +33,7 @@ const DOMAIN_KEY_GROUPS = Object.freeze({
     'trpgStore', 'reminderStore',
   ]),
   memory: Object.freeze([
-    'sqliteMemory', 'sharedMemory', 'semanticAux', 'elasticRollover',
+    'sqliteMemory', 'sharedMemory', 'semanticAux', 'elasticRollover', 'worldEndManager',
     'runSleepWithSemantic', 'embedSingleFactQuietly', 'currentEmbeddingModelLabel',
     'slangWindows', 'slangExtractionCooldowns', 'slangSubmitTimes', 'saveSlangStore',
   ]),

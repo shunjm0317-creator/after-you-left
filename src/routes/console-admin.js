@@ -71,7 +71,8 @@ import {
 import { manualDirCommand } from '../state-acl.mjs';
 import { SENSITIVE_RE } from '../sensitive.js';
 import { evaluateReplyGuard } from '../v2-hybrid-speedup.js';
-import { createSlangEntry, normalizeSlangScope, SLANG_STATUS } from '../slang-learner.js';
+import { createSlangEntry, normalizeSlangScope, normalizeSlangUsageMode, SLANG_STATUS, SLANG_USAGE_MODE } from '../slang-learner.js';
+import { createWorldEndHttpHandler } from '../world-end/index.js';
 import { filterRealFriends } from '../contacts-filter.js';
 import { sendImageFile } from './image-response.js';
 
@@ -424,6 +425,11 @@ export function createConsoleAdminRoutes(ctx) {
     }
     if (await ctx._transportsAndRolesHandler(req, _res, url, { readBody, sendJson })) return true;
 
+    if (!ctx._worldEndHandler) {
+      ctx._worldEndHandler = createWorldEndHttpHandler(ctx, { ensureConfigStore });
+    }
+    if (await ctx._worldEndHandler(req, _res, url, { readBody, sendJson })) return true;
+
     if (req.method === 'POST' && url.pathname === '/api/roles/import-card') {
       if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
         sendJson({ ok: false, error: '该接口仅控制台管理员可用' }, 403);
@@ -603,7 +609,7 @@ export function createConsoleAdminRoutes(ctx) {
     if (req.method === 'GET' && url.pathname === '/api/slang') {
       const status = url.searchParams.get('status') || '';
       const list = status ? ctx.slangEntries.filter((e) => e.status === status) : ctx.slangEntries;
-      sendJson({ entries: list, config: cfg.slang, writable: ctx.slangStoreWritable });
+      sendJson({ ok: true, entries: list, config: cfg.slang, writable: ctx.slangStoreWritable });
       return true;
     }
 
@@ -611,8 +617,10 @@ export function createConsoleAdminRoutes(ctx) {
       const body = await readBody();
       const content = String(body.content ?? '').trim();
       if (!content) { sendJson({ ok: false, error: '黑话内容不能为空' }, 400); return true; }
-      if (ctx.slangEntries.some((e) => e.content === content && normalizeSlangScope(e.scope) === 'global')) {
-        sendJson({ ok: false, error: `黑话「${content}」已存在` }, 400);
+      const rawScope = String(body.scope ?? '').trim();
+      const scope = normalizeSlangScope(rawScope || 'global');
+      if (ctx.slangEntries.some((e) => e.content === content && normalizeSlangScope(e.scope) === scope)) {
+        sendJson({ ok: false, error: `黑话「${content}」在当前作用域已存在` }, 400);
         return true;
       }
       const entry = createSlangEntry({
@@ -622,13 +630,15 @@ export function createConsoleAdminRoutes(ctx) {
         example: String(body.example ?? '').trim(),
         risk: String(body.risk ?? '').trim(),
         sources: Array.isArray(body.sources) ? body.sources.map(String).filter(Boolean) : [],
+        scope,
+        usageMode: normalizeSlangUsageMode(body.usageMode ?? SLANG_USAGE_MODE.UNDERSTAND_ONLY),
         status: body.status === SLANG_STATUS.CANDIDATE ? SLANG_STATUS.CANDIDATE : SLANG_STATUS.CONFIRMED,
         source: 'manual',
         evidence: Array.isArray(body.evidence) ? body.evidence : [],
       });
       ctx.slangEntries.push(entry);
       ctx.saveSlangStore();
-      log(`控制台：新增黑话「${content}」`);
+      log(`控制台：新增黑话「${content}」(scope=${scope}, usageMode=${entry.usageMode})`);
       sendJson({ ok: true, entry });
       return true;
     }
@@ -732,16 +742,30 @@ export function createConsoleAdminRoutes(ctx) {
     if (req.method === 'POST' && url.pathname === '/api/slang/extract') {
       if (cfg.slang?.enabled === false) { sendJson({ ok: false, error: '黑话学习已关闭（slang.enabled=false）' }, 400); return true; }
       const body = await readBody();
-      const key = String(body.key ?? '').trim();
-      if (key && ctx.slangWindows.has(key)) {
-        ctx.queueSlangTask(() => ctx.runSlangExtraction(key));
-        sendJson({ ok: true, key });
-      } else {
-        const firstKey = ctx.slangWindows.keys().next().value;
-        if (!firstKey) { sendJson({ ok: false, error: '当前没有可学习消息窗口' }, 400); return true; }
-        ctx.queueSlangTask(() => ctx.runSlangExtraction(firstKey));
-        sendJson({ ok: true, key: firstKey });
+      let targetKey = String(body.key ?? '').trim();
+      if (!targetKey || !ctx.slangWindows.has(targetKey)) {
+        targetKey = ctx.slangWindows.keys().next().value || '';
       }
+      // 若内存窗口尚空，从当前 socialV2 最近消息回捞样本供手动 PMI 预筛
+      if (!targetKey && ctx.socialV2?.conversations instanceof Map) {
+        for (const [ck, st] of ctx.socialV2.conversations.entries()) {
+          const msgs = (Array.isArray(st?.recentMessages) ? st.recentMessages : [])
+            .filter((m) => m && !m.isSelf && String(m.plain || m.text || '').trim().length >= 2);
+          if (msgs.length >= 2) {
+            const winKey = ctx.isOwnerChatSessionKey?.(ck) ? 'owner_private' : ck;
+            ctx.slangWindows.set(winKey, msgs.slice(-40).map((m) => ({
+              sender: String(m.sender || '群友'),
+              text: String(m.plain || m.text || '').slice(0, 200),
+              time: Number(m.time) || Date.now(),
+            })));
+            targetKey = winKey;
+            break;
+          }
+        }
+      }
+      if (!targetKey) { sendJson({ ok: true, key: '', count: 0, message: '当前暂无可预筛的新聊天消息' }); return true; }
+      ctx.queueSlangTask(() => ctx.runSlangExtraction(targetKey, { manual: true }));
+      sendJson({ ok: true, key: targetKey });
       return true;
     }
 
@@ -816,6 +840,8 @@ export function createConsoleAdminRoutes(ctx) {
       if (body.example !== undefined) entry.example = String(body.example ?? '').trim();
       if (body.risk !== undefined) entry.risk = String(body.risk ?? '').trim();
       if (body.sources !== undefined) entry.sources = Array.isArray(body.sources) ? body.sources.map(String).filter(Boolean).slice(0, 10) : [];
+      if (body.scope !== undefined) entry.scope = normalizeSlangScope(body.scope);
+      if (body.usageMode !== undefined) entry.usageMode = normalizeSlangUsageMode(body.usageMode);
       if (body.status !== undefined && [SLANG_STATUS.CANDIDATE, SLANG_STATUS.CONFIRMED, SLANG_STATUS.REJECTED].includes(body.status)) entry.status = body.status;
       if (!entry.content) { sendJson({ ok: false, error: '黑话内容不能为空' }, 400); return true; }
       entry.updatedAt = new Date().toISOString();
@@ -835,10 +861,11 @@ export function createConsoleAdminRoutes(ctx) {
       if (body.usage !== undefined) entry.usage = String(body.usage ?? '').trim();
       if (body.example !== undefined) entry.example = String(body.example ?? '').trim();
       if (body.risk !== undefined) entry.risk = String(body.risk ?? '').trim();
+      if (body.usageMode !== undefined) entry.usageMode = normalizeSlangUsageMode(body.usageMode);
       if (body.sources !== undefined) entry.sources = Array.isArray(body.sources) ? body.sources.map(String).filter(Boolean).slice(0, 10) : [];
       if (!entry.meaning) {
-        sendJson({ ok: false, error: '请先填写含义再确认，否则不会注入 AI 上下文' }, 400);
-        return true;
+        const evText = String(entry.evidence?.[0]?.text || '').trim().slice(0, 40);
+        entry.meaning = evText ? `语境参考：${evText}` : '已确认常用表达';
       }
       entry.status = SLANG_STATUS.CONFIRMED;
       entry.updatedAt = new Date().toISOString();

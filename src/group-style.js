@@ -18,6 +18,7 @@ export const STYLE_STATUS = Object.freeze({
 
 export const DEFAULT_GROUP_STYLE_CONFIG = Object.freeze({
   enabled: true,
+  autoLearn: false,
   maxInjectItems: 6,
   maxInjectChars: 220,
 });
@@ -48,6 +49,7 @@ export function normalizeGroupStyleConfig(raw = {}) {
   };
   return {
     enabled: src.enabled !== false,
+    autoLearn: src.autoLearn === true,
     maxInjectItems: clamp(src.maxInjectItems, 1, 12, DEFAULT_GROUP_STYLE_CONFIG.maxInjectItems),
     maxInjectChars: clamp(src.maxInjectChars, 80, 480, DEFAULT_GROUP_STYLE_CONFIG.maxInjectChars),
   };
@@ -85,6 +87,9 @@ export function createGroupStyleManager({
 } = {}) {
   const storePath = stateDir ? path.join(stateDir, 'group-styles.json') : '';
   let items = [];
+  const autoMsgCounts = new Map();
+  const autoLearnCooldowns = new Map();
+  const autoLearnRunning = new Set();
 
   function save() {
     if (!storePath) return;
@@ -284,9 +289,42 @@ export function createGroupStyleManager({
     return lines.length > 1 ? lines.join('\n') : '';
   }
 
+  function maybeAutoLearnFromIncoming({
+    scope = '',
+    messages = [],
+    chatJsonFn = null,
+    roleName = '哈基米',
+    worldEndEnabled = true,
+    minHumanMessages = 20,
+    cooldownMs = 30 * 60_000,
+  } = {}) {
+    if (worldEndEnabled !== true) return false;
+    const cfg = normalizeGroupStyleConfig(getConfig());
+    if (!cfg.enabled || !cfg.autoLearn) return false;
+    const normScope = normalizeGroupStyleScope(scope);
+    if (!normScope || typeof chatJsonFn !== 'function') return false;
+    const nextCount = (autoMsgCounts.get(normScope) || 0) + 1;
+    autoMsgCounts.set(normScope, nextCount);
+    const threshold = Math.max(3, Math.round(Number(minHumanMessages) || 20));
+    if (nextCount < threshold) return false;
+    const ts = now();
+    const lastAt = autoLearnCooldowns.get(normScope) || 0;
+    if (ts - lastAt < cooldownMs || autoLearnRunning.has(normScope)) return false;
+
+    autoMsgCounts.set(normScope, 0);
+    autoLearnCooldowns.set(normScope, ts);
+    autoLearnRunning.add(normScope);
+    Promise.resolve()
+      .then(() => learnFromMessages({ scope: normScope, messages, chatJsonFn, roleName }))
+      .catch(() => {})
+      .finally(() => { autoLearnRunning.delete(normScope); });
+    return true;
+  }
+
   return {
     addManual,
     learnFromMessages,
+    maybeAutoLearnFromIncoming,
     setStatus,
     remove,
     list,

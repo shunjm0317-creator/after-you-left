@@ -83,6 +83,7 @@
 <link rel="stylesheet" href="/styles/views/access-ops.css">
 <link rel="stylesheet" href="/styles/views/linear-hero-pages.css">
 <link rel="stylesheet" href="/styles/views/linear-memory.css">
+<link rel="stylesheet" href="/styles/views/world-end.css">
 <link rel="stylesheet" href="/styles/components/utilities.css">
 </head>
 <body>
@@ -197,11 +198,12 @@
 
     <nav id="mainNav">
       <div class="nav-module-group" data-nav-module="daily">
-        <div class="nav-label"><span>常用工作台</span><span class="nav-label-count">3</span></div>
+        <div class="nav-label"><span>常用工作台</span><span class="nav-label-count">4</span></div>
         <div class="nav-module-items">
           <button data-view="overview" class="nav-item active" aria-current="page"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.6"/><rect x="14" y="3" width="7" height="5" rx="1.6"/><rect x="14" y="12" width="7" height="9" rx="1.6"/><rect x="3" y="16" width="7" height="5" rx="1.6"/></svg></span>猫的世界</button>
           <button data-view="live" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>猫猫围观<span class="nav-count" id="liveActiveCount">0</span></button>
           <button data-view="memory" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/><path d="M4 11.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/></svg></span>记忆中心<span class="nav-count" id="navMemoryCount">—</span></button>
+          <button data-view="world-end" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5" transform="rotate(-24 12 12)"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg></span>世界的尽头</button>
         </div>
       </div>
       <div class="nav-module-group" data-nav-module="behavior">
@@ -305,6 +307,7 @@
     <!-- @include partials/overview/engine.html -->
     <!-- @include partials/live/live-watch.html -->
     <!-- @include partials/memory/memory-center.html -->
+    <!-- @include partials/world-end/world-end.html -->
     <!-- @include partials/life/schedule-wardrobe.html -->
     <!-- @include partials/life/autonomy-center.html -->
     <!-- @include partials/persona/persona-core.html -->
@@ -753,6 +756,8 @@
 <script src="/views/features/games.js" defer></script>
 <script src="/views/features/social-v2-addons.js" defer></script>
 <script src="/views/features/slang-security.js" defer></script>
+<script src="/views/services/world-end-canvas.js" defer></script>
+<script src="/views/features/world-end.js" defer></script>
 <script src="/views/services/overview-activity-service.js" defer></script>
 <script src="/views/features/overview-dashboard.js" defer></script>
 <script src="/views/shell/blueprint-hubs.js" defer></script>

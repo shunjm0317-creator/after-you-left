@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createGenericChannelAdapter, normalizeGenericChannelConfig } from '../generic-adapter.js';
 import { DEFAULT_NCM_CONFIG, createNcmTogetherManager, normalizeNcmConfig } from '../ncm-together.js';
 import { createGroupStyleManager, normalizeGroupStyleConfig } from '../group-style.js';
+import { createWorldEndManager, normalizeWorldEndConfig } from '../world-end/index.js';
 import { createDouyinCdpController } from '../douyin-cdp.js';
 import { DEFAULT_DOUYIN_CONFIG, createDouyinWatchManager, getBeijingDateParts, normalizeDouyinConfig } from '../douyin-watch.js';
 import {
@@ -246,6 +247,74 @@ export function createCompanionAndSlowRuntime({
   const groupStyleManager = createGroupStyleManager({
     stateDir: STATE_DIR,
     getConfig: () => getCfg().groupStyle,
+    log,
+  });
+
+  cfgInit.worldEnd = normalizeWorldEndConfig(cfgInit.worldEnd);
+  const worldEndManager = createWorldEndManager({
+    stateDir: STATE_DIR,
+    getConfig: () => getCfg().worldEnd,
+    getOwnerMessages: () => {
+      const c = getCfg();
+      const ownerQq = String(c?.ownerQQ ?? '').trim();
+      const sv2 = getSocialV2?.();
+      const out = [];
+      if (ownerQq && sv2?.conversations instanceof Map) {
+        const st = sv2.conversations.get(`qq:private:${ownerQq}`) || sv2.conversations.get(`private:${ownerQq}`);
+        if (Array.isArray(st?.recentMessages)) {
+          for (const m of st.recentMessages.slice(-40)) {
+            if (m && !m.isSelf) out.push({ text: m.plain || m.text || '', ts: Number(m.time) || Date.now() });
+          }
+        }
+      }
+      if (out.length < 10 && typeof sqliteMemory?.listMemberEvents === 'function') {
+        try {
+          const rows = sqliteMemory.listMemberEvents({ userId: ownerQq, limit: 40 }) || [];
+          for (const r of rows.reverse()) {
+            if (r && !r.is_self && r.text) out.push({ text: r.text, ts: Number(r.ts_ms || r.created_at) || Date.now() });
+          }
+        } catch {}
+      }
+      return out.slice(-50);
+    },
+    getGroupMessages: () => {
+      const sv2 = getSocialV2?.();
+      const out = [];
+      if (sv2?.conversations instanceof Map) {
+        for (const [k, st] of sv2.conversations.entries()) {
+          if (!String(k).includes('group:')) continue;
+          for (const m of (st?.recentMessages || []).slice(-10)) {
+            if (m && !m.isSelf) out.push({ text: m.plain || m.text || '', ts: Number(m.time) || Date.now() });
+          }
+        }
+      }
+      return out.slice(-40);
+    },
+    getCircadianStatus: () => {
+      try {
+        return sqliteMemory?.circadian?.getStatus?.(Date.now()) || null;
+      } catch {
+        return null;
+      }
+    },
+    getExtraOwnerSignals: () => {
+      const signals = [];
+      try {
+        const track = ncmTogether?.getStatus?.()?.currentTrack;
+        if (track?.name) signals.push(`最近在网易云听歌：${track.name}${track.artists ? ` - ${track.artists}` : ''}`);
+      } catch {}
+      return signals;
+    },
+    chatJsonFn: ({ systemPrompt, userPrompt, timeoutMs }) => {
+      const sc = getCfg().semanticAux || {};
+      const sem = getSemanticAux?.();
+      if (!sem || typeof sem.chatJson !== 'function') return Promise.resolve(null);
+      if (sc.backend === 'openai-compatible' && !String(sc.openaiBaseUrl || '').trim()) {
+        return Promise.resolve(null);
+      }
+      return sem.chatJson({ systemPrompt, userPrompt, timeoutMs });
+    },
+    getActiveRoleName: () => String(readRoleState?.()?.role || '').trim(),
     log,
   });
 
@@ -651,6 +720,9 @@ export function createCompanionAndSlowRuntime({
   function stopQzoneAutoScheduler() {
     if (qzoneAutoTimer) { clearInterval(qzoneAutoTimer); qzoneAutoTimer = null; }
   }
+  function stopWorldEndScheduler() {
+    worldEndManager.stopAutoDistillTimer();
+  }
   syncQzoneAutoScheduler();
 
   return {
@@ -658,6 +730,8 @@ export function createCompanionAndSlowRuntime({
     genericAdapter,
     ncmTogether,
     groupStyleManager,
+    worldEndManager,
+    stopWorldEndScheduler,
     currentEmbeddingModelLabel,
     embedSingleFactQuietly,
     runSleepWithSemantic,

@@ -3,7 +3,7 @@
 // ── 发言模式：全部功能开关面板（拨动即保存、分类/状态筛选与搜索） ──────────────
 const V2_HUB_CATS = [
   { id: 'trigger', name: '群聊触发与互动', desc: '主动冒泡、蹲守、复读与入群欢迎。', icon: '<path d="M21 14.5a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' },
-  { id: 'memory', name: '记忆与黑话', desc: '黑话词库注入与唤醒参数引导。', icon: '<ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/><path d="M4 11.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/>' },
+  { id: 'memory', name: '唤醒引导', desc: '唤醒参数参考引导（黑话词库已迁入「世界的尽头」）。', icon: '<ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/><path d="M4 11.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/>' },
   { id: 'media', name: '表情与多媒体', desc: '收藏表情、语音条与求真跑团。', icon: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>' },
   { id: 'tools', name: 'AI 工具', desc: '关闭可省 Token，重启 AGY 生效。', icon: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>' },
 ];
@@ -20,10 +20,6 @@ const V2_HUB_FEATURES = [
   { id: 'longForward', cat: 'trigger', name: '长回复合并转发', cost: 'zero', short: '长文本自动打包合并转发', desc: '回复超过 280 字或 8 行时打包成合并转发卡片，避免刷屏。', el: 'v2LongForwardEnabled', body: (on) => ({ longForward: { enabled: on } }) },
   { id: 'reminders', cat: 'trigger', name: '持久化每日闹钟与定时提醒', cost: 'zero', short: '聊天一句话设跨重启定时提醒', desc: '直接在聊天里说「每天 7:30 叫我起床」即可写入本地持久化闹钟，跨会话/重启不掉，平时 0 Token 消耗，到点自动唤醒。', el: 'v2RemindersEnabled', body: (on) => ({ tools: { reminders: on } }) },
   { id: 'messageMerge', cat: 'trigger', name: '对话合并（防抖等待）', cost: 'zero', short: '防抖合并连发消息再回复', desc: '收到消息后先等待几秒，期间连发的多条消息会自动顺延并一并交给模型处理，避免拆开刷屏并节省额度。', el: 'v2MessageMergeEnabled', body: (on) => ({ wake: { messageMergeEnabled: on } }), extra: 'messageMerge' },
-  { id: 'slangInject', cat: 'memory', name: '黑话词库注入', cost: 'mid', short: '将已确认群黑话注入上下文', desc: '把已确认的群黑话注入聊天上下文，让对话听得懂群内梗。', slang: 'enabled' },
-  { id: 'slangExtract', cat: 'memory', name: '后台自动学黑话', cost: 'high', short: '定期从群聊提取候选黑话', desc: '定时开后台学习会话，从群聊里提取疑似黑话候选。', slang: 'autoExtract' },
-  { id: 'slangResearch', cat: 'memory', name: '黑话自动联网研究', cost: 'high', short: '自动联网查释义供你确认', desc: '候选词达到阈值后自动联网查含义，结果回到黑话词库待你确认。', slang: 'autoResearch' },
-  { id: 'slangAutoConfirm', cat: 'memory', name: '黑话自动确认入库', cost: 'mid', short: '研究确认后自动生效注入聊天', desc: '自动联网研究确认有明确释义且非高风险词条后，自动置为已确认并生效（完整模式默认开启）。', slang: 'autoConfirm' },
   { id: 'recs', cat: 'memory', name: '唤醒推荐值引导', cost: 'mid', short: '在提示词附带潜水与唤醒参考', desc: '在提示词里附带推荐的潜水/唤醒参数；关闭后由角色完全自主判断。', el: 'v2ProvideRecommendations', body: (on) => ({ provideRecommendations: on }) },
   { id: 'sticker', cat: 'media', name: '表情包体系', cost: 'mid', short: '识别并发送群聊表情包', desc: '同步 QQ 收藏表情，让对话支持识别并发送表情包。', el: 'v2StickerEnabled', body: (on) => ({ sticker: { enabled: on } }) },
   { id: 'stickerBuiltin', cat: 'media', name: '启用内置表情包', cost: 'low', short: '附带插件内置三套表情包', desc: '启用插件自带内置表情包；关闭后仅用自定义目录与 QQ 收藏。', el: 'v2StickerIncludeBuiltin', body: (on) => ({ sticker: { includeBuiltinStickers: on } }) },

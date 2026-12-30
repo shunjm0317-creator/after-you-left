@@ -89,7 +89,9 @@ test('computeModuleVisibility shows all capsules without truncation in drawer mo
 
 test('resolveDrawerModuleForView maps built-in and dynamic plugin views to their parent module', () => {
   assert.equal(logic.resolveDrawerModuleForView('persona'), 'daily');
-  assert.equal(logic.resolveDrawerModuleForView('slang'), 'behavior');
+  assert.equal(logic.resolveDrawerModuleForView('world-end'), 'daily');
+  assert.equal(logic.resolveDrawerModuleForView('slang'), 'daily');
+  assert.equal(logic.resolveDrawerModuleForView('social-v2'), 'behavior');
   assert.equal(logic.resolveDrawerModuleForView('bilibili'), 'channels');
   assert.equal(logic.resolveDrawerModuleForView('operations'), 'ops');
   assert.equal(logic.resolveDrawerModuleForView('custom-plugin', { 'custom-plugin': 'behavior' }), 'behavior');

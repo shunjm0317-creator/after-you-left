@@ -323,6 +323,7 @@ export function startConsoleAndTransports(ctx) {
       semanticAux: semanticAndRollover.semanticAux, sharedMemory,
       genericAdapter: companionAndSlow.genericAdapter, biliClient, BiliAuthError,
       afterYouLife, groupStyleManager: companionAndSlow.groupStyleManager,
+      worldEndManager: companionAndSlow.worldEndManager,
       douyinCdp: companionAndSlow.douyinCdp, douyinWatch: companionAndSlow.douyinWatch,
       qzoneClient: companionAndSlow.qzoneClient,
       runAutonomousQzonePost: companionAndSlow.runAutonomousQzonePost,

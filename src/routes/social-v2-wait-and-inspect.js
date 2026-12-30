@@ -899,7 +899,8 @@ export function createWaitAndInspectRoutes(ctx) {
       if (req.headers['x-agent-token'] && !ctx.agentTokenOk(key, req.headers['x-agent-token'])) { sendJson({ ok: false, error: 'agent token 无效' }, 403); return true; }
       if (req.headers['x-agent-token'] && !ctx.v2SessionAllowed(key)) { sendJson({ ok: false, error: '目标不在当前模式允许范围内' }, 403); return true; }
       if (req.headers['x-agent-token'] && !ctx.v2ToolEnabled('slangQuery')) { sendJson({ ok: false, error: '工具未启用：qq_slang_query' }, 403); return true; }
-      const rawList = ctx.confirmedSlangListV2(key, { query: q, limit });
+      const isOwnerPrivateKey = Boolean(ctx.isOwnerChatSessionKey?.(key));
+      const rawList = ctx.confirmedSlangListV2(key, { query: q, limit, isOwnerPrivate: isOwnerPrivateKey });
       const list = rawList.filter((e) => {
         if (!q) return true;
         const c = String(e?.content ?? '').toLowerCase();
@@ -914,7 +915,7 @@ export function createWaitAndInspectRoutes(ctx) {
         key,
         total: list.length,
         entries: list,
-        block: buildSlangContext(list, Math.max(1, list.length), key, { disableRotation: true }),
+        block: buildSlangContext(list, Math.max(1, list.length), key, { disableRotation: true, isOwnerPrivate: isOwnerPrivateKey }),
       });
       return true;
     }

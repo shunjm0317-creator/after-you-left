@@ -209,11 +209,15 @@ document.getElementById('section-social-v2')?.addEventListener('change', (ev) =>
   if (ev.target?.type === 'checkbox') renderV2FeatureHub();
 });
 
-// 一级 6 标签切换（预设与唤醒 / 群聊白名单 / 功能与工具 / 高级参数 / 扩展玩法 / 黑话词库）
+// 一级 5 标签切换（预设与唤醒 / 群聊白名单 / 功能与工具 / 高级参数 / 扩展玩法；黑话词库已迁入「世界的尽头」）
 var currentV2MainTab = currentV2MainTab || 'wake';
 var __v2FeatureHubDeferTimer = 0;
 function setV2MainTab(targetTab, { animate = true, subTarget = '' } = {}) {
-  const validTabs = ['wake', 'sessions', 'features', 'advanced', 'addons', 'slang'];
+  if (targetTab === 'slang') {
+    if (typeof setConsolePage === 'function') setConsolePage('world-end', { target: 'section-slang' });
+    return;
+  }
+  const validTabs = ['wake', 'sessions', 'features', 'advanced', 'addons'];
   const prevTab = currentV2MainTab || 'wake';
   const nextTab = validTabs.includes(targetTab) ? targetTab : 'wake';
   const onV2Page = typeof currentConsolePage === 'string' && currentConsolePage === 'social-v2';

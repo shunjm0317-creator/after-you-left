@@ -5,9 +5,10 @@ const consolePages = {
   overview: ['猫的世界', '让每一次连接，都自然发生。', '首页保持晴空极简呼吸感，模型路由与极速测速收进顶部标签。'],
   live: ['猫猫围观', '所思所行，尽收眼底。', '实时透视智能体思考摘要与工具调用流水，支持随时注入管理员指令。'],
   memory: ['记忆中心', '记住每一份默契，也守住边界。', '分层记忆档案、今日滚动记忆与日志手账、L0 真源与人物档案。'],
+  'world-end': ['世界的尽头', '最懂你的镜子，而非复刻你。', '全插件唯一学习与 AI 蒸馏总入口，含按需断电门禁、四列光纤矩阵与只读 3D 记忆神经星环。'],
   life: ['生活与衣柜', '日常节律与文字衣柜，同屏联动。', '每日日程时间轴、6 标签文字衣柜与自驱作息、思绪夜思统一编排。'],
   persona: ['形象与声音', '赋予角色独特灵魂与声音。', '角色卡与世界书、声线 TTS（配 Voice Glow 试听）、生图锁脸与表情包统一归口。'],
-  'social-v2': ['聊天策略', '自主参与，恰到好处。', '场景预设、群聊白名单、分群主动冒泡、工具开关、扩展玩法与黑话词库。'],
+  'social-v2': ['聊天策略', '自主参与，恰到好处。', '场景预设、群聊白名单、分群主动冒泡、工具开关与扩展玩法。'],
   channels: ['平台接入', '一个入口管理全部外部频道。', 'QQ/微信、B站、抖音与网易云四合一集中管理。'],
   interact: ['互动桌面', '在桌面与牌桌间随时互动。', 'Live2D 桌宠交互标定与联机小游戏牌桌同台收纳。'],
   usage: ['花费账本', '每一次思考，都算得清楚。', '丝滑曲线滑动查询全天 Token 花费、吞吐量与缓存节省，附单轮 Prompt 构成与模型明细。'],
@@ -32,7 +33,9 @@ const consolePageAliases = {
   autonomy: 'life',
   pet: 'interact',
   games: 'interact',
-  slang: 'social-v2',
+  slang: 'world-end',
+  distill: 'world-end',
+  'group-styles': 'world-end',
   strategy: 'social-v2',
   roles: 'persona',
   role: 'persona',
@@ -81,6 +84,8 @@ function ensurePageBootLoaded(page) {
     if (typeof window.refreshMemoryV3Center === 'function') void window.refreshMemoryV3Center();
     else if (typeof refreshSqliteMemoryOverview === 'function') void refreshSqliteMemoryOverview();
     if (typeof refreshSharedMemory === 'function') void refreshSharedMemory({ fillForm: true });
+  } else if (page === 'world-end') {
+    if (typeof window.mountWorldEndView === 'function') window.mountWorldEndView();
   } else if (page === 'life') {
     if (typeof window.hydrateBlueprintHub === 'function') window.hydrateBlueprintHub('life');
   } else if (page === 'channels') {
@@ -121,7 +126,6 @@ var LG_BOTTOM_DOCK_SPECS = [
     },
   },
   { id: 'v2MainTabs', page: 'social-v2' },
-  { id: 'slangMainTabs', page: 'social-v2', isVisible: () => typeof currentV2MainTab === 'string' && currentV2MainTab === 'slang' },
   { id: 'marketMainTabs', page: 'market' },
   { id: 'gamesMainTabs', page: 'interact', isVisible: () => typeof window.getBlueprintHubTab === 'function' && window.getBlueprintHubTab('interact') === 'games' },
 ];
@@ -417,6 +421,13 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
     runPageHydration();
   }
 
+  if (page === 'world-end') {
+    if (typeof window.mountWorldEndView === 'function') {
+      window.mountWorldEndView({ subTab: routeHint?.worldEndTab || '' });
+    }
+  } else if (prevPage === 'world-end' && typeof window.unmountWorldEndView === 'function') {
+    window.unmountWorldEndView();
+  }
   // 实时围观仅在 live 页且前台可见时建立 SSE 流，切离页面立即释放连接，杜绝占满 Chromium 同源 6 连接上限。
   if (page === 'live' && !document.hidden && typeof ensureLiveStream === 'function') {
     ensureLiveStream();

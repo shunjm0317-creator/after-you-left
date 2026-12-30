@@ -79,7 +79,9 @@
       'after-you': { page: 'life', hubTab: 'schedule' },
       pet: { page: 'interact', hubTab: 'pet' },
       games: { page: 'interact', hubTab: 'games' },
-      slang: { page: 'social-v2', hubTab: 'slang' },
+      slang: { page: 'world-end', worldEndTab: 'slang' },
+      distill: { page: 'world-end', worldEndTab: 'overview' },
+      'group-styles': { page: 'world-end', worldEndTab: 'groups' },
       strategy: { page: 'social-v2' },
       v2: { page: 'social-v2' },
       v1: { page: 'social-v1' },
@@ -97,7 +99,7 @@
       'section-engine': { page: 'overview', ovTab: 'engine' },
       'section-observability': { page: 'overview', ovTab: 'summary' },
       'section-persona': { page: 'persona', personaTab: 'role' },
-      'section-group-styles': { page: 'persona', personaTab: 'role' },
+      'section-group-styles': { page: 'world-end', worldEndTab: 'groups' },
       'section-voice-tts': { page: 'persona', personaTab: 'voice' },
       'section-after-you-voice': { page: 'persona', personaTab: 'voice' },
       'section-after-you-breeze-accounts': { page: 'persona', personaTab: 'voice' },
@@ -106,7 +108,8 @@
       'section-sticker-ops': { page: 'persona', personaTab: 'stickers' },
       'section-after-you-life': { page: 'life', hubTab: 'schedule' },
       'section-autonomy-center': { page: 'life', hubTab: 'autonomy' },
-      'section-slang': { page: 'social-v2', v2Tab: 'slang' },
+      'section-slang': { page: 'world-end', worldEndTab: 'slang' },
+      'section-world-end': { page: 'world-end', worldEndTab: 'overview' },
       'section-v2-factcheck': { page: 'social-v2', v2Tab: 'addons' },
       'section-v2-qzone': { page: 'social-v2', v2Tab: 'addons' },
       'section-v2-trpg': { page: 'social-v2', v2Tab: 'addons' },
@@ -195,7 +198,7 @@
         case 'autonomy':
           return cur === 'autonomy' || (cur === 'life' && (hubState.life === 'autonomy' || hubState.life === 'thoughts'));
         case 'slang':
-          return cur === 'slang' || (cur === 'social-v2' && globalScope.currentV2MainTab === 'slang');
+          return cur === 'slang' || cur === 'world-end';
         case 'access':
           return cur === 'access' || (cur === 'ops' && (hubState.ops === 'permissions' || hubState.ops === 'remote'));
         case 'operations':

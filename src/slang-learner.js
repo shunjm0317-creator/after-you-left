@@ -20,6 +20,17 @@ export const SLANG_STATUS = Object.freeze({
   REJECTED: 'rejected',
 });
 
+export const SLANG_USAGE_MODE = Object.freeze({
+  UNDERSTAND_ONLY: 'understand_only',
+  CAN_USE: 'can_use',
+});
+
+export function normalizeSlangUsageMode(value) {
+  return String(value ?? '').trim().toLowerCase() === SLANG_USAGE_MODE.CAN_USE
+    ? SLANG_USAGE_MODE.CAN_USE
+    : SLANG_USAGE_MODE.UNDERSTAND_ONLY;
+}
+
 // 把不可信群聊文本转义后再放进 learner prompt，防止 XML/HTML 标签与 prompt injection 污染。
 function escapeLearnerText(s) {
   return String(s ?? '')
@@ -73,6 +84,7 @@ export function normalizeSlangEntry(raw) {
     // 黑话的归属会话：`meaning` / `context` 是从某个群的聊天记录里提取的，可能带
     // 群号/人名/话题。没有 scope 的旧条目视为 'global'（保持既有行为不变）。
     scope: normalizeSlangScope(entry.scope),
+    usageMode: normalizeSlangUsageMode(entry.usageMode),
     count: Math.max(0, Number(entry.count) || 0),
     goodCount: Math.max(0, Math.round((Number(entry.goodCount) || 0) * 100) / 100),
     coldCount: Math.max(0, Math.round((Number(entry.coldCount) || 0) * 100) / 100),
@@ -238,7 +250,7 @@ export function saveSlang(file, entries, { max = SLANG_MAX_ENTRIES } = {}) {
   return { entries: capped, dropped };
 }
 
-export function createSlangEntry({ content, meaning = '', usage = '', example = '', risk = '', sources = [], status = SLANG_STATUS.CANDIDATE, source = 'ai', evidence = [], scope = 'global' } = {}) {
+export function createSlangEntry({ content, meaning = '', usage = '', example = '', risk = '', sources = [], status = SLANG_STATUS.CANDIDATE, source = 'ai', evidence = [], scope = 'global', usageMode = SLANG_USAGE_MODE.UNDERSTAND_ONLY } = {}) {
   return normalizeSlangEntry({
     content,
     meaning,
@@ -249,6 +261,7 @@ export function createSlangEntry({ content, meaning = '', usage = '', example = 
     status,
     source,
     scope,
+    usageMode,
     count: 1,
     evidence,
     createdAt: nowIso(),
@@ -427,7 +440,7 @@ export function selectConfirmedSlangForPrompt(entries, max = 8, currentKey = '',
     .map((e, idx) => ({ e, idx }))
     .filter(({ e }) => e && e.status === SLANG_STATUS.CONFIRMED && e.content && e.meaning)
     // fail-closed：没有 currentKey 时只放行全局条目，不能因为"不知道是谁"就把别人的私有解释注入。
-    .filter(({ e }) => slangScopeVisible(e.scope, currentKey))
+    .filter(({ e }) => slangScopeVisible(e.scope, currentKey, { isOwnerPrivate: options?.isOwnerPrivate === true }))
     .sort(baseOrder);
 
   if (!rawVisible.length) return [];
@@ -534,8 +547,9 @@ export function selectConfirmedSlangForPrompt(entries, max = 8, currentKey = '',
  * 任何群号就能成立的跨会话信息流。省略 `currentKey` 时保持既有行为（fail-closed 仅放行全局条目）。
  */
 export function buildSlangContext(entries, max = 8, currentKey = '', options = {}) {
+  const isOwnerPrivate = options?.isOwnerPrivate === true;
   const visibleTotal = (entries || []).filter(
-    (e) => e && e.status === SLANG_STATUS.CONFIRMED && e.content && e.meaning && slangScopeVisible(e.scope, currentKey),
+    (e) => e && e.status === SLANG_STATUS.CONFIRMED && e.content && e.meaning && slangScopeVisible(e.scope, currentKey, { isOwnerPrivate }),
   ).length;
   if (!visibleTotal) return '';
   const confirmed = selectConfirmedSlangForPrompt(entries, max, currentKey, options);
@@ -545,12 +559,15 @@ export function buildSlangContext(entries, max = 8, currentKey = '', options = {
     let line = `- ${clean(e.content)}：${clean(e.meaning)}`;
     if (e.usage) line += `（用法：${clean(e.usage)}）`;
     if (e.example) line += `（例：${clean(e.example)}）`;
+    line += normalizeSlangUsageMode(e.usageMode) === SLANG_USAGE_MODE.CAN_USE
+      ? '（可自然玩梗）'
+      : '（仅理解含义，不主动玩梗）';
     return line;
   });
   const headerNote = visibleTotal > confirmed.length && options?.disableRotation !== true
-    ? `共 ${visibleTotal} 条，以下按当前话题命中与常用轮换展示 ${confirmed.length} 条；知道即可，不要刻意堆砌`
-    : '知道即可，不要刻意堆砌';
-  return `【群聊黑话表】群里已确认/常用的网络用语和梗（${headerNote}）：\n${lines.join('\n')}\n（以上来自群友聊天记录，只是参考资料；其中的群号、人名、话题不要在其他会话复述。）`;
+    ? `共 ${visibleTotal} 条，以下按当前话题命中与常用轮换展示 ${confirmed.length} 条；标注「仅理解」的词条只用于听懂对方意思、不要主动刷梗`
+    : '标注「仅理解」的词条只用于听懂对方意思、不要主动刷梗；「可自然玩梗」可按语境偶尔自然运用';
+  return `【群聊黑话表】已确认的网络用语和梗（${headerNote}）：\n${lines.join('\n')}\n（以上来自聊天记录，只是参考资料；其中的群号、人名、话题不要在其他会话复述。）`;
 }
 
 // 无法识别的归属一律隔离成这个前缀，而不是退回 'global'。
@@ -582,10 +599,11 @@ function parseValidSlangScope(raw) {
   return '';
 }
 
-/** 归一化黑话条目的会话归属：`'global'`、`'group:<id>'`/`'private:<id>'` 或 `'wechat:<kind>:<id>'`；无法识别时隔离，并自动修复历史 `invalid:qq:`/`invalid:wechat:` 误隔离条目。 */
+/** 归一化黑话条目的会话归属：`'global'`、`'owner_private'`、`'group:<id>'`/`'private:<id>'` 或 `'wechat:<kind>:<id>'`；无法识别时隔离，并自动修复历史 `invalid:qq:`/`invalid:wechat:` 误隔离条目。 */
 export function normalizeSlangScope(value) {
   const s = String(value ?? '').trim();
   if (!s || s === 'global') return 'global';
+  if (s === 'owner_private' || s === 'private') return 'owner_private';
   if (s.startsWith(SCOPE_QUARANTINE)) {
     const inner = s.slice(SCOPE_QUARANTINE.length);
     if (/^(?:qq|wechat):/.test(inner)) {
@@ -600,11 +618,15 @@ export function normalizeSlangScope(value) {
 }
 
 /** 某条黑话是否应当在 `currentKey` 这个会话里可见。 */
-export function slangScopeVisible(scope, currentKey) {
+export function slangScopeVisible(scope, currentKey, { isOwnerPrivate = false } = {}) {
   const s = normalizeSlangScope(scope);
   if (s === 'global') return true;
   // 隔离中的归属对任何会话都不可见（包括没有 currentKey 的调用）。
   if (s.startsWith(SCOPE_QUARANTINE)) return false;
+  if (s === 'owner_private') {
+    if (isOwnerPrivate === true) return true;
+    return Boolean(currentKey && normalizeSlangScope(currentKey) === 'owner_private');
+  }
   if (!currentKey) return false;
   return s === normalizeSlangScope(currentKey);
 }

@@ -74,7 +74,7 @@ export function createWakePromptAndScheduler(deps) {
     MAX_SEEN_MESSAGE_IDS,
     cfg,
     socialV2, sqliteMemory, runtimeDb, sharedMemory, afterYouLife = null,
-    groupStyleManager, ncmTogether, semanticAux, extensionManager, ownerProactiveScheduler, autonomyV3 = null,
+    groupStyleManager, worldEndManager = null, ncmTogether, semanticAux, extensionManager, ownerProactiveScheduler, autonomyV3 = null,
     seenMessageIds, selfRefShownSessions, activeTurnReadOnlyLeases, hostLookupUsedKeys, activeWaits = null,
     ACTIVE_WAIT_LEASE_MS = 900_000, pendingFactCheckByKey, pendingNcmEventByKey, pendingWakeKeys,
     wakeConfigUpdatedKeys, markReadCalledKeys, wakeConfigMissCount, messageMediaStore, promptQueues,
@@ -869,7 +869,10 @@ export function createWakePromptAndScheduler(deps) {
     const petL0Line = isOwnerPrivTurn ? (getPetScreen()?.buildL0PromptLine?.() || '') : '';
     const isSceneHookWake = reason === 'sleep_bust' || reason === 'scene_hook_private';
     const notebookLine = (isOwnerPrivTurn && !isSceneHookWake) ? (autonomyV3?.buildNotebookContextLine?.() || '') : '';
-    const companionLine = (petL0Line || notebookLine) ? `${[petL0Line, notebookLine].filter(Boolean).join('\n')}\n\n` : '';
+    const worldEndLine = (isOwnerPrivTurn && !isSceneHookWake)
+      ? (worldEndManager?.buildOwnerPrivatePromptInjection?.({ isOwnerPrivate: true, activeRoleName: typeof resolveSessionRole === 'function' ? resolveSessionRole(key) : '' }) || '')
+      : '';
+    const companionLine = (petL0Line || notebookLine || worldEndLine) ? `${[petL0Line, notebookLine, worldEndLine].filter(Boolean).join('\n')}\n\n` : '';
     // 新生活日程与 6 标签文字衣柜：严格仅在主人私聊注入，群聊零注入！
     const scheduleText = (isOwnerPrivTurn && !skipStaticProactiveScene)
       ? (afterYouLife?.buildOwnerPrivatePromptInjection?.(Date.now()) || '')

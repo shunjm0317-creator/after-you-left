@@ -21,6 +21,7 @@ import {
   normalizeSlangScope,
   SLANG_STATUS,
 } from '../slang-learner.js';
+import { webSearch } from '../web-search.js';
 import {
   stickerForScope,
   markStickerUsed,
@@ -39,6 +40,7 @@ export function createMediaAndVoiceActions(deps) {
     api,
     isAgyBackend,
     sqliteMemory,
+    semanticAux = null,
     botPermissions,
     markReadCalledKeys,
     sendToolSucceededSessions,
@@ -891,12 +893,10 @@ export function createMediaAndVoiceActions(deps) {
     };
   }
 
-  // 更新本地 AI 认知（含义/标签/用法）。
+  // 轻量无状态黑话释义考证：原生 web-search.js 联网抓取 + semanticAux.chatJson 归并（彻底淘汰重型 slang-agent 会话）
   async function runSlangResearch(candidates) {
     if (!candidates || !candidates.length) return;
     if (cfg.slang?.enabled === false) return;
-    const liveReady = typeof getDshReady === 'function' ? getDshReady() : dshReady;
-    if (!liveReady) return;
     const batches = new Map();
     for (const entry of candidates) {
       if (!entry) continue;
@@ -918,27 +918,73 @@ export function createMediaAndVoiceActions(deps) {
       return;
     }
     for (const e of targets) slangResearchingIds.add(e.id);
-    let sessionId;
-    try {
-      sessionId = await ensureSlangLearnerSession(targets[0].scope);
-    } catch (error) {
-      for (const e of targets) slangResearchingIds.delete(e.id);
-      log('黑话研究会话创建失败:', error?.message ?? error);
-      return;
-    }
     const normMatchKey = (s) => String(s ?? '').trim().replace(/^["'「『【]+|["'」』】]+$/g, '').toLowerCase();
-    const promptText = buildResearchPrompt(targets);
     try {
-      const accepted = await api.sessions.prompt({
-        sessionId, mode: 'queue', content: [{ type: 'text', text: promptText }],
-        ...(isAgyBackend ? { priority: 'background' } : {}),
-      });
-      if (!accepted.result.ok) {
-        log(`黑话研究被拒: ${accepted.result.error.code}: ${accepted.result.error.message}`);
-        return;
+      // 1) 原生 web-search.js 静默检索外部网络释义（单条失败不阻断批次）
+      const webHintsByTerm = new Map();
+      for (const e of targets) {
+        const term = String(e.content || '').trim();
+        if (!term) continue;
+        try {
+          const searchRes = await webSearch(`${term} 梗 什么意思 网络用语`, {
+            root: ROOT,
+            config: { maxResults: 3, timeoutMs: 12000 },
+          });
+          const hits = Array.isArray(searchRes?.results) ? searchRes.results.slice(0, 3) : [];
+          if (hits.length) webHintsByTerm.set(term, hits);
+        } catch {}
       }
-      const output = await waitLearnerTurn(sessionId, 180000);
-      const results = parseResearchJson(output);
+
+      const webBlock = [...webHintsByTerm.entries()]
+        .map(([term, hits]) => {
+          const lines = hits.map((h) => `  - ${String(h.title || '').slice(0, 60)}: ${String(h.snippet || h.description || '').slice(0, 120)} (${String(h.url || '').slice(0, 100)})`).join('\n');
+          return `【${term}】搜索摘要：\n${lines}`;
+        })
+        .join('\n');
+
+      // 2) 优先走无状态 semanticAux.chatJson 归并释义
+      let results = [];
+      const semCfg = cfg.semanticAux || {};
+      const canCallSemantic = Boolean(
+        semanticAux
+        && typeof semanticAux.chatJson === 'function'
+        && !(semCfg.backend === 'openai-compatible' && !String(semCfg.openaiBaseUrl || '').trim()),
+      );
+      if (canCallSemantic) {
+        const userPrompt = `${buildResearchPrompt(targets)}${webBlock ? `\n\n以下为原生联网搜索参考摘要：\n${webBlock}` : ''}\n\n请严格输出 JSON 对象：{"results":[...]}`;
+        try {
+          const parsed = await semanticAux.chatJson({
+            systemPrompt: '你是群聊黑话研究员。结合语境与联网摘要给出简洁准确的网络用法释义，严禁编造，严格输出 JSON 对象。',
+            userPrompt,
+            timeoutMs: 30000,
+          });
+          const arr = Array.isArray(parsed?.results) ? parsed.results : (Array.isArray(parsed) ? parsed : []);
+          results = parseResearchJson(JSON.stringify(arr));
+        } catch (err) {
+          log(`黑话轻量归并失败，尝试用搜索摘要兜底: ${err?.message ?? err}`);
+        }
+      }
+
+      // 3) 若轻量语义模型不可用但原生 web-search 有摘要，写入待确认草稿供管理员一键审核
+      if (!results.length && webHintsByTerm.size > 0) {
+        for (const e of targets) {
+          const hits = webHintsByTerm.get(String(e.content || '').trim());
+          if (!hits || !hits.length) continue;
+          const top = hits[0];
+          const snippet = String(top.snippet || top.description || top.title || '').trim().slice(0, 160);
+          if (!snippet) continue;
+          results.push({
+            content: e.content,
+            meaning: snippet,
+            usage: '',
+            example: '',
+            risk: '',
+            sources: hits.map((h) => String(h.url || '').trim()).filter(Boolean).slice(0, 3),
+            confirmed: true,
+          });
+        }
+      }
+
       const liveSlang = typeof getSlangEntries === 'function' ? getSlangEntries() : slangEntries;
       let updatedCount = 0;
       for (const r of results) {
@@ -975,21 +1021,12 @@ export function createMediaAndVoiceActions(deps) {
       if (results.length > 0 && updatedCount === 0) {
         log(`黑话研究：解析到 ${results.length} 条结果但均未填写有效解释或未匹配到候选词`);
       } else {
-        log(`黑话研究：已更新 ${updatedCount} 条候选解释`);
+        log(`黑话研究（轻量原生）：已更新 ${updatedCount} 条候选解释`);
       }
     } catch (error) {
-      const errMsg = String(error?.message ?? error);
-      if (/turn 超时|timeout/i.test(errMsg)) {
-        try { await api.stopSessionWork?.(sessionId); } catch {}
-      } else if (/会话不存在|session.*not found|unknown session|404/i.test(errMsg)) {
-        invalidateSlangLearnerSession();
-      }
-      log('黑话研究失败:', errMsg);
+      log('黑话研究失败:', String(error?.message ?? error));
     } finally {
       for (const e of targets) slangResearchingIds.delete(e.id);
-      if (isAgyBackend && sessionId) {
-        try { api.rotateSessionConversation?.(sessionId, 'slang_stateless_reset'); } catch {}
-      }
     }
   }
 

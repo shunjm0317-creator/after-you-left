@@ -1,6 +1,6 @@
 {
   "name": "after-you-left",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "private": true,
   "author": "Bilibili 在雨后的世界 (shunjm0317-creator)",
   "license": "PolyForm-Noncommercial-1.0.0",
@@ -44,7 +44,7 @@
     "set-datadir": "node scripts/set-datadir.mjs",
     "market:check": "node scripts/market-check.mjs",
     "market:build": "node scripts/build-mods-registry.mjs",
-    "test": "node scripts/test-kernel-l1.mjs && node scripts/test-phase3-decoupling.mjs && node scripts/test-phase4-http-gateway.mjs && node scripts/test-phase5-frontend-modular.mjs && node scripts/test-phase6-ipc-and-gate.mjs && node scripts/test-memory-v3-m1-clarity.mjs && node scripts/test-memory-v3-m2-agency-retract.mjs && node scripts/test-memory-v3-m3-sleep-llm.mjs && node scripts/test-memory-v3-m4-m5-handoff-night.mjs && node scripts/test-memory-v3-e2e.mjs && node scripts/test-scene-expectation-notebook.mjs && node --test scripts/test-after-you-life.mjs && node --test scripts/test-fact-check.mjs && node --test scripts/test-sidebar-nav.mjs && node --test scripts/test-games-center.mjs && node --test scripts/test-md-to-plain.mjs && node --test scripts/test-v2-wait.mjs && node --test scripts/test-shared-memory.mjs && node --test scripts/test-bm25-and-cards.mjs && node --test scripts/test-trpg-dice.mjs && node --test scripts/test-audit-batch-ab.mjs",
+    "test": "node scripts/test-kernel-l1.mjs && node scripts/test-phase3-decoupling.mjs && node scripts/test-phase4-http-gateway.mjs && node scripts/test-phase5-frontend-modular.mjs && node scripts/test-phase6-ipc-and-gate.mjs && node scripts/test-memory-v3-m1-clarity.mjs && node scripts/test-memory-v3-m2-agency-retract.mjs && node scripts/test-memory-v3-m3-sleep-llm.mjs && node scripts/test-memory-v3-m4-m5-handoff-night.mjs && node scripts/test-memory-v3-e2e.mjs && node scripts/test-scene-expectation-notebook.mjs && node --test scripts/test-after-you-life.mjs && node --test scripts/test-fact-check.mjs && node --test scripts/test-sidebar-nav.mjs && node --test scripts/test-games-center.mjs && node --test scripts/test-md-to-plain.mjs && node --test scripts/test-v2-wait.mjs && node --test scripts/test-shared-memory.mjs && node --test scripts/test-bm25-and-cards.mjs && node --test scripts/test-trpg-dice.mjs && node --test scripts/test-audit-batch-ab.mjs && node --test scripts/test-world-end.mjs",
     "eval:replay": "node scripts/prompt-replay-eval.mjs",
     "check": "node scripts/check-all.mjs",
     "agy:pin": "node scripts/pin-agy.mjs",

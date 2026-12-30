@@ -19,6 +19,7 @@ import {
 } from '../external-chat-backend.js';
 import { normalizeBiliConfig } from '../bili-client.js';
 import { normalizeGroupStyleConfig } from '../group-style.js';
+import { normalizeWorldEndConfig } from '../world-end/index.js';
 import { DEFAULT_DOUYIN_CONFIG, normalizeDouyinConfig } from '../douyin-watch.js';
 import { normalizeSharedMemoryConfig } from '../shared-memory.js';
 import { normalizeGenericChannelConfig } from '../generic-adapter.js';
@@ -807,6 +808,7 @@ export function createConfigAndTokenGuard({
     cfg.sharedMemory = normalizeSharedMemoryConfig(file.sharedMemory);
     cfg.genericChannel = normalizeGenericChannelConfig(file.genericChannel);
     cfg.groupStyle = normalizeGroupStyleConfig(file.groupStyle);
+    cfg.worldEnd = normalizeWorldEndConfig(file.worldEnd);
     cfg.updater = normalizeUpdaterConfig(file.updater);
 
     return cfg;

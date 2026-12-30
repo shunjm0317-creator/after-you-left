@@ -454,6 +454,7 @@ export async function assembleCoreMessaging(ctx) {
   services.register('companion', companionAndSlow);
 
   lifecycle.register('qzone-auto-scheduler', () => companionAndSlow.stopQzoneAutoScheduler?.(), { priority: 15 });
+  lifecycle.register('world-end-scheduler', () => companionAndSlow.stopWorldEndScheduler?.(), { priority: 15 });
   lifecycle.register('douyin-watch', () => {
     companionAndSlow.douyinWatch.stopChatPoller?.();
     return companionAndSlow.douyinWatch.stopAutonomousWatch('桥接退出', { pauseBrowser: true });
@@ -864,6 +865,7 @@ export async function assembleCoreMessaging(ctx) {
     api,
     isAgyBackend,
     sqliteMemory,
+    semanticAux: semanticAndRollover.semanticAux,
     botPermissions,
     markReadCalledKeys,
     sendToolSucceededSessions,
@@ -958,6 +960,7 @@ export async function assembleCoreMessaging(ctx) {
 
   function maybeQueueSlangResearch(candidates) {
     if (!Array.isArray(candidates) || candidates.length === 0) return;
+    if (cfg.worldEnd && cfg.worldEnd.enabled !== true) return;
     if (cfg.slang?.enabled !== true || cfg.slang?.autoResearch !== true) return;
     const now = Date.now();
     if (now - vars.slangResearchCooldownAt < SLANG_RESEARCH_COOLDOWN_MS) return;
@@ -992,6 +995,8 @@ export async function assembleCoreMessaging(ctx) {
     canonicalV2Key,
     getSocialV2State: wakeAndRoleHelpers.getSocialV2State,
     maybeQueueSlangResearch,
+    semanticAux: semanticAndRollover.semanticAux,
+    isOwnerChatSessionKey: identity.isOwnerChatSessionKey,
     readJsonSafe,
     atomicWriteJson,
     log,
@@ -1091,6 +1096,7 @@ export async function assembleCoreMessaging(ctx) {
     sharedMemory,
     afterYouLife,
     groupStyleManager: companionAndSlow.groupStyleManager,
+    worldEndManager: companionAndSlow.worldEndManager,
     ncmTogether: companionAndSlow.ncmTogether,
     semanticAux: semanticAndRollover.semanticAux,
     extensionManager,
@@ -1308,6 +1314,8 @@ export async function assembleCoreMessaging(ctx) {
     getSocialV2: () => socialV2,
     bumpSessionEpoch: () => { vars.sessionEpoch += 1; },
     afterYouLife,
+    groupStyleManager: companionAndSlow.groupStyleManager,
+    worldEndManager: companionAndSlow.worldEndManager,
     ncmTogether: companionAndSlow.ncmTogether,
     extensionManager,
     remoteTaskRunner: remoteTaskProxy,

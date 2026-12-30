@@ -90,6 +90,8 @@ export function createIncomingCommandAndChatHandler({
   getSocialV2,
   bumpSessionEpoch,
   afterYouLife,
+  groupStyleManager = null,
+  worldEndManager = null,
   ncmTogether,
   extensionManager,
   remoteTaskRunner,
@@ -1003,7 +1005,26 @@ export function createIncomingCommandAndChatHandler({
         appendActivity(`${key} [trpg] 大成功/大失败触发 AI 人设吐槽唤醒`);
         return;
       }
-      if (kind === 'group') feedSlangWindow(key, sender, plainContent);
+      if (kind === 'group') {
+        feedSlangWindow(key, sender, plainContent);
+        worldEndManager?.observeIncomingMessage?.({ isOwner, isGroup: true, text: plainContent, ts: receivedAt || Date.now() });
+        if (groupStyleManager && typeof groupStyleManager.maybeAutoLearnFromIncoming === 'function') {
+          const stNow = getSocialV2State(key);
+          const sc = cfg.semanticAux || {};
+          const canChatJson = semanticAux && typeof semanticAux.chatJson === 'function'
+            && !(sc.backend === 'openai-compatible' && !String(sc.openaiBaseUrl || '').trim());
+          groupStyleManager.maybeAutoLearnFromIncoming({
+            scope: key,
+            messages: Array.isArray(stNow?.recentMessages) ? stNow.recentMessages.slice(-40) : [],
+            chatJsonFn: canChatJson ? ((opts) => semanticAux.chatJson(opts)) : null,
+            roleName: typeof resolveSessionRole === 'function' ? resolveSessionRole(key) : '哈基米',
+            worldEndEnabled: cfg.worldEnd?.enabled === true,
+          });
+        }
+      } else if (isOwner) {
+        feedSlangWindow(key, sender, plainContent, { isOwnerPrivate: true });
+        worldEndManager?.observeIncomingMessage?.({ isOwner: true, isGroup: false, text: plainContent, ts: receivedAt || Date.now() });
+      }
       if (isGroupMutedNow(key)) {
         appendActivity(`${key} [reserved2] 群禁言退避中，消息仅记录不唤醒：${textContent.slice(0, 60)}`);
         return;

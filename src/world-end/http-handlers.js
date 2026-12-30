@@ -1,0 +1,114 @@
+/**
+ * 「世界的尽头 (world-end)」控制台 HTTP 路由处理器 (src/world-end/http-handlers.js)
+ *
+ * 严格遵循前端契约（1:1 对齐 dev-server.mjs）：
+ * - GET    /api/world-end/state
+ * - POST   /api/world-end/config
+ * - POST   /api/world-end/distill
+ * - POST   /api/world-end/profile/item
+ * - PATCH  /api/world-end/profile/item（同时兼容 /api/world-end/profile/item/:id）
+ * - DELETE /api/world-end/profile/item（同时兼容 /api/world-end/profile/item/:id）
+ */
+import { normalizeWorldEndConfig } from './engine.js';
+
+export function createWorldEndHttpHandler(ctx, { ensureConfigStore } = {}) {
+  return async function handleWorldEndRoutes(req, _res, url, { readBody, sendJson }) {
+    const p = url.pathname;
+    if (!p.startsWith('/api/world-end')) return false;
+
+    // 纵深防御：严禁任何 Agent Token 调用主人蒸馏管理接口
+    if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
+      sendJson({ ok: false, error: '该接口仅控制台管理员可用' }, 403);
+      return true;
+    }
+
+    const mgr = ctx.worldEndManager;
+    if (!mgr) {
+      sendJson({ ok: false, error: '世界的尽头蒸馏引擎尚未初始化' }, 503);
+      return true;
+    }
+
+    const cfg = ctx.cfg || {};
+    const log = ctx.log || (() => {});
+
+    if (req.method === 'GET' && p === '/api/world-end/state') {
+      const activeRole = typeof ctx.getRoleName === 'function'
+        ? ctx.getRoleName('')
+        : (ctx.readRoleState?.()?.role || '');
+      const snapshot = mgr.getStateSnapshot({
+        activeRole,
+        groupStyleManager: ctx.groupStyleManager,
+        slangEntries: ctx.slangEntries,
+        groupStyleConfig: cfg.groupStyle,
+      });
+      sendJson(snapshot);
+      return true;
+    }
+
+    if (req.method === 'POST' && p === '/api/world-end/config') {
+      const body = await readBody();
+      const incoming = (body && typeof body.config === 'object' && body.config) ? body.config : body;
+      const prevCfg = normalizeWorldEndConfig(cfg.worldEnd);
+      const nextCfg = normalizeWorldEndConfig(incoming, prevCfg);
+      if (typeof ensureConfigStore === 'function') {
+        ensureConfigStore(ctx).patchSection('worldEnd', nextCfg, { reason: 'route_world_end_config' });
+      } else {
+        cfg.worldEnd = nextCfg;
+      }
+      if (prevCfg.enabled !== nextCfg.enabled) {
+        mgr.pushLog(
+          nextCfg.enabled ? '通电' : '断电',
+          nextCfg.enabled ? '物理总开关已开启 · 本地采集与蒸馏就绪' : '物理总开关关闭 · 0 Token 休眠断电',
+          nextCfg.enabled ? '' : 'is-a',
+        );
+        mgr.saveNow();
+      }
+      mgr.syncAutoDistillTimer();
+      log(`控制台：已更新「世界的尽头」配置 (enabled=${nextCfg.enabled}, blindspot=${nextCfg.blindspotObserve}, auto=${nextCfg.autoDistill})`);
+      sendJson({ ok: true, config: nextCfg });
+      return true;
+    }
+
+    if (req.method === 'POST' && p === '/api/world-end/distill') {
+      const body = await readBody();
+      const trigger = String(body?.trigger || 'manual').trim() || 'manual';
+      const result = await mgr.runDistillation({ trigger });
+      sendJson(result, result.ok ? 200 : 400);
+      return true;
+    }
+
+    const itemMatch = p.match(/^\/api\/world-end\/profile\/item(?:\/([^/]+))?$/);
+    if (itemMatch) {
+      const pathId = itemMatch[1] ? decodeURIComponent(itemMatch[1]) : '';
+      const body = await readBody();
+      if (req.method === 'POST' && !pathId) {
+        const res = mgr.addProfileItem({
+          category: body?.category,
+          title: body?.title,
+          text: body?.text,
+          status: body?.status,
+          source: 'manual',
+        });
+        sendJson(res, res.ok ? 200 : 400);
+        return true;
+      }
+      if (req.method === 'PATCH') {
+        const res = mgr.updateProfileItem({
+          id: pathId || body?.id,
+          status: body?.status,
+          title: body?.title,
+          text: body?.text,
+        });
+        sendJson(res, res.ok ? 200 : (res.error === '未找到条目' ? 404 : 400));
+        return true;
+      }
+      if (req.method === 'DELETE') {
+        const res = mgr.deleteProfileItem({ id: pathId || body?.id });
+        sendJson(res, res.ok ? 200 : 404);
+        return true;
+      }
+    }
+
+    return false;
+  };
+}

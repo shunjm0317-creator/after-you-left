@@ -17,14 +17,13 @@
         <label class="u-flex-1">提供推荐值给 AI</label><input class="u-w-auto" type="checkbox" id="v2ProvideRecommendations">
         <span class="meta u-flex-2">关闭后 qq_get_prompt 不再返回推荐值，AI 完全自主判断。</span>
       </div>
-      <!-- 一级 6 标签切换栏固定置顶于卡片头部下方：切换分栏时滑轨位置 100% 恒定零跳变，彻底消除顶部区域瞬时消失的突兀感 -->
+      <!-- 一级 5 标签切换栏固定置顶于卡片头部下方（黑话词库已迁入一级入口「世界的尽头」） -->
       <div class="v2-main-tabs" id="v2MainTabs" role="tablist" aria-label="聊天策略配置分组">
         <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-v2-main-tab="wake"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 5 12 2.5-6H21"/></svg>预设与唤醒</button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-v2-main-tab="sessions"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>群聊白名单</button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-v2-main-tab="features"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg>功能与工具</button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-v2-main-tab="advanced"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="17" r="2.2"/></svg>高级参数</button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-v2-main-tab="addons"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5a2 2 0 1 1 4 0V5h3.5A1.5 1.5 0 0 1 19 6.5V10h1.5a2 2 0 1 1 0 4H19v3.5a1.5 1.5 0 0 1-1.5 1.5H14v-1.5a2 2 0 1 0-4 0V19H6.5A1.5 1.5 0 0 1 5 17.5V14h1.5a2 2 0 1 0 0-4H5V6.5A1.5 1.5 0 0 1 6.5 5H10V3.5Z"/></svg>扩展玩法</button>
-        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-v2-main-tab="slang"><svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5H8a4 4 0 0 1 4 4V21a3 3 0 0 0-3-3H2.5z"/><path d="M21.5 4.5H16a4 4 0 0 0-4 4V21a3 3 0 0 1 3-3h6.5z"/></svg>黑话词库</button>
       </div>
 
       <div class="v2-main-panel" id="v2PanelWake" data-v2-panel="wake">

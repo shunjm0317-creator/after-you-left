@@ -59,6 +59,17 @@
         },
       },
       {
+        id: 'world-end',
+        domain: 'daily',
+        title: '世界的尽头',
+        mount: () => { callIfFn('mountWorldEndView'); },
+        unmount: () => { callIfFn('unmountWorldEndView'); },
+        refresh: () => {
+          callIfFn('refreshWorldEnd');
+          return true;
+        },
+      },
+      {
         id: 'life',
         domain: 'behavior',
         title: '生活与衣柜',

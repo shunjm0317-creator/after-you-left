@@ -155,6 +155,15 @@ export function registerCorePromptContributors(registry, { allowOverride = true 
     build: (ctx) => String(ctx?.blocks?.ownerPetScreen || ''),
   });
   reg({
+    id: 'zone_b.owner_world_end',
+    zone: 'B',
+    priority: 57,
+    privacyScope: 'owner_private_only',
+    evictionRank: 540,
+    tokenBudget: { owner_private: 360, default: 0 },
+    build: (ctx) => String(ctx?.blocks?.ownerWorldEnd || ''),
+  });
+  reg({
     id: 'zone_b.group_style',
     zone: 'B',
     priority: 60,

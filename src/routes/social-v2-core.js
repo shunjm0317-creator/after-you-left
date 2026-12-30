@@ -217,9 +217,10 @@ export function createSocialV2CoreRoutes(ctx) {
             .map((m) => String(m.plain || m.text || '').trim())
             .filter(Boolean)
             .join(' ');
-      const slangList = (ctx.confirmedSlangListV2(key, { contextQuery: promptContextQuery }) || [])
+      const isOwnerPrivateKey = Boolean(ctx.isOwnerChatSessionKey?.(key));
+      const slangList = (ctx.confirmedSlangListV2(key, { contextQuery: promptContextQuery, isOwnerPrivate: isOwnerPrivateKey }) || [])
         .slice(0, 15)
-        .map((e) => ({ content: e?.content || '', meaning: e?.meaning || '', usage: e?.usage || '' }));
+        .map((e) => ({ content: e?.content || '', meaning: e?.meaning || '', usage: e?.usage || '', usageMode: e?.usageMode || 'understand_only' }));
       sendJson({
         ok: true,
         key,
@@ -245,7 +246,7 @@ export function createSocialV2CoreRoutes(ctx) {
         slang: {
           enabled: ctx.cfg.slang?.enabled !== false,
           entries: slangList,
-          block: buildSlangContext(ctx.slangEntries, ctx.cfg.slang?.injectMax ?? 8, key, { contextQuery: promptContextQuery })
+          block: buildSlangContext(ctx.slangEntries, ctx.cfg.slang?.injectMax ?? 8, key, { contextQuery: promptContextQuery, isOwnerPrivate: isOwnerPrivateKey })
         },
         stickers: (() => {
           const stickerAllowed = ctx.cfg.socialV2?.sticker?.enabled !== false;

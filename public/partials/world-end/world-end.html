@@ -1,0 +1,331 @@
+<section id="section-world-end" data-page="world-end" class="we-shell span-all" data-powered="off" data-mode="matrix" data-tab="overview">
+  <!-- TOP INSTRUMENTATION HEADER -->
+  <header class="we-topbar">
+    <div class="we-brand-left">
+      <span class="we-brand-code we-mono">W / O / R / L / D</span>
+      <span class="we-brand-title we-mono">WORLD-END MATRIX</span>
+      <span class="we-brand-sub we-mono">02 / STATE ENGINE · <b id="weStateBadge">STANDBY</b></span>
+    </div>
+    <div class="we-top-right">
+      <div class="we-top-meta">
+        <span class="we-meta-date we-mono" id="weHeaderDate">DISTILL — · OWNER VAULT</span>
+        <span class="we-meta-motto">最懂你的镜子，而非复刻你。</span>
+      </div>
+      <div class="we-seg-toggle" role="group" aria-label="矩阵与星环视图切换">
+        <button type="button" class="we-seg-btn is-active" id="weModeMatrixBtn" data-we-mode="matrix">矩阵管线</button>
+        <button type="button" class="we-seg-btn" id="weModeOrbitalBtn" data-we-mode="orbital">3D 神经星环</button>
+      </div>
+      <button type="button" class="we-power-switch is-off" id="wePowerToggleBtn" aria-pressed="false" title="物理断电总开关：关闭时全链路停止采集、蒸馏与星环渲染">
+        <span class="we-led" aria-hidden="true"></span>
+        <span class="we-mono" id="wePowerToggleLabel">总开关 OFF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- SUB-TABS & POWER GATE BANNER -->
+  <div class="we-subbar">
+    <nav class="we-tabs" id="weSubTabs" role="tablist" aria-label="世界的尽头功能分区">
+      <button type="button" class="we-tab-btn is-active" role="tab" aria-selected="true" data-we-tab="overview"><span class="we-tab-idx we-mono">01</span>总览与数据源</button>
+      <button type="button" class="we-tab-btn" role="tab" aria-selected="false" data-we-tab="profile"><span class="we-tab-idx we-mono">02</span>主人蒸馏档案<span class="we-tab-pill we-mono" id="wePendingPill" hidden>0</span></button>
+      <button type="button" class="we-tab-btn" role="tab" aria-selected="false" data-we-tab="groups"><span class="we-tab-idx we-mono">03</span>分群画风</button>
+      <button type="button" class="we-tab-btn" role="tab" aria-selected="false" data-we-tab="slang"><span class="we-tab-idx we-mono">04</span>黑话与梗词库</button>
+    </nav>
+    <div class="we-gate-right">
+      <span class="we-concurrency-pill we-mono" id="weConcurrencyPill">0 LANES</span>
+      <span class="we-gate-notice we-mono" id="weGateNotice">已断电 · 0 Token</span>
+      <button type="button" class="we-distill-btn we-mono" id="weDistillNowBtn" disabled><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>立即蒸馏</button>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE STAGE -->
+  <div class="we-stage-wrap" id="weStageWrap">
+    <!-- TAB 01: ANP MATRIX 4-COLUMN FIBER STAGE -->
+    <div class="we-matrix-stage" id="weMatrixStage">
+      <span class="we-reticle is-tl" aria-hidden="true"></span>
+      <span class="we-reticle is-tr" aria-hidden="true"></span>
+      <span class="we-reticle is-bl" aria-hidden="true"></span>
+      <span class="we-reticle is-br" aria-hidden="true"></span>
+      <canvas id="weFiberCanvas" aria-hidden="true"></canvas>
+
+      <!-- COL 1: INPUT / CAPTURE -->
+      <div class="we-col" data-we-col="0">
+        <div class="we-col-head we-mono"><span>INPUT / CAPTURE</span><span id="weColInMeta">6 SOURCES</span></div>
+        <div class="we-col-cards" id="weColInput"></div>
+      </div>
+
+      <div class="we-col-spacer" aria-hidden="true"></div>
+
+      <!-- VERTICAL LADDER BUS: STATE IN -->
+      <div class="we-bus-col" aria-hidden="true">
+        <div class="we-bus-label we-mono">STATE IN</div>
+        <div class="we-bus-rail" id="weBusRail"></div>
+      </div>
+
+      <div class="we-col-spacer" aria-hidden="true"></div>
+
+      <!-- COL 2: DISTILL / GATE -->
+      <div class="we-col" data-we-col="1">
+        <div class="we-col-head we-mono"><span>DISTILL / GATE</span><span>STATELESS</span></div>
+        <div class="we-col-cards" id="weColGate"></div>
+      </div>
+
+      <div class="we-col-spacer" aria-hidden="true"></div>
+
+      <!-- COL 3: VAULT / PROFILE -->
+      <div class="we-col" data-we-col="2">
+        <div class="we-col-head we-mono"><span>VAULT / PROFILE</span><span>ISOLATED</span></div>
+        <div class="we-col-cards" id="weColVault"></div>
+      </div>
+
+      <div class="we-col-spacer" aria-hidden="true"></div>
+
+      <!-- COL 4: OUTPUT / FEEDBACK -->
+      <div class="we-col" data-we-col="3">
+        <div class="we-col-head we-mono"><span>OUTPUT / FEEDBACK</span><span>GUARDED</span></div>
+        <div class="we-col-cards" id="weColOutput"></div>
+      </div>
+    </div>
+
+    <!-- 3D READ-ONLY MEMORY NEURAL STAR-RING OBSERVATORY (PURE VISUAL, ZERO POPUP CLUTTER) -->
+    <div class="we-orbital-stage" id="weOrbitalStage" hidden>
+      <canvas id="weOrbitalCanvas"></canvas>
+      <div class="we-orbital-hud-top" id="weOrbitalFilters">
+        <button type="button" class="we-cluster-chip is-active" data-we-cluster="all"><span class="we-dot is-ok"></span>全维记忆神经</button>
+        <button type="button" class="we-cluster-chip" data-we-cluster="L0"><span class="we-dot" style="background:#2dd4bf"></span>L0 核心记忆</button>
+        <button type="button" class="we-cluster-chip" data-we-cluster="L1"><span class="we-dot" style="background:#38bdf8"></span>L1 近期片段</button>
+        <button type="button" class="we-cluster-chip" data-we-cluster="L2"><span class="we-dot" style="background:#818cf8"></span>L2 归档事实</button>
+        <button type="button" class="we-cluster-chip" data-we-cluster="distill"><span class="we-dot" style="background:#c084fc"></span>主人蒸馏档案</button>
+        <button type="button" class="we-cluster-chip" data-we-cluster="blindspot"><span class="we-dot" style="background:#f59e0b"></span>视角与盲区</button>
+        <span class="we-hud-sep" aria-hidden="true"></span>
+        <div class="we-seg-toggle we-orb-morph-toggle" role="group" aria-label="神经星环空间形态">
+          <button type="button" class="we-seg-btn is-active" data-we-orb-layout="sphere">聚球星环</button>
+          <button type="button" class="we-seg-btn" data-we-orb-layout="wings">五翼展开</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 02: 主人蒸馏档案 -->
+    <div class="we-subpane we-cols-profile" id="wePaneProfile" hidden>
+      <div class="we-panel">
+        <div class="we-panel-head">
+          <span>0-Token 语言指纹仪表</span>
+          <span class="we-mono we-accent-emerald">LOCAL · 0 TOKEN</span>
+        </div>
+        <div id="weFingerprintBox" class="we-stack"></div>
+
+        <div class="we-panel-head we-mt-12">
+          <span>轻量无状态蒸馏策略</span>
+          <span class="we-mono we-muted">OWNER_PRIVATE</span>
+        </div>
+        <div class="we-form-stack">
+          <label class="we-switch-row">
+            <span>
+              <strong>视角与盲区温和观察</strong>
+              <small>仅做记录，是否提醒及说话分寸完全由当前激活角色卡自然演绎</small>
+            </span>
+            <input type="checkbox" id="weCfgBlindspot" class="we-chk">
+          </label>
+          <label class="we-switch-row">
+            <span>
+              <strong>定时轻量蒸馏 (semanticAux)</strong>
+              <small>无状态 JSON 摘要，淘汰重型学习会话，新条目默认进入待确认队列</small>
+            </span>
+            <input type="checkbox" id="weCfgAutoDistill" class="we-chk">
+          </label>
+          <div class="we-inline-row">
+            <label for="weCfgIntervalHours" class="we-muted">自动蒸馏间隔 (小时)</label>
+            <input type="number" id="weCfgIntervalHours" class="we-input we-w-84 we-mono" min="1" max="168" value="24">
+            <button type="button" class="we-btn-sm" id="weSaveCfgBtn">保存策略</button>
+          </div>
+          <div class="we-privacy-box">
+            <strong class="we-mono">LOCK · OWNER_PRIVATE ONLY</strong>
+            <p>本页所有蒸馏档案 100% 仅注入主人私聊上下文，物理隔离任何群聊与外部频道。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="we-panel">
+        <div class="we-panel-head">
+          <div class="we-panel-head-left">
+            <span>主人蒸馏档案</span>
+            <div class="we-filter-pills" id="weProfileCatFilters">
+              <button type="button" class="we-pill-btn is-active" data-we-pcat="all">全部</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="style">口癖与风格</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="interest">兴趣小事</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="rhythm">作息节律</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="blindspot">视角与盲区</button>
+            </div>
+          </div>
+          <span class="we-mono we-accent-amber" id="weProfileSummaryMeta">0 条</span>
+        </div>
+
+        <div class="we-add-bar">
+          <select id="weProfileAddCat" class="we-select" aria-label="档案分类">
+            <option value="style">口癖与风格</option>
+            <option value="interest">兴趣小事</option>
+            <option value="rhythm">作息节律</option>
+            <option value="blindspot">视角与盲区</option>
+          </select>
+          <input type="text" id="weProfileAddTitle" class="we-input" placeholder="条目简题，如：表达节奏偏好">
+          <input type="text" id="weProfileAddText" class="we-input we-flex-2" placeholder="具体观察内容（直接入库至 owner_private）">
+          <button type="button" class="we-btn-primary we-btn-sm" id="weProfileAddBtn">+ 手动录入</button>
+        </div>
+
+        <div class="we-scroll-list" id="weProfileList"></div>
+      </div>
+    </div>
+
+    <!-- TAB 03: 分群画风（原人设页迁入 + 自动学习） -->
+    <div class="we-subpane we-cols-groups" id="wePaneGroups" hidden>
+      <div class="we-panel">
+        <div class="we-panel-head">
+          <span>分群画风策略</span>
+          <span class="we-mono we-accent-violet" id="weGsStatsBadge">待审 0</span>
+        </div>
+        <div class="we-form-stack">
+          <label class="we-switch-row">
+            <span>
+              <strong>启用按群画风注入</strong>
+              <small>按群独立生效，绝不与主人私聊档案串味</small>
+            </span>
+            <input type="checkbox" id="weGsEnabled" class="we-chk">
+          </label>
+          <label class="we-switch-row">
+            <span>
+              <strong>群聊画风自动学习 (autoLearn)</strong>
+              <small>按消息阈值自动轻量提炼新画风条目进入待审列表</small>
+            </span>
+            <input type="checkbox" id="weGsAutoLearn" class="we-chk">
+          </label>
+          <div class="we-inline-row">
+            <button type="button" class="we-btn-sm" id="weGsSaveCfgBtn">保存分群设置</button>
+            <span class="we-muted we-mono" id="weGsCfgMsg"></span>
+          </div>
+        </div>
+
+        <div class="we-panel-head we-mt-12">
+          <span>白名单群列表</span>
+          <button type="button" class="we-btn-sm" id="weGsRefreshBtn">刷新</button>
+        </div>
+        <div class="we-group-list" id="weGsGroupList"></div>
+      </div>
+
+      <div class="we-panel">
+        <div class="we-panel-head">
+          <div class="we-panel-head-left">
+            <span id="weGsActiveGroupTitle">全部白名单群画风</span>
+            <div class="we-filter-pills" id="weGsStatusFilters">
+              <button type="button" class="we-pill-btn is-active" data-we-gs-status="">全部</button>
+              <button type="button" class="we-pill-btn" data-we-gs-status="pending">待审核</button>
+              <button type="button" class="we-pill-btn" data-we-gs-status="approved">已批准</button>
+              <button type="button" class="we-pill-btn" data-we-gs-status="rejected">已拒绝</button>
+            </div>
+          </div>
+          <div class="we-inline-row">
+            <button type="button" class="we-btn-primary we-btn-sm" id="weGsLearnBtn"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.8 4.8L18.6 9.6l-4.8 1.8L12 16.2l-1.8-4.8-4.8-1.8 4.8-1.8Z"/></svg>提炼当前群画风</button>
+            <span class="we-muted" id="weGsLearnMsg"></span>
+          </div>
+        </div>
+
+        <div class="we-add-bar">
+          <input type="text" id="weGsAddSit" class="we-input" placeholder="触发情境，如：被群友调侃时">
+          <input type="text" id="weGsAddExp" class="we-input we-flex-2" placeholder="群友表达画风，如：简短接梗不长篇说教">
+          <button type="button" class="we-btn-sm" id="weGsAddPendingBtn">加待审</button>
+          <button type="button" class="we-btn-primary we-btn-sm" id="weGsAddApproveBtn">直接批准</button>
+        </div>
+
+        <div class="we-scroll-list" id="weGsItemsList"></div>
+      </div>
+    </div>
+
+    <!-- TAB 04: 黑话与梗词库（原聊天策略迁入 + 私聊作用域 + 仅理解/可玩梗） -->
+    <div class="we-subpane we-cols-single" id="wePaneSlang" hidden>
+      <div class="we-panel we-panel-full">
+        <div class="we-panel-head">
+          <div class="we-panel-head-left">
+            <span>黑话与梗词库</span>
+            <div class="we-filter-pills" id="weSlangStatusTabs">
+              <button type="button" class="we-pill-btn is-active" data-we-slang-status="confirmed">已确认</button>
+              <button type="button" class="we-pill-btn" data-we-slang-status="candidate">候选词</button>
+              <button type="button" class="we-pill-btn" data-we-slang-status="rejected">已拒绝</button>
+            </div>
+            <div class="we-filter-pills" id="weSlangScopeFilters">
+              <button type="button" class="we-pill-btn is-active" data-we-slang-scope="all">全部作用域</button>
+              <button type="button" class="we-pill-btn" data-we-slang-scope="private">主人私聊</button>
+              <button type="button" class="we-pill-btn" data-we-slang-scope="group">群聊</button>
+              <button type="button" class="we-pill-btn" data-we-slang-scope="global">全局</button>
+            </div>
+          </div>
+          <div class="we-inline-row">
+            <label class="we-inline-chk"><input type="checkbox" id="weSlangEnabled" class="we-chk"> 注入</label>
+            <label class="we-inline-chk"><input type="checkbox" id="weSlangAutoExtract" class="we-chk"> PMI 预筛</label>
+            <label class="we-inline-chk"><input type="checkbox" id="weSlangAutoResearch" class="we-chk"> 联网释义</label>
+            <button type="button" class="we-btn-sm" id="weSlangExtractBtn">立即预筛</button>
+            <button type="button" class="we-btn-sm" id="weSlangResearchBtn">联网考证</button>
+            <span class="we-mono we-accent-emerald" id="weSlangMsg"></span>
+          </div>
+        </div>
+
+        <div class="we-add-bar">
+          <input type="search" id="weSlangSearchInput" class="we-input" placeholder="搜索黑话 / 含义 / 用法…">
+          <input type="text" id="weSlangAddTerm" class="we-input" placeholder="新词条，如：哈基米">
+          <input type="text" id="weSlangAddMeaning" class="we-input we-flex-2" placeholder="含义与用法">
+          <select id="weSlangAddScope" class="we-select" aria-label="黑话作用域">
+            <option value="private">主人私聊 (owner_private)</option>
+            <option value="global">全局通用</option>
+            <option value="group:77701">群 77701</option>
+            <option value="group:88902">群 88902</option>
+          </select>
+          <select id="weSlangAddUsageMode" class="we-select" aria-label="玩梗权限">
+            <option value="understand_only">仅理解</option>
+            <option value="can_use">可玩梗</option>
+          </select>
+          <button type="button" class="we-btn-primary we-btn-sm" id="weSlangAddBtn">+ 添加入库</button>
+        </div>
+
+        <div class="we-scroll-list" id="weSlangList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM 5-COLUMN TELEMETRY DOCK -->
+  <footer class="we-telemetry-dock" id="weTelemetryDock">
+    <!-- 1. RUN LOG -->
+    <div class="we-dock-pane">
+      <div class="we-dock-head we-mono"><span>RUN LOG</span><span>EVENT STREAM</span></div>
+      <div class="we-log-list we-mono" id="weRunLog"></div>
+    </div>
+
+    <!-- 2. DISPATCH -->
+    <div class="we-dock-pane">
+      <div class="we-dock-head we-mono"><span>DISPATCH</span><span>7D LANES</span></div>
+      <div class="we-dispatch-rows we-mono" id="weDispatchRows"></div>
+    </div>
+
+    <!-- 3. STATE TRANSITION -->
+    <div class="we-dock-pane">
+      <div class="we-dock-head we-mono"><span>STATE TRANSITION</span><span>DISTILL ENGINE</span></div>
+      <div class="we-code-box we-mono" id="weCodeBox"></div>
+    </div>
+
+    <!-- 4. NODES -->
+    <div class="we-dock-pane">
+      <div class="we-dock-head we-mono"><span>NODES</span><span>RUNTIME</span></div>
+      <div class="we-nodes-list" id="weNodesList"></div>
+    </div>
+
+    <!-- 5. GRAPH TELEMETRY -->
+    <button type="button" class="we-dock-pane we-telemetry-trigger" id="weTelOrbitalTrigger" title="点击切入只读 3D 记忆神经星环">
+      <div class="we-dock-head we-mono"><span>GRAPH TELEMETRY</span><span>MEMORY GRAPH</span></div>
+      <div class="we-tel-sub we-mono" id="weTelCounts">0 ENTITIES / 0 EDGES</div>
+      <div class="we-tel-mid">
+        <span class="we-tel-pending we-mono" id="weTelPending">0</span>
+        <span class="we-tel-pending-lbl">条待主人确认</span>
+      </div>
+      <div class="we-tel-foot">
+        <span class="we-tel-counter we-mono" id="weTelCounter">00000</span>
+        <span class="we-tel-hint we-mono">3D 神经星环 ↗</span>
+      </div>
+    </button>
+  </footer>
+</section>
