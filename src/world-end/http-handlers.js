@@ -1,13 +1,16 @@
 /**
- * 「世界的尽头 (world-end)」控制台 HTTP 路由处理器 (src/world-end/http-handlers.js)
+ * 「世界的尽头 v2.0 (world-end)」控制台 HTTP 路由处理器 (src/world-end/http-handlers.js)
  *
- * 严格遵循前端契约（1:1 对齐 dev-server.mjs）：
+ * 100% 兼容既有契约并新增 v2.0 墓碑解封与存量重塑路由：
  * - GET    /api/world-end/state
  * - POST   /api/world-end/config
  * - POST   /api/world-end/distill
  * - POST   /api/world-end/profile/item
- * - PATCH  /api/world-end/profile/item（同时兼容 /api/world-end/profile/item/:id）
- * - DELETE /api/world-end/profile/item（同时兼容 /api/world-end/profile/item/:id）
+ * - PATCH  /api/world-end/profile/item[/:id]
+ * - DELETE /api/world-end/profile/item[/:id]
+ * - GET    /api/world-end/tombstones
+ * - DELETE /api/world-end/tombstones/:id
+ * - POST   /api/world-end/replay-migrate
  */
 import { normalizeWorldEndConfig } from './engine.js';
 
@@ -58,13 +61,13 @@ export function createWorldEndHttpHandler(ctx, { ensureConfigStore } = {}) {
       if (prevCfg.enabled !== nextCfg.enabled) {
         mgr.pushLog(
           nextCfg.enabled ? '通电' : '断电',
-          nextCfg.enabled ? '物理总开关已开启 · 本地采集与蒸馏就绪' : '物理总开关关闭 · 0 Token 休眠断电',
+          nextCfg.enabled ? '物理总开关已开启 · 统一认知总线与蒸馏就绪' : '物理总开关关闭 · 0 Token 休眠断电（基础作息与记忆照常运行）',
           nextCfg.enabled ? '' : 'is-a',
         );
         mgr.saveNow();
       }
       mgr.syncAutoDistillTimer();
-      log(`控制台：已更新「世界的尽头」配置 (enabled=${nextCfg.enabled}, blindspot=${nextCfg.blindspotObserve}, auto=${nextCfg.autoDistill})`);
+      log(`控制台：已更新「世界的尽头」配置 (enabled=${nextCfg.enabled}, blindspot=${nextCfg.blindspotObserve}, auto=${nextCfg.autoDistill}, dailyTime=${nextCfg.dailyDistillTime || '自动睡眠谷底'})`);
       sendJson({ ok: true, config: nextCfg });
       return true;
     }
@@ -72,8 +75,33 @@ export function createWorldEndHttpHandler(ctx, { ensureConfigStore } = {}) {
     if (req.method === 'POST' && p === '/api/world-end/distill') {
       const body = await readBody();
       const trigger = String(body?.trigger || 'manual').trim() || 'manual';
-      const result = await mgr.runDistillation({ trigger });
+      const forceBatch = body?.forceBatch === true;
+      const result = await mgr.runDistillation({ trigger, forceBatch });
       sendJson(result, result.ok ? 200 : 400);
+      return true;
+    }
+
+    if (req.method === 'POST' && p === '/api/world-end/replay-migrate') {
+      const body = await readBody();
+      const res = await mgr.runHistoricalMigrationReplay({
+        backupLegacyJson: body?.backupLegacyJson !== false,
+        runLlmBatches: body?.runLlmBatches !== false,
+      });
+      sendJson(res, res.ok ? 200 : 400);
+      return true;
+    }
+
+    if (req.method === 'GET' && p === '/api/world-end/tombstones') {
+      sendJson({ ok: true, items: mgr.listTombstones() });
+      return true;
+    }
+
+    const tombMatch = p.match(/^\/api\/world-end\/tombstones(?:\/([^/]+))?$/);
+    if (tombMatch && req.method === 'DELETE') {
+      const body = await readBody();
+      const tid = tombMatch[1] ? decodeURIComponent(tombMatch[1]) : String(body?.id || '');
+      const res = mgr.removeTombstone(tid);
+      sendJson(res, res.ok ? 200 : 404);
       return true;
     }
 
@@ -84,10 +112,13 @@ export function createWorldEndHttpHandler(ctx, { ensureConfigStore } = {}) {
       if (req.method === 'POST' && !pathId) {
         const res = mgr.addProfileItem({
           category: body?.category,
+          dimension: body?.dimension,
+          subType: body?.subType,
+          scope: body?.scope,
           title: body?.title,
           text: body?.text,
           status: body?.status,
-          source: 'manual',
+          surfaceSignals: body?.surfaceSignals,
         });
         sendJson(res, res.ok ? 200 : 400);
         return true;
@@ -103,7 +134,10 @@ export function createWorldEndHttpHandler(ctx, { ensureConfigStore } = {}) {
         return true;
       }
       if (req.method === 'DELETE') {
-        const res = mgr.deleteProfileItem({ id: pathId || body?.id });
+        const res = mgr.deleteProfileItem({
+          id: pathId || body?.id,
+          reason: body?.reason || 'owner_deleted',
+        });
         sendJson(res, res.ok ? 200 : 404);
         return true;
       }

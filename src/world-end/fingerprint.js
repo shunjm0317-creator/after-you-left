@@ -1,17 +1,18 @@
 /**
- * 「世界的尽头」0-Token 本地语言指纹与 PMI 黑话预筛器 (src/world-end/fingerprint.js)
+ * 「世界的尽头 v2.0」0-Token 语言指纹工具与 PMI 黑话预筛器 (src/world-end/fingerprint.js)
  *
- * 零模型调用开销：
- * 1. 基于主人真实消息统计句长均值、结构化/直白偏好、标点/Emoji 节奏、活跃时段窗与高频二字词；
- * 2. 复用 `word-graph.js` 的 PMI + 左右信息熵算法，结合高频短缩写统计，对聊天窗做 0-Token 黑话初筛。
+ * v2.0 升级要点：
+ * 1. 彻底废除用最近 40 条消息自行计算的假“高频活跃窗口”——作息窗口唯一采信 circadian-engine 真相源；
+ * 2. 句长指标升级为基于 49 桶 TD-LLH 的 P25 / P50 / P75 / P90 鲁棒分位数分布，淘汰失真的“先结论后步骤%”；
+ * 3. 完整保留 0-Token PMI + 左右信息熵 + 缩写黑话预筛能力，供 slang-runtime 零开销调用。
  */
 import { discoverVocab } from '../word-graph.js';
 import { toBeijingYmd } from '../lunar-days.js';
+import { bucketIndexForLength, makeEmptyBins, quantileFromBins } from './stats-engine.js';
 
 const CQ_RE = /\[CQ:[^\]]+\]/gi;
 const URL_RE = /https?:\/\/\S+/gi;
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu;
-const STRUCTURED_MARKER_RE = /(?:^|\s)(?:[1-9][.、）)]|首先|其次|最后|结论|重点|总结|第一|第二|step\s*\d|[-•]\s)/i;
 const SOFT_FILLER_RE = /(?:哈哈|嘿嘿|呜呜|嘛|呀|呢|啦|~|～|\.\.\.|……)/g;
 const ASCII_SLANG_STOPWORDS = new Set([
   'ok', 'yes', 'no', 'hi', 'hey', 'the', 'and', 'for', 'you', 'are', 'not', 'but',
@@ -31,50 +32,21 @@ function stripNoise(raw) {
     .trim();
 }
 
-function beijingHour(tsMs) {
-  const n = Number(tsMs);
-  if (!Number.isFinite(n) || n <= 0) return -1;
-  return new Date(n + 8 * 3_600_000).getUTCHours();
-}
-
 function formatHour(h) {
-  const normalized = ((Math.round(Number(h) || 0) % 24) + 24) % 24;
+  const normalized = ((Math.floor(Number(h) || 0) % 24) + 24) % 24;
   return `${String(normalized).padStart(2, '0')}:00`;
 }
 
-function computePeakWindow(messages, circadianStatus) {
-  const hourBuckets = new Array(24).fill(0);
-  let counted = 0;
-  for (const m of messages) {
-    const h = beijingHour(m?.ts ?? m?.time ?? m?.createdAt);
-    if (h >= 0 && h < 24) {
-      hourBuckets[h] += 1;
-      counted += 1;
-    }
+/**
+ * 唯一作息真相源渲染：绝不再用 40 条短消息瞎算活跃窗口，严格只读 circadian-engine。
+ */
+export function formatCircadianTruthWindow(circadianStatus = null) {
+  const sStart = Number(circadianStatus?.learnedSleepStartHour ?? circadianStatus?.sleepStartHour);
+  const sEnd = Number(circadianStatus?.learnedSleepEndHour ?? circadianStatus?.sleepEndHour);
+  if (Number.isFinite(sStart) && Number.isFinite(sEnd)) {
+    return `${formatHour(sStart)} – ${formatHour(sEnd)}`;
   }
-  if (counted >= 4) {
-    let bestStart = 20;
-    let bestSum = -1;
-    for (let start = 0; start < 24; start += 1) {
-      let sum = 0;
-      for (let off = 0; off < 4; off += 1) {
-        sum += hourBuckets[(start + off) % 24];
-      }
-      if (sum > bestSum) {
-        bestSum = sum;
-        bestStart = start;
-      }
-    }
-    if (bestSum > 0) {
-      return `${formatHour(bestStart)} – ${formatHour((bestStart + 4) % 24)}`;
-    }
-  }
-  const sleepStart = Number(circadianStatus?.learnedSleepStartHour ?? circadianStatus?.sleepStartHour);
-  if (Number.isFinite(sleepStart)) {
-    const peakStart = ((Math.floor(sleepStart) - 4) + 24) % 24;
-    return `${formatHour(peakStart)} – ${formatHour(Math.floor(sleepStart))}`;
-  }
-  return '—';
+  return '作息校准中';
 }
 
 export function formatBeijingHHMM(tsMs = Date.now()) {
@@ -97,7 +69,7 @@ export function formatBeijingDate(tsMs = Date.now()) {
 }
 
 /**
- * 0-Token 分析主人语言指纹（平均字数、直白结构化倾向、标点/Emoji 风格、活跃高峰窗口、高频短词）。
+ * 0-Token 离线语言指纹分析（兼容单测与轻量调用；采用 TD-LLH 鲁棒分位数 + 唯一 circadian 作息真源）。
  */
 export function analyzeOwnerFingerprint(messages = [], circadianStatus = null) {
   const list = (Array.isArray(messages) ? messages : [])
@@ -108,49 +80,50 @@ export function analyzeOwnerFingerprint(messages = [], circadianStatus = null) {
     }))
     .filter((m) => m.text.length >= 2 && !m.text.startsWith('/'));
 
-  const peakWindow = computePeakWindow(list, circadianStatus);
+  const sleepWindow = formatCircadianTruthWindow(circadianStatus);
   if (!list.length) {
     return {
       avgChars: 0,
+      p25: 0,
+      p50: 0,
+      p75: 0,
+      p90: 0,
       structuredPct: 0,
       punctuationStyle: '待采样 · 积累对话后生成',
-      peakWindow,
+      peakWindow: sleepWindow,
       metricsCount: 6,
       sampleCount: 0,
       topBigrams: [],
     };
   }
 
-  let totalChars = 0;
+  const bins = makeEmptyBins();
   let emojiMsgs = 0;
-  let structuredMsgs = 0;
   let softFillerMsgs = 0;
   let questionMsgs = 0;
 
   for (const m of list) {
     const t = m.text;
-    totalChars += t.length;
+    bins[bucketIndexForLength(t.length)] += 1;
     if (EMOJI_RE.test(t)) emojiMsgs += 1;
     EMOJI_RE.lastIndex = 0;
     const fillerHits = (t.match(SOFT_FILLER_RE) || []).length;
     if (fillerHits >= 2 || /[~～]|……|\.\.\./.test(t)) softFillerMsgs += 1;
     if (/[?？]/.test(t)) questionMsgs += 1;
-    const isDirectClause = STRUCTURED_MARKER_RE.test(t)
-      || (t.length >= 6 && t.length <= 42 && fillerHits === 0)
-      || /[：:；;，,]/.test(t);
-    if (isDirectClause) structuredMsgs += 1;
   }
 
   const n = list.length;
-  const avgChars = Math.round((totalChars / n) * 10) / 10;
-  const structuredPct = Math.min(99, Math.max(15, Math.round((structuredMsgs / n) * 100)));
+  const p25 = quantileFromBins(bins, 0.25);
+  const p50 = quantileFromBins(bins, 0.50);
+  const p75 = quantileFromBins(bins, 0.75);
+  const p90 = quantileFromBins(bins, 0.90);
   const emojiRatio = emojiMsgs / n;
   const softRatio = softFillerMsgs / n;
   const questionRatio = questionMsgs / n;
 
   const tonePart = softRatio >= 0.45
     ? '温和口语'
-    : (structuredPct >= 72 ? '简洁直白' : (avgChars <= 14 ? '短句利落' : '自然随性'));
+    : (p50 <= 12 ? '短句利落' : '自然随性');
   const ornamentPart = emojiRatio >= 0.3
     ? '善用 Emoji'
     : (softRatio >= 0.45
@@ -167,11 +140,17 @@ export function analyzeOwnerFingerprint(messages = [], circadianStatus = null) {
     .slice(0, 8)
     .map(([word]) => word);
 
+  const confPct = Math.round((Number(circadianStatus?.learnedConfidence) || 0) * 100);
+
   return {
-    avgChars,
-    structuredPct,
+    avgChars: p50,
+    p25,
+    p50,
+    p75,
+    p90,
+    structuredPct: confPct,
     punctuationStyle: `${tonePart} · ${ornamentPart}`,
-    peakWindow,
+    peakWindow: sleepWindow,
     metricsCount: 6,
     sampleCount: n,
     topBigrams,
@@ -180,7 +159,6 @@ export function analyzeOwnerFingerprint(messages = [], circadianStatus = null) {
 
 /**
  * 0-Token 本地黑话候选预筛（PMI + 左右熵 + 高频英文/数字缩写）。
- * 用于在调用轻量语义模型前过滤流水账，也可在模型不可用时直接作为 0-Token 兜底输出。
  */
 export function prescreenSlangCandidatesZeroToken(messages = [], existingTerms = new Set()) {
   const existingLower = new Set(
@@ -200,7 +178,7 @@ export function prescreenSlangCandidatesZeroToken(messages = [], existingTerms =
 
   if (!cleaned.length) return [];
 
-  const candidates = new Map(); // lower -> { content, freq, score, sourceId, evidence }
+  const candidates = new Map();
   const recordHit = (term, scoreDelta, msg) => {
     const cleanTerm = String(term ?? '').trim();
     if (cleanTerm.length < 2 || cleanTerm.length > 16) return;
@@ -225,7 +203,6 @@ export function prescreenSlangCandidatesZeroToken(messages = [], existingTerms =
     }
   };
 
-  // 1) PMI + 左右信息熵中文高凝聚度短词
   const vocab = discoverVocab(cleaned.map((m) => m.text), {
     minFreq: 2,
     minPmi: 2.2,
@@ -239,7 +216,6 @@ export function prescreenSlangCandidatesZeroToken(messages = [], existingTerms =
     }
   }
 
-  // 2) 高频字母/拼音缩写与网络短梗（如 yyds / xswl / 666 / giegie）
   const asciiCounts = new Map();
   for (const msg of cleaned) {
     const seenInMsg = new Set();
@@ -255,12 +231,9 @@ export function prescreenSlangCandidatesZeroToken(messages = [], existingTerms =
   }
   for (const [, hits] of asciiCounts.entries()) {
     if (hits.length < 2) continue;
-    for (const h of hits) {
-      recordHit(h.tok, 3, h.msg);
-    }
+    for (const h of hits) recordHit(h.tok, 3, h.msg);
   }
 
-  // 3) 引号/书名号内的群内特有梗短语（2~8字）
   for (const msg of cleaned) {
     for (const m of msg.text.matchAll(/[「『“"]([^「」『』“”"\s]{2,8})[」』”"]/g)) {
       const phrase = m[1].trim();

@@ -16,6 +16,7 @@
       tab: 'overview', // overview | profile | groups | slang
       mode: 'matrix',  // matrix | orbital
       profileCat: 'all',
+      profileState: 'confirmed',
       gsScope: '',
       gsStatus: '',
       slangStatus: 'confirmed',
@@ -35,9 +36,14 @@
     let mounted = false;
 
     const CAT_LABELS = {
-      style: { name: '口癖与风格', cls: 'is-indigo' },
-      interest: { name: '兴趣小事', cls: 'is-cyan' },
-      rhythm: { name: '作息节律', cls: 'is-violet' },
+      emotional_playbook: { name: '情绪与安抚', cls: 'is-cyan' },
+      subtext_bid_decoder: { name: '潜台词试探', cls: 'is-violet' },
+      dyadic_resonance: { name: '专属默契', cls: 'is-indigo' },
+      attachment_anchors_boundaries: { name: '安全感与雷区', cls: 'is-emerald' },
+      blindspot_mirror: { name: '视角与盲区', cls: 'is-amber' },
+      style: { name: '专属默契', cls: 'is-indigo' },
+      interest: { name: '共同兴趣', cls: 'is-cyan' },
+      rhythm: { name: '情绪与安抚', cls: 'is-violet' },
       blindspot: { name: '视角与盲区', cls: 'is-amber' },
     };
 
@@ -204,7 +210,7 @@
       const stats = d.stats || {};
       const prof = Array.isArray(d.ownerProfile) ? d.ownerProfile : [];
       const pendingCnt = prof.filter((x) => x.status === 'pending').length;
-      const confirmedProfCnt = prof.filter((x) => x.status !== 'pending').length;
+      const confirmedProfCnt = prof.filter((x) => x.status === 'confirmed').length;
       const activeRole = String(d.activeRole || globalScope.lastKnownStatus?.role || '双子星猫');
 
       const pendingPill = document.getElementById('wePendingPill');
@@ -262,13 +268,13 @@
       // Col 3: VAULT / PROFILE (7 cards with P-03 indigo hero)
       const colVault = document.getElementById('weColVault');
       if (colVault) {
-        const byCat = (c) => prof.filter((x) => x.category === c).length;
+        const byCat = (c) => prof.filter((x) => (x.dimension || x.category) === c && x.status === 'confirmed').length;
         const vaults = [
-          { code: 'P01', name: 'P-01 语言指纹', total: d.fingerprint?.metricsCount ?? 6, d7: 2, pct: 70, jump: 'profile' },
-          { code: 'P02', name: 'P-02 说话口癖', total: byCat('style'), d7: Math.min(5, byCat('style')), pct: 78, jump: 'profile' },
-          { code: 'P03', name: 'P-03 核心蒸馏档案', total: prof.length, d7: pendingCnt + 4, pct: 92, jump: 'profile', hero: true },
-          { code: 'P04', name: 'P-04 兴趣小事', total: byCat('interest'), d7: Math.min(4, byCat('interest')), pct: 68, jump: 'profile' },
-          { code: 'P05', name: 'P-05 视角与盲区', total: byCat('blindspot'), d7: Math.min(2, byCat('blindspot')), pct: 52, jump: 'profile' },
+          { code: 'P01', name: 'P-01 生命体征仪', total: d.vitals?.effectiveTurns ?? d.fingerprint?.metricsCount ?? 6, d7: d.vitals?.circadianConfidence ?? 0, pct: 76, jump: 'profile' },
+          { code: 'P02', name: 'P-02 情绪与安抚', total: byCat('emotional_playbook'), d7: byCat('subtext_bid_decoder'), pct: 80, jump: 'profile' },
+          { code: 'P03', name: 'P-03 核心伴侣档案', total: confirmedProfCnt, d7: pendingCnt, pct: 92, jump: 'profile', hero: true },
+          { code: 'P04', name: 'P-04 专属默契', total: byCat('dyadic_resonance'), d7: byCat('attachment_anchors_boundaries'), pct: 72, jump: 'profile' },
+          { code: 'P05', name: 'P-05 视角与盲区', total: byCat('blindspot_mirror'), d7: stats.tombstones ?? 0, pct: 56, jump: 'profile' },
           { code: 'G10', name: 'G-10 分群画风', total: stats.groupStylesApproved ?? 4, d7: stats.groupStylesPending ?? 1, pct: 64, jump: 'groups' },
           { code: 'S20', name: 'S-20 黑话词库', total: stats.slangConfirmed ?? 12, d7: stats.slangCandidate ?? 3, pct: 84, jump: 'slang' },
         ];
@@ -360,20 +366,54 @@
       if (telEl) telEl.textContent = String(weState.counter).padStart(5, '0');
     }
 
-    // ================= RENDER TAB 02: OWNER PROFILE =================
+    // ================= RENDER TAB 02: OWNER PROFILE (v2.0) =================
     function renderProfileTab() {
       const d = weState.worldEnd || {};
       const fp = d.fingerprint || {};
+      const v = d.vitals || {};
       const cfg = d.config || {};
       const items = Array.isArray(d.ownerProfile) ? d.ownerProfile : [];
+      const tombstones = Array.isArray(d.tombstones) ? d.tombstones : [];
 
       const fpBox = document.getElementById('weFingerprintBox');
       if (fpBox) {
         const metrics = [
-          { label: '平均单句字数', val: `${fp.avgChars ?? 18.4} 字`, pct: Math.min(100, Math.round((fp.avgChars ?? 18) * 3.2)), fill: 'we-fill-emerald' },
-          { label: '先结论后步骤偏好', val: `${fp.structuredPct ?? 94}%`, pct: fp.structuredPct ?? 94, fill: 'we-fill-indigo' },
-          { label: '标点与口语节奏', val: fp.punctuationStyle || '简洁直白 · 低 Emoji', pct: 68, fill: 'we-fill-cyan' },
-          { label: '高频活跃窗口', val: fp.peakWindow || '22:00 – 02:30', pct: 84, fill: 'we-fill-amber' },
+          {
+            label: '回合字数分布 (28d慢基线)',
+            val: v.turnLengthRange || (fp.p50 ? `中位 ${fp.p50} 字` : '待采样校准'),
+            pct: Math.min(100, Math.round((v.turnP50 || fp.avgChars || 0) * 3.5)),
+            fill: 'we-fill-emerald',
+          },
+          {
+            label: '气泡连发节律 (持久化)',
+            val: v.cadenceLabel || fp.punctuationStyle || '采样中',
+            pct: Math.min(100, Math.round((v.burstLenEwma || 1.5) * 28)),
+            fill: 'we-fill-cyan',
+          },
+          {
+            label: '近期状态偏移 (2d快窗)',
+            val: v.fastStateLabel || '与长期基线平稳一致',
+            pct: v.lengthState && v.lengthState !== 'STABLE' ? 86 : (v.absenceAlert ? 92 : 42),
+            fill: v.absenceAlert || v.acuteState === 'ACUTE_TERSE_DROP' ? 'we-fill-amber' : 'we-fill-indigo',
+          },
+          {
+            label: '唯一作息睡眠窗 (circadian)',
+            val: `${v.circadianSleepWindow || fp.peakWindow || '校准中'} · ${v.circadianConfidence ?? 0}%`,
+            pct: v.circadianConfidence ?? 60,
+            fill: 'we-fill-amber',
+          },
+          {
+            label: '互动温度与买账度',
+            val: v.receptivityLabel || '积累主动互动中',
+            pct: v.receptivityPct ?? 55,
+            fill: 'we-fill-emerald',
+          },
+          {
+            label: '三阶漏斗与档案健康',
+            val: `生效 ${v.verifiedCount ?? 0} · 待审 ${v.pendingApprovalCount ?? 0} · 假说 ${v.hypothesisCount ?? 0} · 墓碑 ${tombstones.length}`,
+            pct: Math.min(100, Math.max(15, (v.verifiedCount ?? 0) * 12)),
+            fill: 'we-fill-indigo',
+          },
         ];
         fpBox.innerHTML = metrics.map((m) => (
           `<div class="we-fp-card"><div class="we-fp-top"><span>${safeEsc(m.label)}</span><b class="we-mono">${safeEsc(m.val)}</b></div>`
@@ -385,39 +425,98 @@
       if (bsEl) bsEl.checked = cfg.blindspotObserve !== false;
       const adEl = document.getElementById('weCfgAutoDistill');
       if (adEl) adEl.checked = cfg.autoDistill === true;
-      const ivEl = document.getElementById('weCfgIntervalHours');
-      if (ivEl) ivEl.value = String(cfg.distillIntervalHours ?? 24);
+      const dtEl = document.getElementById('weCfgDailyTime');
+      if (dtEl) dtEl.value = String(cfg.dailyDistillTime || '');
 
-      const filtered = weState.profileCat === 'all'
-        ? items
-        : items.filter((it) => it.category === weState.profileCat);
-
+      const confirmedCnt = items.filter((x) => x.status === 'confirmed').length;
+      const pendingCnt = items.filter((x) => x.status === 'pending' || x.status === 'review').length;
+      const hypCnt = items.filter((x) => x.status === 'hypothesis').length;
       const metaEl = document.getElementById('weProfileSummaryMeta');
       if (metaEl) {
-        const pCnt = items.filter((x) => x.status === 'pending').length;
-        metaEl.textContent = `共 ${items.length} 条 · 待确认 ${pCnt} 条`;
+        metaEl.textContent = `生效 ${confirmedCnt} · 待审 ${pendingCnt} · 假说 ${hypCnt} · 墓碑 ${tombstones.length}`;
       }
+
+      const stateBtns = document.querySelectorAll('#weProfileStateFilters [data-we-pstate]');
+      stateBtns.forEach((b) => {
+        const st = b.dataset.wePstate;
+        b.classList.toggle('is-active', st === weState.profileState);
+        if (st === 'confirmed') b.textContent = `已生效 (${confirmedCnt})`;
+        else if (st === 'pending') b.textContent = `待你确认 (${pendingCnt})`;
+        else if (st === 'hypothesis') b.textContent = `观察假说池 (${hypCnt})`;
+        else if (st === 'tombstones') b.textContent = `墓碑防复学 (${tombstones.length})`;
+      });
 
       const listEl = document.getElementById('weProfileList');
       if (!listEl) return;
+
+      if (weState.profileState === 'tombstones') {
+        const tbFiltered = weState.profileCat === 'all'
+          ? tombstones
+          : tombstones.filter((t) => t.dimension === weState.profileCat);
+        if (!tbFiltered.length) {
+          listEl.innerHTML = '<div class="we-item-card"><p class="we-item-body">当前暂无防复学墓碑；你删除或拒绝的误判条目会自动锁在这里 90 天防复学。</p></div>';
+          return;
+        }
+        listEl.innerHTML = tbFiltered.map((tb) => {
+          const cat = CAT_LABELS[tb.dimension] || { name: tb.dimensionLabel || tb.dimension, cls: 'is-amber' };
+          return `<div class="we-item-card is-tombstone" data-we-tomb-id="${safeEsc(tb.id)}">`
+            + `<div class="we-item-head">`
+            + `<div class="we-item-title"><span class="we-badge ${cat.cls}">${safeEsc(cat.name)}</span><strong>${safeEsc(tb.title || '已封存观察')}</strong>`
+            + `<span class="we-mono we-muted">90天防复学锁定</span></div>`
+            + `<div class="we-item-actions"><button type="button" class="we-btn-sm" data-we-tomb-act="unseal">解除封存</button></div></div>`
+            + `<p class="we-item-body">${safeEsc(tb.summary || '')}</p></div>`;
+        }).join('');
+        return;
+      }
+
+      const filtered = items.filter((it) => {
+        const dim = it.dimension || it.category;
+        if (weState.profileCat !== 'all' && dim !== weState.profileCat) return false;
+        if (weState.profileState === 'confirmed') return it.status === 'confirmed';
+        if (weState.profileState === 'pending') return it.status === 'pending' || it.status === 'review';
+        if (weState.profileState === 'hypothesis') return it.status === 'hypothesis';
+        return true;
+      });
+
       if (!filtered.length) {
-        listEl.innerHTML = '<div class="we-item-card"><p class="we-item-body">当前分类暂无蒸馏档案，可开启总开关点击「⚡ 立即蒸馏」或在上方手动录入。</p></div>';
+        const emptyHint = weState.profileState === 'pending'
+          ? '当前暂无待你确认的高敏条目（盲区/硬雷区/演化替换会在此等待你的确认）。'
+          : (weState.profileState === 'hypothesis'
+            ? '观察假说池为空；新的单次弱观察会先在此沉淀，跨 3 个生物日印证后才会晋升。'
+            : '当前维度暂无已生效档案，可点击顶部「⚡ 立即蒸馏」或在上方手动录入。');
+        listEl.innerHTML = `<div class="we-item-card"><p class="we-item-body">${emptyHint}</p></div>`;
         return;
       }
 
       listEl.innerHTML = filtered.map((it) => {
-        const cat = CAT_LABELS[it.category] || { name: it.category || '观察', cls: 'is-cyan' };
-        const isPending = it.status === 'pending';
-        return `<div class="we-item-card${isPending ? ' is-pending' : ''}" data-we-prof-id="${safeEsc(it.id)}">`
+        const dim = it.dimension || it.category;
+        const cat = CAT_LABELS[dim] || { name: it.dimensionLabel || dim || '观察', cls: 'is-cyan' };
+        const isPending = it.status === 'pending' || it.status === 'review';
+        const isHyp = it.status === 'hypothesis';
+        const scopeTag = it.scope === 'persona_bound'
+          ? `角色专属${it.personaId ? `·${it.personaId}` : ''}`
+          : '跨卡通用';
+        const progressMeta = isHyp
+          ? `假说观察中 · 跨 ${it.distinctPosDays ?? 1}/3 生物日 · LCB ${(it.lcb20 ?? 0).toFixed(2)}`
+          : (it.status === 'review'
+            ? `反证复核中 (r=${(it.rContra ?? 0).toFixed(2)})`
+            : (isPending ? '待主人确认' : `已生效 · 跨 ${it.distinctPosDays ?? 1} 天 · LCB ${(it.lcb20 ?? 0.6).toFixed(2)}`));
+        const sigText = Array.isArray(it.surfaceSignals) && it.surfaceSignals.length
+          ? `<div class="we-meta-row we-mono">触发线索：${safeEsc(it.surfaceSignals.join(' / '))}</div>`
+          : '';
+        return `<div class="we-item-card${isPending ? ' is-pending' : (isHyp ? ' is-hypothesis' : '')}" data-we-prof-id="${safeEsc(it.id)}">`
           + `<div class="we-item-head">`
-          + `<div class="we-item-title"><span class="we-badge ${cat.cls}">${safeEsc(cat.name)}</span><strong>${safeEsc(it.title || '未命名观察')}</strong>`
-          + `<span class="we-mono we-muted">${isPending ? '待主人确认' : 'owner_private 已入库'}</span></div>`
+          + `<div class="we-item-title"><span class="we-badge ${cat.cls}">${safeEsc(cat.name)}</span>`
+          + `<span class="we-scope-pill we-mono">${safeEsc(scopeTag)}</span>`
+          + `<strong>${safeEsc(it.title || '未命名观察')}</strong>`
+          + `<span class="we-mono we-muted">${safeEsc(progressMeta)}</span></div>`
           + `<div class="we-item-actions">`
-          + (isPending ? `<button type="button" class="we-btn-primary we-btn-sm" data-we-prof-act="confirm">确认入库</button>` : '')
+          + ((isPending || isHyp) ? `<button type="button" class="we-btn-primary we-btn-sm" data-we-prof-act="confirm">${isHyp ? '提前转正' : '确认生效'}</button>` : '')
           + `<button type="button" class="we-btn-sm" data-we-prof-act="edit">编辑</button>`
-          + `<button type="button" class="we-btn-sm is-danger" data-we-prof-act="delete">删除</button>`
+          + `<button type="button" class="we-btn-sm is-danger" data-we-prof-act="delete">删入墓碑</button>`
           + `</div></div>`
           + `<p class="we-item-body">${safeEsc(it.text || '')}</p>`
+          + sigText
           + `</div>`;
       }).join('');
     }
@@ -654,16 +753,16 @@
         }
       });
 
-      // Tab 02: Owner profile
+      // Tab 02: Owner profile (v2.0)
       document.getElementById('weSaveCfgBtn')?.addEventListener('click', async () => {
         const payload = {
           blindspotObserve: document.getElementById('weCfgBlindspot')?.checked !== false,
           autoDistill: document.getElementById('weCfgAutoDistill')?.checked === true,
-          distillIntervalHours: Math.max(1, Number(document.getElementById('weCfgIntervalHours')?.value) || 24),
+          dailyDistillTime: String(document.getElementById('weCfgDailyTime')?.value || '').trim(),
         };
         const r = await api('/api/world-end/config', 'POST', payload);
         if (r && r.ok) {
-          toast('✅ 蒸馏策略已保存');
+          toast(`✅ 蒸馏策略已保存（${payload.dailyDistillTime ? `每日 ${payload.dailyDistillTime}` : '自动跟随睡眠谷底'}）`);
           await refreshWorldEnd();
         }
       });
@@ -676,22 +775,42 @@
         renderProfileTab();
       });
 
+      document.getElementById('weProfileStateFilters')?.addEventListener('click', (ev) => {
+        const btn = ev.target?.closest?.('[data-we-pstate]');
+        if (!btn) return;
+        weState.profileState = btn.dataset.wePstate || 'confirmed';
+        renderProfileTab();
+      });
+
       document.getElementById('weProfileAddBtn')?.addEventListener('click', async () => {
-        const category = document.getElementById('weProfileAddCat')?.value || 'style';
+        const dimension = (weState.profileCat && weState.profileCat !== 'all') ? weState.profileCat : 'emotional_playbook';
+        const scope = dimension === 'dyadic_resonance' ? 'persona_bound' : 'owner_universal';
         const title = document.getElementById('weProfileAddTitle')?.value?.trim() || '';
         const text = document.getElementById('weProfileAddText')?.value?.trim() || '';
         if (!text) { toast('请先填写观察内容'); return; }
-        const r = await api('/api/world-end/profile/item', 'POST', { category, title: title || '手动记录', text, status: 'confirmed' });
+        const r = await api('/api/world-end/profile/item', 'POST', { dimension, scope, title: title || '手动记录', text, status: 'confirmed' });
         if (r && r.ok) {
           document.getElementById('weProfileAddTitle').value = '';
           document.getElementById('weProfileAddText').value = '';
           pushRunLog('主人档案', `新增 ${title || '手动记录'} -> owner_private`, '');
-          toast('✅ 已录入主人蒸馏档案');
+          toast('✅ 已录入主人理解档案');
           await refreshWorldEnd();
+        } else if (r?.error) {
+          toast('❌ ' + r.error);
         }
       });
 
       document.getElementById('weProfileList')?.addEventListener('click', async (ev) => {
+        const tombBtn = ev.target?.closest?.('[data-we-tomb-act]');
+        const tombCard = ev.target?.closest?.('[data-we-tomb-id]');
+        if (tombBtn && tombCard) {
+          const r = await api(`/api/world-end/tombstones/${encodeURIComponent(tombCard.dataset.weTombId)}`, 'DELETE', {});
+          if (r && r.ok) {
+            toast('✅ 已解除墓碑封存');
+            await refreshWorldEnd();
+          }
+          return;
+        }
         const btn = ev.target?.closest?.('[data-we-prof-act]');
         const card = ev.target?.closest?.('[data-we-prof-id]');
         if (!btn || !card) return;
@@ -703,8 +822,8 @@
         if (act === 'confirm') {
           const r = await api('/api/world-end/profile/item', 'PATCH', { id, status: 'confirmed' });
           if (r && r.ok) {
-            pushRunLog('档案确认', `已确认入库「${item.title}」`, '');
-            toast('✅ 已确认入库 owner_private');
+            pushRunLog('档案确认', `已确认生效「${item.title}」`, '');
+            toast('✅ 已确认生效 owner_private');
             await refreshWorldEnd();
           }
         } else if (act === 'edit') {
@@ -712,12 +831,13 @@
           if (nextText !== null && nextText.trim()) {
             const r = await api('/api/world-end/profile/item', 'PATCH', { id, text: nextText.trim() });
             if (r && r.ok) { toast('✅ 已更新档案条目'); await refreshWorldEnd(); }
+            else if (r?.error) toast('❌ ' + r.error);
           }
         } else if (act === 'delete') {
           const r = await api('/api/world-end/profile/item', 'DELETE', { id });
           if (r && r.ok) {
-            pushRunLog('档案移除', `已删除「${item.title}」`, 'is-a');
-            toast('已删除档案条目');
+            pushRunLog('移入墓碑', `已撤回「${item.title}」并锁定 90 天防复学`, 'is-a');
+            toast('已撤回并移入 90 天防复学墓碑');
             await refreshWorldEnd();
           }
         }

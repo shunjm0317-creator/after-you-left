@@ -883,7 +883,10 @@ export async function assembleCoreMessaging(ctx) {
     saveSocialV2State: socialV2Persistence.saveSocialV2State,
     isOwnerQqSessionKey: identity.isOwnerQqSessionKey,
     isOwnerChatSessionKey: identity.isOwnerChatSessionKey,
-    onOwnerPrivateSentV2: (...a) => services.optional('autonomy')?.onOwnerPrivateSent?.(...a),
+    onOwnerPrivateSentV2: (...a) => {
+      services.optional('autonomy')?.onOwnerPrivateSent?.(...a);
+      try { companionAndSlow.worldEndManager?.observeCompanionReply?.({ isOwnerPrivate: true, text: Array.isArray(a[2]) ? a[2].join(' ') : '', ts: Date.now() }); } catch {}
+    },
     onOwnerRawSleepTagV2: (k) => eventBus.emit(EVENTS.OWNER_RAW_SLEEP_TAG, { key: k }),
     voiceCfg: voiceAndMusic.voiceCfg,
     resolveVoicePathForV2: voiceAndMusic.resolveVoicePathForV2,
@@ -1034,7 +1037,10 @@ export async function assembleCoreMessaging(ctx) {
     isOwnerQqSessionKey: identity.isOwnerQqSessionKey,
     isOwnerChatSessionKey: identity.isOwnerChatSessionKey,
     onOwnerPrivateIncomingV2: (...a) => services.optional('autonomy')?.onOwnerPrivateIncoming?.(...a),
-    onOwnerPrivateSentV2: (...a) => services.optional('autonomy')?.onOwnerPrivateSent?.(...a),
+    onOwnerPrivateSentV2: (...a) => {
+      services.optional('autonomy')?.onOwnerPrivateSent?.(...a);
+      try { companionAndSlow.worldEndManager?.observeCompanionReply?.({ isOwnerPrivate: true, text: Array.isArray(a[2]) ? a[2].join(' ') : '', ts: Date.now() }); } catch {}
+    },
     onOwnerActivityForSleepBust: (opts) => services.optional('autonomy')?.reportOwnerCrossChannelActivity?.(opts),
     onOwnerCrossChannelBubble: (k, dir, txt) => {
       eventBus.emit(EVENTS.OWNER_CROSS_CHANNEL_BUBBLE, { key: k, direction: dir, text: txt });

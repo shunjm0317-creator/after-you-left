@@ -70,7 +70,37 @@ export function createUserCadenceLearner({ maxUsers = 512 } = {}) {
     return { style: 'normal', emaMs: rec.emaMs, samples: rec.samples };
   }
 
-  return { observe, getHint, size: () => users.size };
+  function exportState() {
+    const out = {};
+    for (const [uid, rec] of users.entries()) {
+      out[uid] = {
+        lastAt: Number(rec.lastAt) || 0,
+        emaMs: Number(rec.emaMs) || 0,
+        samples: Number(rec.samples) || 0,
+        burstCount: Number(rec.burstCount) || 0,
+      };
+    }
+    return out;
+  }
+
+  function hydrateState(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return 0;
+    let loaded = 0;
+    for (const [uid, rec] of Object.entries(snapshot)) {
+      if (!uid || !rec || typeof rec !== 'object') continue;
+      if (users.size >= cap) break;
+      users.set(uid, {
+        lastAt: Number(rec.lastAt) || 0,
+        emaMs: Number(rec.emaMs) || 0,
+        samples: Number(rec.samples) || 0,
+        burstCount: Number(rec.burstCount) || 0,
+      });
+      loaded += 1;
+    }
+    return loaded;
+  }
+
+  return { observe, getHint, exportState, hydrateState, size: () => users.size };
 }
 
 /**

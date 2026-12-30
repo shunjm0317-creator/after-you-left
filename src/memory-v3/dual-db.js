@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertSqliteFts5Ready, openSqliteSafe, withImmediateTx } from '../kernel/sqlite-helper.js';
+import { ensureWorldEndSchema } from '../world-end/schema.js';
 
 export { assertSqliteFts5Ready, openSqliteSafe, withImmediateTx };
 
@@ -537,6 +538,7 @@ export function openDualDatabases(memoryRoot) {
 
   shadowDb.exec(SHADOW_DDL);
   runtimeDb.exec(RUNTIME_DDL);
+  ensureWorldEndSchema(runtimeDb);
 
   // 兼容存量 runtime.sqlite 无损补列（V3.1 动态作息 1h 待睡抓包 + 2 天锁定列）
   try {

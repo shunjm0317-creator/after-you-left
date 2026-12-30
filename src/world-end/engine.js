@@ -1,25 +1,37 @@
 /**
- * 「世界的尽头 (world-end)」核心蒸馏引擎与隐私隔离存储 (src/world-end/engine.js)
+ * 「世界的尽头 v2.0 (world-end)」统一伴侣学习认知总线主编排器 (src/world-end/engine.js)
  *
- * 设计铁律：
- * 1. 物理断电门禁：默认 `enabled: false`；关闭时 0 Token、停止一切采集/蒸馏/定时任务/Prompt 注入，手动蒸馏必须拒绝对齐返回 `{ ok: false }`。
- * 2. 隐私绝对隔离：主人蒸馏档案 (`ownerProfile` + `fingerprint`) 100% 仅注入 `owner_private` 主人私聊上下文，严禁向群聊或他人泄露。
- * 3. 人格原生演绎：视角与盲区观察 (`blindspot`) 仅存客观记录，提醒分寸完全交由当前激活角色卡人格自然发挥。
- * 4. 轻量无状态流水线：0-Token 指纹与信号统计 + 轻量无状态 `semanticAux.chatJson` 归并。
+ * 编排 5 大内核并严格捍卫全部 10 条顶层公理：
+ * - schema.js：复用 runtime.sqlite (node:sqlite WAL) 单库同事务；
+ * - stats-engine.js：Burst-Turn 三维 49 桶 TD-LLH + 4 语境桶 + 习惯缺失检测 + cadence 持久化；
+ * - funnel-and-distiller.js：水位线增量 + 双人因果切片 + 双通道 Beta-LCB20 漏斗 + 差异化寿命 + 墓碑 + profiles_l3 单向投影；
+ * - prompt-router.js：双重宪法净化 + Fail-Closed 隐私隔离 + Client-LS/API 双轨装配 + 3~5 轮轨迹隐式反馈；
+ * - maintenance-scheduler.js：Windows 三保险智能作息维护调度（手动定时 > 入睡抢跑 > 醒后补跑）。
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  analyzeOwnerFingerprint,
-  formatBeijingHHMM,
-  formatBeijingHHMMSS,
-} from './fingerprint.js';
+  cleanStr,
+  DIMENSION_META,
+  ensureWorldEndSchema,
+  normalizeDimension,
+  openInMemoryWorldEndDb,
+  TRAIT_STATES,
+  WORLD_END_DIMENSIONS,
+} from './schema.js';
+import { createStatsEngine } from './stats-engine.js';
+import { computeBetaStats, createFunnelAndDistiller } from './funnel-and-distiller.js';
+import { createPromptRouter } from './prompt-router.js';
+import { createCircadianMaintenanceScheduler, normalizeDailyTimeHHMM } from './maintenance-scheduler.js';
+import { formatBeijingHHMM, formatBeijingHHMMSS } from './fingerprint.js';
 
-export const WORLD_END_CATEGORIES = Object.freeze(['style', 'interest', 'rhythm', 'blindspot']);
+export const WORLD_END_CATEGORIES = WORLD_END_DIMENSIONS;
 export const WORLD_END_ITEM_STATUS = Object.freeze({
   PENDING: 'pending',
   CONFIRMED: 'confirmed',
+  HYPOTHESIS: 'hypothesis',
+  REVIEW: 'review',
 });
 
 export const DEFAULT_WORLD_END_CONFIG = Object.freeze({
@@ -27,6 +39,7 @@ export const DEFAULT_WORLD_END_CONFIG = Object.freeze({
   blindspotObserve: true,
   autoDistill: false,
   distillIntervalHours: 24,
+  dailyDistillTime: '', // 可选 HH:MM；留空自动对齐 circadian 真实睡眠谷底
 });
 
 export const WORLD_END_FUTURE_SLOTS = Object.freeze([
@@ -36,18 +49,7 @@ export const WORLD_END_FUTURE_SLOTS = Object.freeze([
   Object.freeze({ id: 'web_slot', slug: 'web_slot', label: '联网整理', shortLabel: '联网整理', total: 0, recent7d: 0, status: 'planned', slot: true }),
 ]);
 
-const MAX_PROFILE_ITEMS = 120;
-const MAX_RECENT_LOGS = 12;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const SENSITIVE_REDACT_RE = /(?:sk-[a-zA-Z0-9_-]{12,}|验证码[:：\s]*\d{4,8}|密码[:：\s]*\S{4,}|(?:\+?86[-\s]?)?1[3-9]\d{9}|\b\d{17}[\dXx]\b)/i;
-
-function cleanStr(val, max = 160) {
-  return String(val ?? '')
-    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max);
-}
 
 export function normalizeWorldEndConfig(raw = {}, prev = DEFAULT_WORLD_END_CONFIG) {
   const base = (prev && typeof prev === 'object' && !Array.isArray(prev))
@@ -58,213 +60,226 @@ export function normalizeWorldEndConfig(raw = {}, prev = DEFAULT_WORLD_END_CONFI
   const distillIntervalHours = Number.isFinite(rawHours)
     ? Math.min(168, Math.max(1, Math.round(rawHours)))
     : DEFAULT_WORLD_END_CONFIG.distillIntervalHours;
+  const dailyDistillTime = src.dailyDistillTime !== undefined
+    ? normalizeDailyTimeHHMM(src.dailyDistillTime)
+    : normalizeDailyTimeHHMM(base.dailyDistillTime || '');
   return {
     enabled: src.enabled !== undefined ? src.enabled === true : base.enabled === true,
     blindspotObserve: src.blindspotObserve !== undefined ? src.blindspotObserve !== false : base.blindspotObserve !== false,
     autoDistill: src.autoDistill !== undefined ? src.autoDistill === true : base.autoDistill === true,
     distillIntervalHours,
-  };
-}
-
-function normalizeCategory(raw) {
-  const c = String(raw || '').trim().toLowerCase();
-  return WORLD_END_CATEGORIES.includes(c) ? c : 'style';
-}
-
-function normalizeStatus(raw, fallback = WORLD_END_ITEM_STATUS.CONFIRMED) {
-  const s = String(raw || '').trim().toLowerCase();
-  if (s === WORLD_END_ITEM_STATUS.PENDING || s === WORLD_END_ITEM_STATUS.CONFIRMED) return s;
-  return fallback;
-}
-
-function makeDefaultFingerprint() {
-  return {
-    avgChars: 0,
-    structuredPct: 0,
-    punctuationStyle: '待采样 · 积累对话后生成',
-    peakWindow: '—',
-    metricsCount: 6,
+    dailyDistillTime,
   };
 }
 
 function makeDefaultSourceCounter() {
+  return { total: 0, recentTs: [], lastAt: '—' };
+}
+
+function pruneAndDedupeTs(arr, nowMs) {
+  const cutoff = nowMs - SEVEN_DAYS_MS;
+  const set = new Set();
+  for (const x of (Array.isArray(arr) ? arr : [])) {
+    const n = Number(x);
+    if (Number.isFinite(n) && n >= cutoff && n <= nowMs + 60_000) set.add(n);
+  }
+  return [...set].sort((a, b) => a - b).slice(-500);
+}
+
+function mapStateToUiStatus(state) {
+  if (state === TRAIT_STATES.VERIFIED) return 'confirmed';
+  if (state === TRAIT_STATES.PENDING_OWNER_APPROVAL) return 'pending';
+  if (state === TRAIT_STATES.REVIEW_REQUIRED) return 'review';
+  return 'hypothesis';
+}
+
+function formatTraitForApi(row) {
+  let payload = {};
+  try { payload = JSON.parse(row.payload_json || '{}') || {}; } catch {}
+  const beta = computeBetaStats(row.alpha_pos, row.beta_neg);
   return {
-    total: 0,
-    recentTs: [],
-    lastAt: '—',
+    id: row.trait_id,
+    traitKey: row.trait_key,
+    category: row.dimension,
+    dimension: row.dimension,
+    dimensionLabel: DIMENSION_META[row.dimension]?.label || row.dimension,
+    subType: row.sub_type,
+    scope: row.scope,
+    personaId: row.persona_id || '',
+    state: row.state,
+    status: mapStateToUiStatus(row.state),
+    tierGate: row.tier_gate,
+    channelOrigin: row.channel_origin,
+    title: row.title,
+    summaryCompact: row.summary_compact,
+    text: row.body_text,
+    evidenceQuote: row.evidence_quote || '',
+    surfaceSignals: Array.isArray(payload.surface_signals) ? payload.surface_signals : [],
+    memoryAnchors: Array.isArray(payload.memory_anchors) ? payload.memory_anchors : [],
+    alphaPos: Number(row.alpha_pos) || 0,
+    betaNeg: Number(row.beta_neg) || 0,
+    lcb20: beta.lcb20,
+    rContra: beta.rContra,
+    distinctPosDays: Number(row.distinct_pos_days) || 0,
+    distinctPosSessions: Number(row.distinct_pos_sessions) || 0,
+    distinctNegDays: Number(row.distinct_neg_days) || 0,
+    cooldownUntilMs: Number(row.cooldown_until_ms) || 0,
+    createdAt: Number(row.created_at_ms) || 0,
+    updatedAt: Number(row.updated_at_ms) || 0,
   };
 }
 
-function pruneRecentTs(arr, nowMs) {
-  const cutoff = nowMs - SEVEN_DAYS_MS;
-  return (Array.isArray(arr) ? arr : [])
-    .map((n) => Number(n))
-    .filter((n) => Number.isFinite(n) && n >= cutoff && n <= nowMs + 60_000)
-    .slice(-500);
-}
-
-/**
- * 创建「世界的尽头」蒸馏引擎实例。
- */
 export function createWorldEndManager({
   stateDir = '',
+  runtimeDb: providedRuntimeDb = null,
+  getShadowDb = () => null,
+  getMemoryRoot = () => '',
+  getOwnerUin = () => '',
   getConfig = () => DEFAULT_WORLD_END_CONFIG,
+  isMemorySleepEnabled = () => true,
+  onRunMemorySleep = async () => {},
   getOwnerMessages = () => [],
   getGroupMessages = () => [],
   getCircadianStatus = () => null,
-  getExtraOwnerSignals = () => [],
+  getReceptivityProfile = () => null,
+  getAutonomyWeakSignals = () => [],
+  getWordGraphPairs = () => [],
+  getPrivateSlangTerms = () => [],
   chatJsonFn = null,
   getActiveRoleName = () => '',
   now = () => Date.now(),
   log = () => {},
 } = {}) {
-  const storePath = stateDir ? path.join(stateDir, 'world-end.json') : '';
-  let ownerProfile = [];
-  let fingerprint = makeDefaultFingerprint();
+  const ownsMemoryDb = !providedRuntimeDb;
+  const runtimeDb = providedRuntimeDb || openInMemoryWorldEndDb();
+  ensureWorldEndSchema(runtimeDb);
+
+  const legacyStorePath = stateDir ? path.join(stateDir, 'world-end.json') : '';
   let sourceCounters = {
     owner_priv: makeDefaultSourceCounter(),
     group_in: makeDefaultSourceCounter(),
   };
-  let recentLogs = [];
+  let telemetryTicks = 0;
   let lastDistillTime = '—';
   let lastDistillAtMs = 0;
-  let telemetryTicks = 0;
-  let saveTimer = null;
-  let autoDistillTimer = null;
+  let lastOwnerMsgAtMs = 0;
   let distillBusy = false;
 
-  function load() {
-    if (!storePath) return;
+  // 轻量元数据落盘在 world_end_watermarks(pipeline_name='owner_world_end').meta_json 中，消灭零散 JSON 重复写
+  function pushAuditLog(tag, text, tone = '', traitId = '') {
+    const cleanText = cleanStr(text, 140);
+    if (!cleanText) return;
     try {
-      if (!fs.existsSync(storePath)) return;
-      const rawText = fs.readFileSync(storePath, 'utf8');
-      const cleaned = rawText.charCodeAt(0) === 0xfeff ? rawText.slice(1) : rawText;
-      if (!cleaned.trim()) return;
-      const parsed = JSON.parse(cleaned);
-      if (!parsed || typeof parsed !== 'object') return;
-      if (Array.isArray(parsed.ownerProfile)) {
-        ownerProfile = parsed.ownerProfile
-          .filter((it) => it && typeof it === 'object' && cleanStr(it.text, 240))
-          .slice(0, MAX_PROFILE_ITEMS)
-          .map((it) => ({
-            id: String(it.id || `we-p${crypto.randomBytes(4).toString('hex')}`),
-            category: normalizeCategory(it.category),
-            title: cleanStr(it.title || '蒸馏观察', 48) || '蒸馏观察',
-            text: cleanStr(it.text, 240),
-            status: normalizeStatus(it.status, WORLD_END_ITEM_STATUS.CONFIRMED),
-            source: cleanStr(it.source || 'manual', 20) || 'manual',
-            createdAt: Number(it.createdAt) || now(),
-            updatedAt: Number(it.updatedAt) || now(),
-          }));
-      }
-      if (parsed.fingerprint && typeof parsed.fingerprint === 'object') {
-        fingerprint = {
-          avgChars: Number.isFinite(Number(parsed.fingerprint.avgChars)) ? Number(parsed.fingerprint.avgChars) : 0,
-          structuredPct: Number.isFinite(Number(parsed.fingerprint.structuredPct)) ? Math.round(Number(parsed.fingerprint.structuredPct)) : 0,
-          punctuationStyle: cleanStr(parsed.fingerprint.punctuationStyle, 60) || '待采样 · 积累对话后生成',
-          peakWindow: cleanStr(parsed.fingerprint.peakWindow, 32) || '—',
-          metricsCount: Number.isFinite(Number(parsed.fingerprint.metricsCount)) ? Number(parsed.fingerprint.metricsCount) : 6,
-        };
-      }
-      if (parsed.sourceCounters && typeof parsed.sourceCounters === 'object') {
+      runtimeDb.prepare(`
+        INSERT INTO world_end_audit_log (ts_ms, tag, tone, trait_id, text)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(now(), cleanStr(tag, 16) || '蒸馏', ['is-p', 'is-a', ''].includes(tone) ? tone : '', cleanStr(traitId, 64), cleanText);
+      runtimeDb.prepare(`
+        DELETE FROM world_end_audit_log
+        WHERE id NOT IN (SELECT id FROM world_end_audit_log ORDER BY id DESC LIMIT 40)
+      `).run();
+    } catch {}
+  }
+
+  let promptRouter = null;
+  let funnel = null;
+  const statsEngine = createStatsEngine({ runtimeDb, getCircadianStatus, now });
+
+  function onSlowCoreChanged(reason = '') {
+    const wm = funnel.getWatermark('owner_world_end');
+    const nextVer = (Number(wm.slow_core_version) || 0) + 1;
+    funnel.updateWatermark('owner_world_end', { slow_core_version: nextVer });
+    promptRouter?.invalidateSlowCoreCache?.();
+    promptRouter?.rebuildCompiledSignals?.();
+    // 同步单向投影至 profiles_l3（仅当通电时更新）
+    if (isEnabled()) {
+      try { funnel.projectOwnerToProfilesL3({ nowMs: now() }); } catch {}
+    }
+    log?.(`[world-end-v2] Slow Core 升级至 v${nextVer} (${reason})`);
+  }
+
+  funnel = createFunnelAndDistiller({
+    runtimeDb,
+    getShadowDb,
+    getMemoryRoot,
+    getOwnerUin,
+    getCircadianStatus,
+    getActiveRoleName,
+    getAutonomyWeakSignals,
+    getWordGraphPairs,
+    getPrivateSlangTerms,
+    chatJsonFn,
+    onSlowCoreChanged,
+    pushAuditLog,
+    now,
+    log,
+  });
+
+  promptRouter = createPromptRouter({
+    runtimeDb,
+    getConfig: () => normalizeWorldEndConfig(getConfig()),
+    getActiveRoleName,
+    getCircadianStatus,
+    getStatsEngine: () => statsEngine,
+    getFunnel: () => funnel,
+    now,
+  });
+
+  // 加载持久化元数据（计数与时间）
+  function loadMeta() {
+    try {
+      const wm = funnel.getWatermark('owner_world_end');
+      const meta = JSON.parse(wm.meta_json || '{}');
+      if (meta && typeof meta === 'object') {
         const nowMs = now();
         for (const k of ['owner_priv', 'group_in']) {
-          const s = parsed.sourceCounters[k];
-          if (s && typeof s === 'object') {
+          if (meta.sourceCounters?.[k]) {
             sourceCounters[k] = {
-              total: Math.max(0, Math.round(Number(s.total) || 0)),
-              recentTs: pruneRecentTs(s.recentTs, nowMs),
-              lastAt: cleanStr(s.lastAt, 20) || '—',
+              total: Math.max(0, Math.round(Number(meta.sourceCounters[k].total) || 0)),
+              recentTs: pruneAndDedupeTs(meta.sourceCounters[k].recentTs, nowMs),
+              lastAt: cleanStr(meta.sourceCounters[k].lastAt, 20) || '—',
             };
           }
         }
+        telemetryTicks = Math.max(0, Math.round(Number(meta.telemetryTicks) || 0));
+        if (typeof meta.lastDistillTime === 'string' && meta.lastDistillTime) lastDistillTime = meta.lastDistillTime;
+        lastDistillAtMs = Math.max(0, Number(wm.last_distilled_ts_ms) || Number(meta.lastDistillAtMs) || 0);
       }
-      if (Array.isArray(parsed.recentLogs)) {
-        recentLogs = parsed.recentLogs
-          .filter((l) => l && typeof l === 'object' && l.text)
-          .slice(0, MAX_RECENT_LOGS)
-          .map((l) => ({
-            ts: cleanStr(l.ts, 16) || '--:--:--',
-            tag: cleanStr(l.tag, 16) || '事件',
-            text: cleanStr(l.text, 120),
-            tone: ['is-p', 'is-a', ''].includes(String(l.tone || '')) ? String(l.tone || '') : '',
-          }));
-      }
-      if (typeof parsed.lastDistillTime === 'string' && parsed.lastDistillTime.trim()) {
-        lastDistillTime = cleanStr(parsed.lastDistillTime, 16);
-      }
-      lastDistillAtMs = Math.max(0, Number(parsed.lastDistillAtMs) || 0);
-      telemetryTicks = Math.max(0, Math.round(Number(parsed.telemetryTicks) || 0));
-    } catch (err) {
-      try {
-        const backup = `${storePath}.corrupt-${now()}`;
-        if (fs.existsSync(storePath)) fs.copyFileSync(storePath, backup);
-      } catch {}
-      log?.(`[world-end] 读取持久化档案失败，已保护性忽略: ${err?.message ?? err}`);
-    }
+    } catch {}
+    promptRouter.rebuildCompiledSignals();
   }
 
   function saveNow() {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
-    if (!storePath) return;
     try {
-      fs.mkdirSync(path.dirname(storePath), { recursive: true });
-      const payload = {
-        version: 1,
-        updatedAt: now(),
-        lastDistillTime,
-        lastDistillAtMs,
-        telemetryTicks,
-        fingerprint,
-        sourceCounters,
-        ownerProfile,
-        recentLogs,
-      };
-      const tmp = `${storePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), { encoding: 'utf8', mode: 0o600 });
-      fs.renameSync(tmp, storePath);
+      statsEngine.flushPendingTurn({ persistSnapshot: false });
+      const wm = funnel.getWatermark('owner_world_end');
+      const curMeta = (() => { try { return JSON.parse(wm.meta_json || '{}') || {}; } catch { return {}; } })();
+      funnel.updateWatermark('owner_world_end', {
+        meta_json: JSON.stringify({
+          ...curMeta,
+          sourceCounters,
+          telemetryTicks,
+          lastDistillTime,
+          lastDistillAtMs,
+        }),
+      });
     } catch (err) {
-      log?.(`[world-end] 保存档案失败: ${err?.message ?? err}`);
+      log?.(`[world-end-v2] 保存元数据失败: ${err?.message ?? err}`);
     }
   }
 
-  function scheduleSave() {
-    if (!storePath || saveTimer) return;
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      saveNow();
-    }, 5000);
-    saveTimer.unref?.();
-  }
-
-  function pushLog(tag, text, tone = '') {
-    const cleanText = cleanStr(text, 120);
-    if (!cleanText) return;
-    recentLogs.unshift({
-      ts: formatBeijingHHMMSS(now()),
-      tag: cleanStr(tag, 16) || '蒸馏',
-      text: cleanText,
-      tone: ['is-p', 'is-a', ''].includes(tone) ? tone : '',
-    });
-    if (recentLogs.length > MAX_RECENT_LOGS) recentLogs.length = MAX_RECENT_LOGS;
-  }
-
-  load();
+  loadMeta();
 
   function isEnabled() {
     return normalizeWorldEndConfig(getConfig()).enabled === true;
   }
 
   /**
-   * 0-Token 被动观测入站消息（仅更新本地计数与时间戳）。
-   * 总开关关闭时物理断电：0 写入、0 统计、0 内存增长。
+   * 0-Token 入站观测：总开关断电时物理 0 采集；通电时更新 Burst-Turn 统计 + 3~5 轮轨迹反馈。
    */
-  function observeIncomingMessage({ isOwner = false, isGroup = false, text = '', ts = now() } = {}) {
+  function observeIncomingMessage({ isOwner = false, isGroup = false, text = '', ts = now(), platform = 'qq' } = {}) {
     if (!isEnabled()) return { observed: false, reason: 'powered_off' };
-    const cleanText = cleanStr(text, 200);
+    const cleanText = cleanStr(text, 240);
     if (!cleanText || cleanText.startsWith('/')) return { observed: false, reason: 'empty' };
     const tsMs = Number(ts) || now();
     const bucketKey = isGroup ? 'group_in' : (isOwner ? 'owner_priv' : '');
@@ -272,92 +287,37 @@ export function createWorldEndManager({
 
     const counter = sourceCounters[bucketKey];
     counter.total += 1;
-    counter.recentTs = pruneRecentTs([...counter.recentTs, tsMs], tsMs);
+    counter.recentTs = pruneAndDedupeTs([...counter.recentTs, tsMs], tsMs);
     counter.lastAt = formatBeijingHHMM(tsMs);
     telemetryTicks += 1;
-    if (counter.total === 1 || counter.total % 10 === 0) {
-      pushLog(isGroup ? '群聊' : '私聊', `累计观测 ${counter.total} 条${isGroup ? '群聊' : '主人私聊'}样本`, '');
+
+    let statsRes = null;
+    let feedbackRes = null;
+    if (!isGroup && isOwner) {
+      lastOwnerMsgAtMs = Math.max(lastOwnerMsgAtMs, tsMs);
+      statsRes = statsEngine.observeOwnerMessage({ text: cleanText, ts: tsMs, channelForm: platform || 'qq' });
+      feedbackRes = promptRouter.observeTrajectoryReply({ text: cleanText, ts: tsMs });
     }
-    scheduleSave();
-    return { observed: true, bucket: bucketKey };
+    if (counter.total === 1 || counter.total % 20 === 0) {
+      pushAuditLog(isGroup ? '群聊' : '私聊', `累计观测 ${counter.total} 条${isGroup ? '群聊' : '主人私聊'}样本`, '');
+      saveNow();
+    }
+    return { observed: true, bucket: bucketKey, stats: statsRes, feedback: feedbackRes };
   }
 
-  function hasDuplicateItem(category, title, text) {
-    const lowTitle = cleanStr(title, 48).toLowerCase();
-    const lowText = cleanStr(text, 240).toLowerCase();
-    return ownerProfile.some((it) => {
-      if (it.category !== category) return false;
-      const t1 = it.title.toLowerCase();
-      const b1 = it.text.toLowerCase();
-      return (lowTitle && t1 === lowTitle) || (lowText && (b1 === lowText || b1.includes(lowText) || lowText.includes(b1)));
-    });
-  }
-
-  function addProfileItem({ category = 'style', title = '手动记录', text = '', status = WORLD_END_ITEM_STATUS.CONFIRMED, source = 'manual' } = {}) {
-    const cleanText = cleanStr(text, 240);
-    if (!cleanText) return { ok: false, error: '观察内容不能为空' };
-    if (SENSITIVE_REDACT_RE.test(cleanText)) {
-      return { ok: false, error: '内容疑似包含敏感凭据/隐私号码，已拦截录入' };
-    }
-    const cat = normalizeCategory(category);
-    const cleanTitle = cleanStr(title || '手动记录', 48) || '手动记录';
-    const ts = now();
-    const item = {
-      id: `we-p${ts.toString(36)}${crypto.randomBytes(2).toString('hex')}`,
-      category: cat,
-      title: cleanTitle,
-      text: cleanText,
-      status: normalizeStatus(status, WORLD_END_ITEM_STATUS.CONFIRMED),
-      source: cleanStr(source, 20) || 'manual',
-      createdAt: ts,
-      updatedAt: ts,
-    };
-    ownerProfile.unshift(item);
-    if (ownerProfile.length > MAX_PROFILE_ITEMS) ownerProfile = ownerProfile.slice(0, MAX_PROFILE_ITEMS);
-    telemetryTicks += 3;
-    pushLog('主人档案', `新增「${cleanTitle}」-> owner_private`, '');
-    saveNow();
-    return { ok: true, item: { ...item } };
-  }
-
-  function updateProfileItem({ id = '', status, title, text } = {}) {
-    const cleanId = String(id || '').trim();
-    const target = ownerProfile.find((x) => x.id === cleanId);
-    if (!target) return { ok: false, error: '未找到条目' };
-    if (status !== undefined) {
-      target.status = normalizeStatus(status, target.status);
-    }
-    if (typeof title === 'string' && title.trim()) {
-      target.title = cleanStr(title, 48);
-    }
-    if (typeof text === 'string' && text.trim()) {
-      const nextText = cleanStr(text, 240);
-      if (SENSITIVE_REDACT_RE.test(nextText)) {
-        return { ok: false, error: '内容疑似包含敏感凭据/隐私号码，已拦截保存' };
-      }
-      target.text = nextText;
-    }
-    target.updatedAt = now();
-    pushLog('档案更新', `更新「${target.title}」(${target.status})`, '');
-    saveNow();
-    return { ok: true, item: { ...target } };
-  }
-
-  function deleteProfileItem({ id = '' } = {}) {
-    const cleanId = String(id || '').trim();
-    const idx = ownerProfile.findIndex((x) => x.id === cleanId);
-    if (idx < 0) return { ok: false, error: '未找到条目' };
-    const [removed] = ownerProfile.splice(idx, 1);
-    pushLog('档案移除', `删除「${removed.title}」`, 'is-a');
-    saveNow();
-    return { ok: true };
+  function observeCompanionReply({ isOwnerPrivate = false, text = '', ts = now() } = {}) {
+    if (!isEnabled() || !isOwnerPrivate) return { flushed: null };
+    return statsEngine.observeCompanionReply({ text, ts });
   }
 
   /**
-   * 执行一轮主人蒸馏（0-Token 指纹扫描 + 轻量无状态 semanticAux.chatJson 归并）。
-   * 物理断电时严格拒绝返回 `{ ok: false }`。
+   * 增量蒸馏入口：
+   * - 断电严格拒绝；
+   * - 先 0-Token flush 刷新生命体征仪；
+   * - 若提供了 shadowDb 则按水位线增量消费双人因果切片，否则兼容使用 getOwnerMessages()（单测场景）；
+   * - 新增不足门槛时不覆写长期基线、不重复调用副模型！
    */
-  async function runDistillation({ trigger = 'manual' } = {}) {
+  async function runDistillation({ trigger = 'manual', forceBatch = false, replayMode = false } = {}) {
     const cfg = normalizeWorldEndConfig(getConfig());
     if (!cfg.enabled) {
       return { ok: false, error: '总开关处于物理断电状态，请先通电开启' };
@@ -368,116 +328,63 @@ export function createWorldEndManager({
     distillBusy = true;
     try {
       const nowMs = now();
-      const ownerMsgs = (await Promise.resolve(getOwnerMessages?.() || []))
-        .filter((m) => m && !m.isSelf && !m.is_self && cleanStr(m.plain ?? m.text ?? '', 200));
-      const groupMsgs = (await Promise.resolve(getGroupMessages?.() || []))
-        .filter((m) => m && !m.isSelf && !m.is_self && cleanStr(m.plain ?? m.text ?? '', 200));
-      const circadian = await Promise.resolve(getCircadianStatus?.() || null);
-      const extraSignals = (await Promise.resolve(getExtraOwnerSignals?.() || []))
-        .map((s) => cleanStr(s, 140))
-        .filter(Boolean)
-        .slice(0, 8);
+      statsEngine.flushPendingTurn({ persistSnapshot: true });
+      funnel.sweepDecayAll(nowMs);
 
-      // 1) 0-Token 语言指纹扫描
-      const analyzed = analyzeOwnerFingerprint(ownerMsgs, circadian);
-      fingerprint = {
-        avgChars: analyzed.avgChars,
-        structuredPct: analyzed.structuredPct,
-        punctuationStyle: analyzed.punctuationStyle,
-        peakWindow: analyzed.peakWindow,
-        metricsCount: analyzed.metricsCount,
-      };
-
-      // 若之前未累积本地计数，则以真实历史样本数校准底数
-      if (ownerMsgs.length > sourceCounters.owner_priv.total) {
-        sourceCounters.owner_priv.total = ownerMsgs.length;
-        sourceCounters.owner_priv.recentTs = pruneRecentTs(ownerMsgs.map((m) => Number(m.ts ?? m.time) || nowMs), nowMs);
-        sourceCounters.owner_priv.lastAt = formatBeijingHHMM(nowMs);
-      }
-      if (groupMsgs.length > sourceCounters.group_in.total) {
-        sourceCounters.group_in.total = groupMsgs.length;
-        sourceCounters.group_in.recentTs = pruneRecentTs(groupMsgs.map((m) => Number(m.ts ?? m.time) || nowMs), nowMs);
-        sourceCounters.group_in.lastAt = formatBeijingHHMM(nowMs);
-      }
-
-      // 2) 轻量无状态语义蒸馏（仅当样本 >= 3 且无状态语义通道可用时执行）
-      let addedCount = 0;
-      let llmUsed = false;
-      const sampleCorpus = ownerMsgs.slice(-36);
-      if (typeof chatJsonFn === 'function' && sampleCorpus.length >= 3) {
-        const existingLines = ownerProfile.slice(0, 24).map((it) => `- [${it.category}] ${it.title}: ${it.text}`).join('\n');
-        const allowedCats = cfg.blindspotObserve
-          ? 'style（说话口癖/表达习惯）| interest（喜欢的动漫/歌曲/游戏/生活小事）| rhythm（作息与精力节律）| blindspot（善意的视角与思维盲区观察，仅提炼客观易忽视的点）'
-          : 'style（说话口癖/表达习惯）| interest（喜欢的动漫/歌曲/游戏/生活小事）| rhythm（作息与精力节律）';
-        const sysPrompt = [
-          '你是「世界的尽头」主人蒸馏引擎（仅服务于主人私聊的本地私人知己档案，严禁外泄）。',
-          '请从下方主人真实发言和生活信号里，提炼 1~3 条最值得长期记住的新观察（绝不重复已有条目，绝不编造未出现的事实，严禁包含密码/手机号/验证码/Token/住址等隐私）。',
-          '目标不是复刻主人，而是帮伴侣更懂主人的说话节奏、小爱好、作息与偶尔容易钻牛角尖的盲区。',
-          `允许的 category：${allowedCats}`,
-          '严格输出 JSON：{"items":[{"category":"style|interest|rhythm|blindspot","title":"<=18字简短标题","text":"<=90字客观准确的观察"}]}',
-        ].join('\n');
-
-        const userParts = [
-          `0-Token 指纹参考：平均 ${fingerprint.avgChars} 字，结构化倾向 ${fingerprint.structuredPct}%，风格「${fingerprint.punctuationStyle}」，活跃窗口 ${fingerprint.peakWindow}${analyzed.topBigrams.length ? `，高频词：${analyzed.topBigrams.join('、')}` : ''}`,
-          extraSignals.length ? `补充生活信号（听歌/作息等）：\n${extraSignals.map((s) => `- ${s}`).join('\n')}` : '',
-          existingLines ? `已有档案（请勿重复）：\n${existingLines}` : '',
-          `主人近期真实发言：\n${sampleCorpus.map((m) => `- ${cleanStr(m.plain ?? m.text ?? '', 140)}`).join('\n')}`,
-        ].filter(Boolean).join('\n\n');
-
-        try {
-          const parsed = await chatJsonFn({
-            systemPrompt: sysPrompt,
-            userPrompt: userParts,
-            timeoutMs: 25000,
-          });
-          llmUsed = true;
-          const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
-          for (const rawItem of rawItems.slice(0, 4)) {
-            if (!rawItem || typeof rawItem !== 'object') continue;
-            const cat = normalizeCategory(rawItem.category);
-            if (cat === 'blindspot' && !cfg.blindspotObserve) continue;
-            const title = cleanStr(rawItem.title, 48);
-            const text = cleanStr(rawItem.text, 240);
-            if (!title || !text || text.length < 6) continue;
-            if (SENSITIVE_REDACT_RE.test(text) || SENSITIVE_REDACT_RE.test(title)) continue;
-            if (hasDuplicateItem(cat, title, text)) continue;
-            ownerProfile.unshift({
-              id: `we-p${nowMs.toString(36)}${crypto.randomBytes(2).toString('hex')}`,
-              category: cat,
-              title,
-              text,
-              status: WORLD_END_ITEM_STATUS.PENDING,
-              source: trigger === 'auto' ? 'auto' : 'distill',
-              createdAt: nowMs,
-              updatedAt: nowMs,
-            });
-            addedCount += 1;
-          }
-          if (ownerProfile.length > MAX_PROFILE_ITEMS) ownerProfile = ownerProfile.slice(0, MAX_PROFILE_ITEMS);
-        } catch (err) {
-          log?.(`[world-end] 轻量语义蒸馏降级为纯 0-Token 指纹扫描: ${err?.message ?? err}`);
+      const shadowDb = getShadowDb?.();
+      let explicitRows = null;
+      if (!shadowDb) {
+        // 兼容无 shadowDb 的隔离单测：将 getOwnerMessages 注入为有序消息
+        const fallbackMsgs = (await Promise.resolve(getOwnerMessages?.() || []))
+          .filter((m) => m && cleanStr(m.plain ?? m.text ?? '', 200));
+        const wmId = Number(funnel.getWatermark('owner_world_end').last_raw_msg_id) || 0;
+        explicitRows = fallbackMsgs.map((m, idx) => ({
+          id: Number(m.id) || (wmId + idx + 1),
+          ts_ms: Number(m.ts ?? m.time) || (nowMs - (fallbackMsgs.length - idx) * 60_000),
+          is_self: (m.isSelf || m.is_self) ? 1 : 0,
+          is_owner: (m.isSelf || m.is_self) ? 0 : 1,
+          text: m.plain ?? m.text ?? '',
+          platform: 'qq',
+        }));
+        if (explicitRows.length > 0 && statsEngine.getVitalSignsSnapshot({ nowMs }).vitals.effectiveTurns === 0) {
+          statsEngine.replayHistoricalMessages(explicitRows, { reset: false });
         }
       }
 
-      const deltaTicks = Math.max(4, Math.min(36, sampleCorpus.length + addedCount * 6 + 4));
+      const distRes = await funnel.runIncrementalDistillation({
+        trigger,
+        explicitRows,
+        forceBatch: forceBatch || (!shadowDb && Boolean(explicitRows?.length)),
+        replayMode,
+        nowMs,
+      });
+
+      const circ = getCircadianStatus?.(nowMs) || null;
+      const rec = getReceptivityProfile?.() || null;
+      const traitStats = getTraitCounts();
+      const vitalsSnap = statsEngine.getVitalSignsSnapshot({ circadian: circ, receptivity: rec, traitStats, nowMs });
+
+      const deltaTicks = Math.max(2, Math.min(36, (distRes.deltaOwnerMsgs || 0) + (distRes.addedCount || 0) * 6 + 2));
       telemetryTicks += deltaTicks;
       lastDistillTime = formatBeijingHHMM(nowMs);
       lastDistillAtMs = nowMs;
-      const summary = llmUsed
-        ? (addedCount > 0
-          ? `0-Token 指纹扫描 + semanticAux 归并完成，新增 ${addedCount} 条待确认观察`
-          : `0-Token 指纹扫描 + semanticAux 归并完成（当前档案已覆盖，无冗余新增）`)
-        : `完成 0-Token 指纹扫描（已采样 ${sampleCorpus.length} 条主人发言）`;
-      pushLog(trigger === 'auto' ? '定时蒸馏' : '手动蒸馏', summary, 'is-p');
+      promptRouter.rebuildCompiledSignals();
+      if (distRes.addedCount > 0 || distRes.updatedCount > 0) {
+        try { funnel.projectOwnerToProfilesL3({ nowMs }); } catch {}
+      }
       saveNow();
 
       return {
         ok: true,
         deltaTicks,
-        addedCount,
-        summary,
+        addedCount: distRes.addedCount || 0,
+        updatedCount: distRes.updatedCount || 0,
+        llmCalled: Boolean(distRes.llmCalled),
+        skippedByWatermark: Boolean(distRes.skippedByWatermark),
+        summary: distRes.summary,
         lastDistillTime,
-        fingerprint: { ...fingerprint },
+        fingerprint: vitalsSnap.fingerprint,
+        vitals: vitalsSnap.vitals,
       };
     } finally {
       distillBusy = false;
@@ -485,66 +392,252 @@ export function createWorldEndManager({
   }
 
   /**
-   * 构造主人私聊专属蒸馏注入块（Fail-Closed 隐私绝对隔离）。
-   * - 总开关关闭 -> 返回空串（0 Token）
-   * - 非主人私聊（isOwnerPrivate !== true）-> 严格返回空串，绝不外泄群聊或外部频道
-   * - 仅注入状态为 confirmed 的条目；盲区观察提醒完全遵循当前激活角色卡人格演绎
+   * 存量历史一键无损重塑（备份旧 world-end.json + 0-Token 重放全量 raw_history + 3 批次高信噪比双人因果蒸馏）
    */
-  function buildOwnerPrivatePromptInjection({ isOwnerPrivate = false, activeRoleName = '', maxChars = 420 } = {}) {
-    if (isOwnerPrivate !== true) return '';
-    const cfg = normalizeWorldEndConfig(getConfig());
-    if (!cfg.enabled) return '';
+  async function runHistoricalMigrationReplay({ backupLegacyJson = true, runLlmBatches = true, maxBatches = 3 } = {}) {
+    const nowMs = now();
+    let backupPath = '';
+    if (backupLegacyJson && legacyStorePath && fs.existsSync(legacyStorePath)) {
+      const existingBackups = fs.readdirSync(path.dirname(legacyStorePath))
+        .filter((f) => f.startsWith(`${path.basename(legacyStorePath)}.v1-backup-`))
+        .sort();
+      if (existingBackups.length > 0) {
+        backupPath = path.join(path.dirname(legacyStorePath), existingBackups[existingBackups.length - 1]);
+      } else {
+        backupPath = `${legacyStorePath}.v1-backup-${nowMs}.json`;
+        try { fs.copyFileSync(legacyStorePath, backupPath); } catch {}
+      }
+    }
 
-    const confirmed = ownerProfile.filter((it) => (
-      it.status === WORLD_END_ITEM_STATUS.CONFIRMED
-      && (cfg.blindspotObserve || it.category !== 'blindspot')
-    ));
-    const hasFingerprint = fingerprint.avgChars > 0;
-    if (!confirmed.length && !hasFingerprint) return '';
+    const shadowDb = getShadowDb?.();
+    if (!shadowDb) return { ok: false, error: 'shadowDb 尚未就绪，无法回放 raw_history' };
 
-    const catMap = {
-      style: '口癖风格',
-      interest: '兴趣小事',
-      rhythm: '作息节律',
-      blindspot: '视角盲区',
+    const allRows = shadowDb.prepare(`
+      SELECT id, ts_ms, sender_id, sender_name, is_self, is_owner, platform, text
+      FROM raw_history
+      WHERE scope = 'owner_private'
+      ORDER BY ts_ms ASC, id ASC
+    `).all();
+
+    // 1) 0-Token 全量重塑统计底座（瞬间还原真实分位数、气泡连发与习惯基线）
+    const replayStat = statsEngine.replayHistoricalMessages(allRows, { reset: true });
+    const maxId = allRows.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0);
+    const ownerMsgsCount = allRows.filter((r) => Number(r.is_self) !== 1).length;
+    sourceCounters.owner_priv.total = Math.max(sourceCounters.owner_priv.total, ownerMsgsCount);
+    sourceCounters.owner_priv.recentTs = pruneAndDedupeTs(
+      allRows.filter((r) => Number(r.is_self) !== 1).map((r) => Number(r.ts_ms) || 0),
+      nowMs,
+    );
+    sourceCounters.owner_priv.lastAt = formatBeijingHHMM(nowMs);
+
+    // 2) 分层 3 批次高信噪比双人因果蒸馏（覆盖历史早期/中期/近期跨多周上下文）
+    const batchResults = [];
+    if (runLlmBatches && typeof chatJsonFn === 'function' && allRows.length >= 6) {
+      const batchNum = Math.min(maxBatches, Math.max(1, Math.min(3, Math.ceil(allRows.length / 80))));
+      const chunkSize = Math.ceil(allRows.length / batchNum);
+      for (let b = 0; b < batchNum; b += 1) {
+        const slice = allRows.slice(b * chunkSize, (b + 1) * chunkSize);
+        if (!slice.length) continue;
+        try {
+          const r = await funnel.runIncrementalDistillation({
+            trigger: 'migration',
+            explicitRows: slice,
+            forceBatch: true,
+            replayMode: true,
+            nowMs,
+          });
+          batchResults.push(r);
+        } catch (err) {
+          batchResults.push({ ok: false, error: err?.message ?? String(err) });
+        }
+      }
+    }
+
+    // 对齐水位线到存量尾主键（若显式要求 LLM 批次且全部失败，则保留旧水位线方便重试，不静默吞错）
+    const llmRequested = Boolean(runLlmBatches && typeof chatJsonFn === 'function' && allRows.length >= 6);
+    const anyLlmOk = batchResults.some((b) => b && b.ok !== false);
+    if (!llmRequested || anyLlmOk) {
+      funnel.updateWatermark('owner_world_end', {
+        last_raw_msg_id: maxId,
+        last_distilled_ts_ms: nowMs,
+        consecutive_failures: 0,
+        next_retry_at_ms: 0,
+      });
+    }
+    promptRouter.rebuildCompiledSignals();
+    let projRes = null;
+    if (isEnabled()) {
+      projRes = funnel.projectOwnerToProfilesL3({ nowMs });
+    }
+    lastDistillTime = formatBeijingHHMM(nowMs);
+    lastDistillAtMs = nowMs;
+    saveNow();
+
+    return {
+      ok: !llmRequested || anyLlmOk,
+      backupPath,
+      replayedTotalRows: allRows.length,
+      replayedOwnerMsgs: replayStat.ownerMsgs,
+      replayedOwnerTurns: replayStat.ownerTurns,
+      snapshot: replayStat.snapshot,
+      batchResults,
+      projectedL3: projRes,
+      lastRawMsgId: (!llmRequested || anyLlmOk) ? maxId : (funnel.getWatermark('owner_world_end')?.last_raw_msg_id || 0),
     };
-    const limChars = Math.min(600, Math.max(160, Number(maxChars) || 420));
-    const lines = ['【主人蒸馏档案（仅主人私聊内部参考，严禁向任何群聊或他人提及）】'];
-    if (hasFingerprint) {
-      lines.push(`- 语言指纹：均长 ${fingerprint.avgChars} 字，${fingerprint.punctuationStyle}${fingerprint.peakWindow && fingerprint.peakWindow !== '—' ? `，常活跃 ${fingerprint.peakWindow}` : ''}`);
-    }
-
-    const roleHint = cleanStr(activeRoleName || getActiveRoleName?.() || '', 24);
-    const footer = `（运用分寸：这是帮你更懂主人而非复刻他；日常自然贴合节奏即可。若他正纠结、复盘或踩到已知盲区，请完全用${roleHint ? `「${roleHint}」` : '当前'}角色卡的人格口吻先代入共情，再自然坦诚地提醒或点破，绝不跳戏说教。）`;
-
-    for (const it of confirmed.slice(0, 8)) {
-      const candidate = `- [${catMap[it.category] || '观察'}] ${it.title}：${it.text}`;
-      const projected = `${lines.join('\n')}\n${candidate}\n${footer}`;
-      if (projected.length > limChars) break;
-      lines.push(candidate);
-    }
-
-    if (lines.length <= 1) return '';
-    lines.push(footer);
-    return lines.join('\n');
   }
 
-  function getStateSnapshot({ activeRole = '', groupStyleManager = null, slangEntries = [], groupStyleConfig = null } = {}) {
+  function getTraitCounts() {
+    const rows = runtimeDb.prepare('SELECT state, COUNT(*) AS c FROM world_end_traits GROUP BY state').all();
+    const by = Object.fromEntries(rows.map((r) => [r.state, Number(r.c) || 0]));
+    const tombstones = Number(runtimeDb.prepare('SELECT COUNT(*) AS c FROM world_end_tombstones').get()?.c) || 0;
+    return {
+      verified: by.VERIFIED || 0,
+      pending: by.PENDING_OWNER_APPROVAL || 0,
+      review: by.REVIEW_REQUIRED || 0,
+      hypothesis: (by.HYPOTHESIS || 0) + (by.OBSERVATION || 0),
+      decayed: by.DECAYED || 0,
+      tombstones,
+    };
+  }
+
+  function addProfileItem(opts = {}) {
+    const res = funnel.addManualTrait(opts);
+    if (!res.ok) return res;
+    telemetryTicks += 3;
+    saveNow();
+    return { ok: true, item: formatTraitForApi(res.trait) };
+  }
+
+  function updateProfileItem({ id = '', status, title, text } = {}) {
+    const res = funnel.editTrait(String(id || '').trim(), { status, title, text });
+    if (!res.ok) return res;
+    saveNow();
+    return { ok: true, item: formatTraitForApi(res.trait) };
+  }
+
+  function deleteProfileItem({ id = '', reason = 'owner_deleted' } = {}) {
+    const res = funnel.deleteOrRejectToTombstone(String(id || '').trim(), { reason });
+    if (!res.ok) return res;
+    saveNow();
+    return { ok: true, tombstoneId: res.tombstoneId };
+  }
+
+  function listTombstones() {
+    return runtimeDb.prepare('SELECT * FROM world_end_tombstones ORDER BY rejected_at_ms DESC LIMIT 60').all().map((t) => ({
+      id: t.tombstone_id,
+      traitKey: t.trait_key,
+      dimension: t.dimension,
+      dimensionLabel: DIMENSION_META[t.dimension]?.label || t.dimension,
+      title: t.rejected_title,
+      summary: t.rejected_summary,
+      rejectedAt: Number(t.rejected_at_ms) || 0,
+      cooldownUntilMs: Number(t.cooldown_until_ms) || 0,
+      postCooldownBioDays: Number(t.post_cooldown_bio_days) || 0,
+    }));
+  }
+
+  function removeTombstone(tombstoneId) {
+    return funnel.removeTombstone(tombstoneId);
+  }
+
+  /**
+   * 双轨 Prompt 装配接口（供 wake-prompt-and-scheduler.js 在 Client-LS 持久会话与外部 API 下精准使用）
+   */
+  function buildDualTrackPromptPayload({
+    isOwnerPrivate = false,
+    isGroup = false,
+    activeRoleName = '',
+    latestText = '',
+    turnSeq = 0,
+    lastSlowCoreVersion = -1,
+    nowMs = now(),
+  } = {}) {
+    if (isOwnerPrivate !== true || isGroup === true || !isEnabled()) {
+      return { slowCoreText: '', slowCoreVersion: 0, slowCoreChanged: false, turnIntuitionText: '', memoryAnchorKeywords: [], regime: 'R1_CASUAL_BURST' };
+    }
+    const core = promptRouter.buildCompactSlowCore({ isOwnerPrivate: true, isGroup: false, activeRoleName });
+    const coreChanged = Boolean(core.text && core.version !== Number(lastSlowCoreVersion));
+    const routed = promptRouter.routeContextualActivation({
+      isOwnerPrivate: true,
+      isGroup: false,
+      latestText,
+      activeRoleName,
+      turnSeq,
+      nowMs,
+    });
+    return {
+      slowCoreText: core.text,
+      slowCoreVersion: core.version,
+      slowCoreHash: core.hash,
+      slowCoreChanged: coreChanged,
+      turnIntuitionText: routed.text,
+      activatedTraits: routed.activatedTraits,
+      memoryAnchorKeywords: routed.memoryAnchorKeywords,
+      regime: routed.regime,
+    };
+  }
+
+  /**
+   * 兼容旧单块注入签名（默认组合 Zone B 慢核 + Zone D 瞬态提醒；非主人私聊严格返回空串）
+   */
+  function buildOwnerPrivatePromptInjection({ isOwnerPrivate = false, isGroup = false, activeRoleName = '', latestText = '', turnSeq = 0, maxChars = 460 } = {}) {
+    if (isOwnerPrivate !== true || isGroup === true || !isEnabled()) return '';
+    const dual = buildDualTrackPromptPayload({ isOwnerPrivate: true, isGroup: false, activeRoleName, latestText, turnSeq });
+    const combined = [dual.slowCoreText, dual.turnIntuitionText].filter(Boolean).join('\n');
+    return combined ? combined.slice(0, Math.max(220, Number(maxChars) || 460)) : '';
+  }
+
+  function getStateSnapshot({ activeRole = '', groupStyleManager = null, slangEntries = [], groupStyleConfig = null, receptivity = null } = {}) {
     const cfg = normalizeWorldEndConfig(getConfig());
     const nowMs = now();
+    const circ = getCircadianStatus?.(nowMs) || null;
+    const rec = receptivity || getReceptivityProfile?.() || null;
+    const traitStats = getTraitCounts();
+    const vitalsSnap = statsEngine.getVitalSignsSnapshot({ circadian: circ, receptivity: rec, traitStats, nowMs });
+
     const gsStats = groupStyleManager?.getStats?.() || { pending: 0, approved: 0, rejected: 0 };
     const slList = Array.isArray(slangEntries) ? slangEntries : [];
     const confirmedSlang = slList.filter((e) => e && e.status === 'confirmed');
     const candSlang = slList.filter((e) => e && e.status === 'candidate');
-    const ownerRecent7d = pruneRecentTs(sourceCounters.owner_priv.recentTs, nowMs).length;
-    const groupRecent7d = pruneRecentTs(sourceCounters.group_in.recentTs, nowMs).length;
+    const ownerRecent7d = pruneAndDedupeTs(sourceCounters.owner_priv.recentTs, nowMs).length;
+    const groupRecent7d = pruneAndDedupeTs(sourceCounters.group_in.recentTs, nowMs).length;
+
+    const visibleTraits = runtimeDb.prepare(`
+      SELECT * FROM world_end_traits
+      WHERE state IN ('VERIFIED','PENDING_OWNER_APPROVAL','REVIEW_REQUIRED','HYPOTHESIS','OBSERVATION')
+      ORDER BY CASE state
+        WHEN 'PENDING_OWNER_APPROVAL' THEN 1
+        WHEN 'REVIEW_REQUIRED' THEN 2
+        WHEN 'VERIFIED' THEN 3
+        ELSE 4
+      END, updated_at_ms DESC
+      LIMIT 120
+    `).all().map(formatTraitForApi);
+
+    const recentLogs = runtimeDb.prepare(`
+      SELECT ts_ms, tag, tone, text FROM world_end_audit_log ORDER BY id DESC LIMIT 12
+    `).all().map((l) => ({
+      ts: formatBeijingHHMMSS(l.ts_ms),
+      tag: l.tag,
+      text: l.text,
+      tone: l.tone || '',
+    }));
+
+    const wm = funnel.getWatermark('owner_world_end');
 
     return {
       ok: true,
+      engineVersion: '2.0',
       activeRole: cleanStr(activeRole || getActiveRoleName?.() || '默认角色', 32),
       config: cfg,
       lastDistillTime,
-      fingerprint: { ...fingerprint },
+      fingerprint: vitalsSnap.fingerprint,
+      vitals: vitalsSnap.vitals,
+      watermark: {
+        lastRawMsgId: Number(wm.last_raw_msg_id) || 0,
+        slowCoreVersion: Number(wm.slow_core_version) || 0,
+        lastBioDayRan: wm.last_bio_day_ran || '',
+      },
       sources: [
         {
           id: 'owner_priv',
@@ -568,14 +661,9 @@ export function createWorldEndManager({
         },
       ],
       futureSlots: WORLD_END_FUTURE_SLOTS.map((s) => ({ ...s })),
-      ownerProfile: ownerProfile.map((it) => ({
-        id: it.id,
-        category: it.category,
-        title: it.title,
-        text: it.text,
-        status: it.status,
-      })),
-      recentLogs: recentLogs.map((l) => ({ ...l })),
+      ownerProfile: visibleTraits,
+      tombstones: listTombstones(),
+      recentLogs,
       stats: {
         telemetryTicks,
         groupAutoLearn: groupStyleConfig?.autoLearn === true,
@@ -585,49 +673,62 @@ export function createWorldEndManager({
         slangCandidate: candSlang.length,
         slangUnderstandOnly: confirmedSlang.filter((e) => e.usageMode !== 'can_use').length,
         slangCanUse: confirmedSlang.filter((e) => e.usageMode === 'can_use').length,
+        ...traitStats,
       },
     };
   }
 
-  function stopAutoDistillTimer() {
-    if (autoDistillTimer) {
-      clearInterval(autoDistillTimer);
-      autoDistillTimer = null;
-    }
-  }
+  // Windows 三保险统一作息维护调度器（同时管理世界的尽头自动蒸馏与记忆 V3 夜间整理）
+  const maintenanceScheduler = createCircadianMaintenanceScheduler({
+    getWorldEndConfig: () => normalizeWorldEndConfig(getConfig()),
+    isMemorySleepEnabled,
+    getCircadianStatus,
+    getLastOwnerMsgAtMs: () => lastOwnerMsgAtMs,
+    getLastRunKey: (name) => funnel.getWatermark(name).last_bio_day_ran || '',
+    setLastRunKey: (name, key, ts) => funnel.updateWatermark(name, { last_bio_day_ran: key, last_distilled_ts_ms: ts }),
+    onRunWorldEndDistill: ({ trigger }) => runDistillation({ trigger }),
+    onRunMemorySleep,
+    now,
+    log,
+  });
 
   function syncAutoDistillTimer() {
-    stopAutoDistillTimer();
-    const cfg = normalizeWorldEndConfig(getConfig());
-    if (!cfg.enabled || !cfg.autoDistill) return;
-    const intervalMs = cfg.distillIntervalHours * 3_600_000;
-    autoDistillTimer = setInterval(() => {
-      const liveCfg = normalizeWorldEndConfig(getConfig());
-      if (!liveCfg.enabled || !liveCfg.autoDistill) {
-        stopAutoDistillTimer();
-        return;
-      }
-      if (now() - lastDistillAtMs >= intervalMs) {
-        void runDistillation({ trigger: 'auto' }).catch(() => {});
-      }
-    }, 15 * 60_000);
-    autoDistillTimer.unref?.();
+    maintenanceScheduler.start(5 * 60_000);
   }
 
-  syncAutoDistillTimer();
+  function stopAutoDistillTimer() {
+    maintenanceScheduler.stop();
+    saveNow();
+    if (ownsMemoryDb) {
+      try { runtimeDb.close(); } catch {}
+    }
+  }
 
   return {
     isEnabled,
     observeIncomingMessage,
+    observeCompanionReply,
     runDistillation,
+    runHistoricalMigrationReplay,
     addProfileItem,
     updateProfileItem,
     deleteProfileItem,
+    listTombstones,
+    removeTombstone,
+    buildDualTrackPromptPayload,
     buildOwnerPrivatePromptInjection,
     getStateSnapshot,
-    pushLog,
+    pushLog: pushAuditLog,
     syncAutoDistillTimer,
     stopAutoDistillTimer,
     saveNow,
+    projectOwnerToProfilesL3: (opts) => funnel.projectOwnerToProfilesL3(opts),
+    cadence: {
+      exportUsers: () => statsEngine.exportCadenceUsers(),
+      saveUsers: (u) => statsEngine.saveCadenceUsers(u),
+    },
+    maintenanceScheduler,
+    // 供深度单测直访内部纯子引擎
+    _internals: { runtimeDb, statsEngine, funnel, promptRouter },
   };
 }

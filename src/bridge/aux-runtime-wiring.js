@@ -155,7 +155,8 @@ export function createSemanticAndRolloverRuntime({
         try {
           return await runClientLs();
         } catch (lsErr) {
-          if (cliBin) {
+          const cliBinExists = Boolean(cliBin) && (!path.isAbsolute(cliBin) || fs.existsSync(cliBin));
+          if (cliBinExists) {
             log(`[semantic-aux] 客户端 LS 不可用 (${lsErr?.message ?? lsErr})，自动回退 agy --print 单轮执行`);
             return (await runCliFallback())?.response || '';
           }

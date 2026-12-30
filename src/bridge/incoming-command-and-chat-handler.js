@@ -1023,7 +1023,7 @@ export function createIncomingCommandAndChatHandler({
         }
       } else if (isOwner) {
         feedSlangWindow(key, sender, plainContent, { isOwnerPrivate: true });
-        worldEndManager?.observeIncomingMessage?.({ isOwner: true, isGroup: false, text: plainContent, ts: receivedAt || Date.now() });
+        worldEndManager?.observeIncomingMessage?.({ isOwner: true, isGroup: false, text: plainContent, ts: receivedAt || Date.now(), platform: incomingChannel || 'qq' });
       }
       if (isGroupMutedNow(key)) {
         appendActivity(`${key} [reserved2] 群禁言退避中，消息仅记录不唤醒：${textContent.slice(0, 60)}`);

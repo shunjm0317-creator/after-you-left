@@ -28,7 +28,7 @@ import { writeCardToDiskAndShadow, writeProfileToDiskAndShadow } from './store-m
 const ALLOWED_KINDS = new Set(['fact', 'experience', 'decision', 'milestone', 'narrative']);
 const MAX_FACTS_PER_CHUNK = 3;
 const MAX_DLQ_ATTEMPTS = 3;
-const LLM_TIMEOUT_MS = 25_000;
+const LLM_TIMEOUT_MS = 55_000;
 
 const SLEEP_DISTILL_SYSTEM_PROMPT = [
   '你是长期记忆整理器，负责从一段对话片段中提炼值得长期保存的客观事实、偏好、决定或共同经历。',
@@ -601,6 +601,7 @@ export async function consolidateMemberProfileWithLlm({
   semanticAux = null,
   scope = 'owner_private',
   uin,
+  worldEndOwnedOwnerL3 = false,
   nowMs = Date.now(),
 } = {}) {
   if (typeof semanticAux?.chatJson !== 'function') {
@@ -608,6 +609,9 @@ export async function consolidateMemberProfileWithLlm({
   }
 
   const effScope = String(scope || 'owner_private').trim();
+  if (effScope === 'owner_private' && worldEndOwnedOwnerL3 === true) {
+    return { ok: true, skipped: 'owned_by_world_end_v2_projection' };
+  }
   const effUin = String(uin || '').trim();
   if (!effUin) {
     return { ok: true, skipped: 'missing_uin' };

@@ -253,7 +253,21 @@ export function createCompanionAndSlowRuntime({
   cfgInit.worldEnd = normalizeWorldEndConfig(cfgInit.worldEnd);
   const worldEndManager = createWorldEndManager({
     stateDir: STATE_DIR,
+    runtimeDb: sqliteMemory?.runtimeDb || null,
+    getShadowDb: () => sqliteMemory?.shadowDb || null,
+    getMemoryRoot: () => sqliteMemory?.memoryRoot || '',
+    getOwnerUin: () => String(getCfg()?.ownerQQ ?? '').trim(),
     getConfig: () => getCfg().worldEnd,
+    isMemorySleepEnabled: () => getCfg()?.socialV2?.memoryV2?.enabled !== false,
+    onRunMemorySleep: async ({ runKey }) => {
+      runtimeDb.enqueueTask({
+        lane: 'slow',
+        taskType: 'sleep_consolidation',
+        dedupeKey: `circ-sleep:${runKey}`,
+        priority: 60,
+      });
+      return drainSlowRuntimeQueue();
+    },
     getOwnerMessages: () => {
       const c = getCfg();
       const ownerQq = String(c?.ownerQQ ?? '').trim();
@@ -290,20 +304,51 @@ export function createCompanionAndSlowRuntime({
       }
       return out.slice(-40);
     },
-    getCircadianStatus: () => {
+    getCircadianStatus: (tsMs) => {
       try {
-        return sqliteMemory?.circadian?.getStatus?.(Date.now()) || null;
+        return sqliteMemory?.circadian?.getStatus?.(tsMs || Date.now()) || null;
       } catch {
         return null;
       }
     },
-    getExtraOwnerSignals: () => {
+    getReceptivityProfile: () => {
+      try {
+        return getAutonomyKernel?.()?.getLiveSnapshot?.()?.drive?.receptivity || null;
+      } catch {
+        return null;
+      }
+    },
+    getAutonomyWeakSignals: () => {
       const signals = [];
       try {
         const track = ncmTogether?.getStatus?.()?.currentTrack;
         if (track?.name) signals.push(`最近在网易云听歌：${track.name}${track.artists ? ` - ${track.artists}` : ''}`);
       } catch {}
+      try {
+        const snap = getAutonomyKernel?.()?.getLiveSnapshot?.();
+        const rec = snap?.drive?.receptivity;
+        if (rec && Number.isFinite(Number(rec.score))) {
+          signals.push(`近30天主动搭话买账度：${Math.round(Number(rec.score) * 100)}%`);
+        }
+        const night = snap?.nightReflection?.entries?.[0];
+        if (night?.title) {
+          signals.push(`最近夜思摘要（弱参考）：${night.title}`);
+        }
+      } catch {}
       return signals;
+    },
+    getPrivateSlangTerms: () => {
+      try {
+        const sf = path.join(STATE_DIR, 'slang.json');
+        if (!fs.existsSync(sf)) return [];
+        const arr = JSON.parse(fs.readFileSync(sf, 'utf8'));
+        return (Array.isArray(arr) ? arr : [])
+          .filter((e) => e && e.status === 'confirmed' && String(e.scope || '').includes('private'))
+          .slice(0, 8)
+          .map((e) => `${e.content}${e.meaning ? `(${e.meaning.slice(0, 20)})` : ''}`);
+      } catch {
+        return [];
+      }
     },
     chatJsonFn: ({ systemPrompt, userPrompt, timeoutMs }) => {
       const sc = getCfg().semanticAux || {};
@@ -387,6 +432,7 @@ export function createCompanionAndSlowRuntime({
               groupId: String(task.payload?.groupId || '').trim(),
               userId: String(task.payload?.userId || '').trim(),
               semanticAux: sc.enabled ? semanticAux : null,
+              worldEndOwnedOwnerL3: Boolean(cfg.worldEnd?.enabled === true),
               llmConsolidate: sc.enabled && typeof semanticAux?.consolidateMemberProfileWithLlm === 'function'
                 ? (args) => semanticAux.consolidateMemberProfileWithLlm(args)
                 : null,
@@ -489,32 +535,8 @@ export function createCompanionAndSlowRuntime({
   });
   autoHealWatchdog.start();
 
-  let lastAutoSleepDay = '';
-  const sleepTimer = setInterval(() => {
-    try {
-      const memCfg = getCfg().socialV2?.memoryV2 ?? {};
-      if (memCfg.enabled === false) return;
-      const d = new Date();
-      const targetHour = Number.isFinite(Number(memCfg.sleepHour)) ? Number(memCfg.sleepHour) : 3;
-      const dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-      const targetMinute = Math.max(0, Math.min(59, Number(memCfg.sleepMinute) || 0));
-      if (d.getHours() === targetHour && d.getMinutes() >= targetMinute && lastAutoSleepDay !== dayKey) {
-        lastAutoSleepDay = dayKey;
-        const last = sqliteMemory.lastSleepTime?.() || 0;
-        const scheduled = new Date(d);
-        scheduled.setHours(targetHour, targetMinute, 0, 0);
-        if (last >= scheduled.getTime()) return;
-        runtimeDb.enqueueTask({
-          lane: 'slow',
-          taskType: 'sleep_consolidation',
-          dedupeKey: `auto-sleep:${dayKey}`,
-          priority: 60,
-        });
-        void drainSlowRuntimeQueue().catch((err) => log(`[memory-sqlite] 夜间 Sleep 异常: ${err?.message ?? err}`));
-      }
-    } catch {}
-  }, 30 * 1000);
-  sleepTimer.unref?.();
+  // Windows 三保险智能作息维护调度器（统一驱动世界的尽头自动蒸馏与记忆 V3 睡眠谷底整理，替代写死 03:30 定时）
+  worldEndManager.syncAutoDistillTimer();
 
   cfgInit.douyin = normalizeDouyinConfig(cfgInit.douyin ?? DEFAULT_DOUYIN_CONFIG);
   const douyinCdp = createDouyinCdpController({

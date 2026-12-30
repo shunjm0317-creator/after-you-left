@@ -466,20 +466,55 @@ export function computeEnergyFactor(energyPct) {
   return Math.round((num / den) * 10000) / 10000;
 }
 
-function calcRawBorbelyClarity(bjHour, wakeHour, inSleepValley) {
+function circularSignedHourDiff(h, target) {
+  let d = wrapHour(h) - wrapHour(target);
+  if (d > 12) d -= 24;
+  if (d < -12) d += 24;
+  return d;
+}
+
+function blendCircularHour(defaultH, learnedH, weight01) {
+  const w = clampNum(weight01, 0, 1, 0);
+  return wrapHour(defaultH + circularSignedHourDiff(learnedH, defaultH) * w);
+}
+
+/**
+ * 相位平移改良 Borbély-Åkerstedt 清醒度核心计算：
+ * - 锚定主人真实睡眠窗 [sleepStart, sleepEnd]：
+ *   WMZ 清醒维持峰 = sleepStart - 2.5h；醒后轻倦谷 = sleepEnd + 6.5h；
+ * - 按 circadian.confidence 在默认生物钟 (19.5 / 14.5) 与实测相位间圆周平滑融合，
+ *   彻底解决昼夜颠倒作息下“刚醒 1.5h 被硬套 14:30 午后倦意、凌晨高峰被错判低谷”的 Bug。
+ */
+export function resolvePhaseShiftedMarkers({ sleepStart = 1.5, sleepEnd = 9.0, confidence = 0 } = {}) {
+  const conf = clampNum(confidence, 0, 1, 0);
+  const learnedWmz = wrapHour(Number(sleepStart) - 2.5);
+  const learnedDip = wrapHour(Number(sleepEnd) + 6.5);
+  const learnedCbtMin = wrapHour(Number(sleepEnd) - 2.0);
+  return {
+    wmzHour: Math.round(blendCircularHour(19.5, learnedWmz, conf) * 100) / 100,
+    dipHour: Math.round(blendCircularHour(14.5, learnedDip, conf) * 100) / 100,
+    cbtMinHour: Math.round(blendCircularHour(5.0, learnedCbtMin, conf) * 100) / 100,
+    confidence: conf,
+  };
+}
+
+function calcRawBorbelyClarity(bjHour, wakeHour, inSleepValley, phaseOpts = null) {
   if (inSleepValley) return { clarity: 0.0, processS: 0.2, processC: 0.3 };
   const awakeH = ((wrapHour(bjHour) - wrapHour(wakeHour)) + 24) % 24;
-  // Process S: 18.2h 饱和攀升睡眠压力，醒后早期压力低清醒高，深夜积累倦意
+  // Process S: 18.2h 饱和攀升睡眠压力，醒后早期压力低清醒高，临睡前积累倦意
   const processS = 1 - Math.exp(-Math.min(20, awakeH) / 18.2);
-  // Process C: 24h 节律余弦（锚定 18:00~20:30 社交黄金峰）+ 14:30 小幅午后倦意
-  const peakOffset = wrapHour(bjHour) - 19.5;
+  // Process C: 相位平移 24h 节律余弦（随真实睡眠窗平滑锚定 WMZ 峰与醒后 6.5h 轻倦谷）
+  const markers = resolvePhaseShiftedMarkers(phaseOpts || {});
+  const peakOffset = circularSignedHourDiff(bjHour, markers.wmzHour);
   const processC = 0.5 + 0.36 * Math.cos((2 * Math.PI * peakOffset) / 24);
-  const postLunchDip = 0.14 * Math.exp(-Math.pow((wrapHour(bjHour) - 14.5) / 1.4, 2));
+  const dipOffset = circularSignedHourDiff(bjHour, markers.dipHour);
+  const postLunchDip = 0.14 * Math.exp(-Math.pow(dipOffset / 1.5, 2));
   const raw = 0.72 + 0.55 * processC - 0.34 * processS - postLunchDip;
   return {
     clarity: clampNum(raw, 0.25, 1.20, 0.75),
     processS: Math.round(clampNum(processS, 0, 1, 0.3) * 1000) / 1000,
     processC: Math.round(clampNum(processC, 0, 1, 0.5) * 1000) / 1000,
+    markers,
   };
 }
 
@@ -497,6 +532,9 @@ export function computeBorbelyCircadian({
   const bj = getBeijingParts(nowMs);
   const sleepStart = clampNum(circadianStatus?.learnedSleepStartHour, 0, 23.99, 1.5);
   const sleepEnd = clampNum(circadianStatus?.learnedSleepEndHour, 0, 23.99, 9.0);
+  const circadianConf = clampNum(circadianStatus?.learnedConfidence, 0, 1, 0);
+  const phaseOpts = { sleepStart, sleepEnd, confidence: circadianConf };
+  const phaseMarkers = resolvePhaseShiftedMarkers(phaseOpts);
   const hasExplicitWake = Number(circadianStatus?.effectiveWakeAtMs) > 0;
   const wakeMs = hasExplicitWake
     ? Number(circadianStatus.effectiveWakeAtMs)
@@ -520,7 +558,7 @@ export function computeBorbelyCircadian({
   let blockedBySleepValley = false;
 
   if (inRawValley) {
-    const simulated = calcRawBorbelyClarity(bj.fractionalHour, wakeHour, false);
+    const simulated = calcRawBorbelyClarity(bj.fractionalHour, wakeHour, false, phaseOpts);
     processS = simulated.processS;
     processC = simulated.processC;
     if (nightOwl) {
@@ -532,7 +570,7 @@ export function computeBorbelyCircadian({
       blockedBySleepValley = true;
     }
   } else {
-    const calc = calcRawBorbelyClarity(bj.fractionalHour, wakeHour, false);
+    const calc = calcRawBorbelyClarity(bj.fractionalHour, wakeHour, false, phaseOpts);
     factor = Math.round(calc.clarity * 1000) / 1000;
     processS = calc.processS;
     processC = calc.processC;
@@ -562,10 +600,11 @@ export function computeBorbelyCircadian({
     wakeGraceRemainMin,
     sleepStartHour: sleepStart,
     sleepEndHour: sleepEnd,
+    phaseMarkers,
     wakeHour: Math.round(wakeHour * 100) / 100,
     todayWakeHour: hasExplicitWake ? Math.round(wakeHour * 100) / 100 : null,
     currentHour: Math.round(bj.fractionalHour * 100) / 100,
-    curve24h: computeBorbely24hCurve({ sleepStart, sleepEnd, wakeHour: sleepEnd, nightOwl, nightFloor }),
+    curve24h: computeBorbely24hCurve({ sleepStart, sleepEnd, wakeHour: sleepEnd, confidence: circadianConf, nightOwl, nightFloor }),
   };
 }
 
@@ -573,14 +612,16 @@ export function computeBorbely24hCurve({
   sleepStart = 1.5,
   sleepEnd = 9.0,
   wakeHour = null,
+  confidence = 0,
   nightOwl = false,
   nightFloor = 0.70,
 } = {}) {
   const anchorWake = Number.isFinite(Number(wakeHour)) ? Number(wakeHour) : sleepEnd;
+  const phaseOpts = { sleepStart, sleepEnd, confidence };
   const out = [];
   for (let h = 0; h < 24; h += 1) {
     const inValley = isHourInRange(h + 0.5, sleepStart, sleepEnd);
-    const calc = calcRawBorbelyClarity(h + 0.5, anchorWake, false);
+    const calc = calcRawBorbelyClarity(h + 0.5, anchorWake, false, phaseOpts);
     let clarity = calc.clarity;
     if (inValley) {
       clarity = nightOwl ? Math.max(nightFloor, Math.round(calc.clarity * 0.75 * 100) / 100) : 0;

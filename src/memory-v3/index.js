@@ -1630,6 +1630,7 @@ export function createMemoryV3Engine({
         semanticAux: opts.semanticAux,
         scope: sc,
         uin,
+        worldEndOwnedOwnerL3: Boolean(opts?.worldEndOwnedOwnerL3),
         nowMs: Number(opts?.nowMs) || Date.now(),
       });
     },

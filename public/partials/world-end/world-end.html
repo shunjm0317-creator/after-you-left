@@ -104,42 +104,42 @@
       </div>
     </div>
 
-    <!-- TAB 02: 主人蒸馏档案 -->
+    <!-- TAB 02: 主人蒸馏档案 (v2.0 统一认知总线) -->
     <div class="we-subpane we-cols-profile" id="wePaneProfile" hidden>
-      <div class="we-panel">
+      <div class="we-panel we-panel-scroll">
         <div class="we-panel-head">
-          <span>0-Token 语言指纹仪表</span>
-          <span class="we-mono we-accent-emerald">LOCAL · 0 TOKEN</span>
+          <span>0-Token 生命体征仪</span>
+          <span class="we-mono we-accent-emerald">BURST-TURN · 0 TOKEN</span>
         </div>
         <div id="weFingerprintBox" class="we-stack"></div>
 
         <div class="we-panel-head we-mt-12">
-          <span>轻量无状态蒸馏策略</span>
+          <span>智能作息与蒸馏策略</span>
           <span class="we-mono we-muted">OWNER_PRIVATE</span>
         </div>
         <div class="we-form-stack">
           <label class="we-switch-row">
             <span>
               <strong>视角与盲区温和观察</strong>
-              <small>仅做记录，是否提醒及说话分寸完全由当前激活角色卡自然演绎</small>
+              <small>仅在情绪平稳期由当前激活角色卡原生口吻轻声点破，低落脆弱期自动静默</small>
             </span>
             <input type="checkbox" id="weCfgBlindspot" class="we-chk">
           </label>
           <label class="we-switch-row">
             <span>
-              <strong>定时轻量蒸馏 (semanticAux)</strong>
-              <small>无状态 JSON 摘要，淘汰重型学习会话，新条目默认进入待确认队列</small>
+              <strong>智能作息自动蒸馏 (semanticAux)</strong>
+              <small>按水位线增量消费双人因果切片，跨多生物日验证晋升，高频点击零抖动</small>
             </span>
             <input type="checkbox" id="weCfgAutoDistill" class="we-chk">
           </label>
           <div class="we-inline-row">
-            <label for="weCfgIntervalHours" class="we-muted">自动蒸馏间隔 (小时)</label>
-            <input type="number" id="weCfgIntervalHours" class="we-input we-w-84 we-mono" min="1" max="168" value="24">
+            <label for="weCfgDailyTime" class="we-muted">每日定时 (留空自动对齐睡眠谷底)</label>
+            <input type="time" id="weCfgDailyTime" class="we-input we-w-96 we-mono" title="填写如 04:00 固定每日触发；留空则自动跟随 circadian 真实睡眠谷底（含防 Windows 休眠补跑）">
             <button type="button" class="we-btn-sm" id="weSaveCfgBtn">保存策略</button>
           </div>
           <div class="we-privacy-box">
-            <strong class="we-mono">LOCK · OWNER_PRIVATE ONLY</strong>
-            <p>本页所有蒸馏档案 100% 仅注入主人私聊上下文，物理隔离任何群聊与外部频道。</p>
+            <strong class="we-mono">CONSTITUTION LOCK · OWNER_PRIVATE ONLY</strong>
+            <p>发言与标点规则为输出最高宪法，本页仅沉淀「懂主人」的深层理解，100% 物理隔离群聊并单向同步至记忆画像。</p>
           </div>
         </div>
       </div>
@@ -147,27 +147,29 @@
       <div class="we-panel">
         <div class="we-panel-head">
           <div class="we-panel-head-left">
-            <span>主人蒸馏档案</span>
+            <span>主人理解档案</span>
             <div class="we-filter-pills" id="weProfileCatFilters">
               <button type="button" class="we-pill-btn is-active" data-we-pcat="all">全部</button>
-              <button type="button" class="we-pill-btn" data-we-pcat="style">口癖与风格</button>
-              <button type="button" class="we-pill-btn" data-we-pcat="interest">兴趣小事</button>
-              <button type="button" class="we-pill-btn" data-we-pcat="rhythm">作息节律</button>
-              <button type="button" class="we-pill-btn" data-we-pcat="blindspot">视角与盲区</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="emotional_playbook">情绪安抚</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="subtext_bid_decoder">潜台词试探</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="dyadic_resonance">专属默契</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="attachment_anchors_boundaries">安全感与雷区</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="blindspot_mirror">视角盲区</button>
             </div>
           </div>
           <span class="we-mono we-accent-amber" id="weProfileSummaryMeta">0 条</span>
         </div>
 
+        <div class="we-state-bar" id="weProfileStateFilters">
+          <button type="button" class="we-pill-btn is-active" data-we-pstate="confirmed">已生效</button>
+          <button type="button" class="we-pill-btn" data-we-pstate="pending">待你确认</button>
+          <button type="button" class="we-pill-btn" data-we-pstate="hypothesis">观察假说池</button>
+          <button type="button" class="we-pill-btn" data-we-pstate="tombstones">墓碑防复学</button>
+        </div>
+
         <div class="we-add-bar">
-          <select id="weProfileAddCat" class="we-select" aria-label="档案分类">
-            <option value="style">口癖与风格</option>
-            <option value="interest">兴趣小事</option>
-            <option value="rhythm">作息节律</option>
-            <option value="blindspot">视角与盲区</option>
-          </select>
-          <input type="text" id="weProfileAddTitle" class="we-input" placeholder="条目简题，如：表达节奏偏好">
-          <input type="text" id="weProfileAddText" class="we-input we-flex-2" placeholder="具体观察内容（直接入库至 owner_private）">
+          <input type="text" id="weProfileAddTitle" class="we-input" placeholder="简题，如：累极时先抱抱别讲理">
+          <input type="text" id="weProfileAddText" class="we-input we-flex-2" placeholder="具体理解与触发线索（按上方选中维度入库 owner_private）">
           <button type="button" class="we-btn-primary we-btn-sm" id="weProfileAddBtn">+ 手动录入</button>
         </div>
 

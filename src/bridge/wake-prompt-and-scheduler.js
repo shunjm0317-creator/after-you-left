@@ -566,16 +566,30 @@ export function createWakePromptAndScheduler(deps) {
       dietMeta.speculativePrebuildHit = true;
     }
     const isOwnerPrivForMem = checkOwnerChat(key);
+    const isSceneHookWakeEarly = reason === 'sleep_bust' || reason === 'scene_hook_private';
+    const weDual = (isOwnerPrivForMem && !isSceneHookWakeEarly && worldEndManager?.buildDualTrackPromptPayload)
+      ? worldEndManager.buildDualTrackPromptPayload({
+          isOwnerPrivate: true,
+          isGroup: false,
+          activeRoleName: activeRole,
+          latestText: lastIncomingMsg ? String(lastIncomingMsg.plain || lastIncomingMsg.text || '') : contextQuery,
+          turnSeq: Number(st.lastUnreadSeq) || 0,
+          lastSlowCoreVersion: useDiet ? (Number(dietCursor?.lastWorldEndCoreVersion) || -1) : -1,
+        })
+      : null;
+    const memQueryWithAnchors = (weDual?.memoryAnchorKeywords?.length)
+      ? `${contextQuery} ${weDual.memoryAnchorKeywords.join(' ')}`.trim()
+      : contextQuery;
     const zoneAMemText = (cfg.socialV2?.memoryV2?.enabled !== false && typeof sqliteMemory?.buildFrozenZoneABlock === 'function')
       ? (sqliteMemory.buildFrozenZoneABlock(key)?.text || '')
       : '';
     const zoneAMemLine = zoneAMemText ? `${zoneAMemText}\n\n` : '';
     const sqliteMemText = (cfg.socialV2?.memoryV2?.enabled !== false)
-      ? (specBundle && typeof specBundle.sqliteMemText === 'string'
+      ? (specBundle && typeof specBundle.sqliteMemText === 'string' && !weDual?.memoryAnchorKeywords?.length
         ? specBundle.sqliteMemText
         : sqliteMemory.buildPromptInjection({
           scope: key,
-          query: contextQuery,
+          query: memQueryWithAnchors,
           speakerId: lastIncomingMsg ? String(lastIncomingMsg.userId ?? lastIncomingMsg.senderId ?? '') : '',
           ownerInterop: activeOwnerInterop,
           budgetTokens: isOwnerPrivForMem ? 900 : 450,
@@ -850,28 +864,14 @@ export function createWakePromptAndScheduler(deps) {
       || /(?:在干嘛|干啥|忙啥|做什么|在哪|去哪|穿什么|穿搭|衣服|日程|安排|计划|几点|睡了|醒了|心情|状态|累不累|困不困|自拍|照片|昨天|明天|周末)/i.test(contextQuery);
     const useCompactLife = cfg.socialV2?.fastPath?.compactGroupLifePrompt !== false && !isLifeDetailQuery;
     const isOwnerPrivTurn = checkOwnerChat(key);
-    const ownerOpForCirc = isOwnerPrivTurn ? ensureOwnerProactiveState(st) : null;
-    const dynCircStatus = (isOwnerPrivTurn && typeof sqliteMemory?.circadian?.getStatus === 'function')
-      ? sqliteMemory.circadian.getStatus(Date.now())
-      : null;
-    const ownerCircContext = isOwnerPrivTurn
-      ? {
-          sleepWindow: deriveOwnerSleepWindow(getOwnerProactiveSchedule()),
-          isSleeping: Boolean((dynCircStatus?.isOwnerSleeping || ownerOpForCirc?.isSleeping) && reason !== 'ownerMorningAlarm'),
-          lastWokeUpAt: reason === 'ownerMorningAlarm'
-            ? Date.now()
-            : (Number(dynCircStatus?.effectiveWakeAtMs) || Number(ownerOpForCirc?.lastWokeUpAt) || 0),
-          awakeGuardActive: Boolean(dynCircStatus?.awakeGuardActive),
-          awakeHours: dynCircStatus?.awakeHours,
-        }
-      : null;
     const skipStaticProactiveScene = isOwnerPrivTurn && reason === 'proactiveCheck';
     const petL0Line = isOwnerPrivTurn ? (getPetScreen()?.buildL0PromptLine?.() || '') : '';
     const isSceneHookWake = reason === 'sleep_bust' || reason === 'scene_hook_private';
     const notebookLine = (isOwnerPrivTurn && !isSceneHookWake) ? (autonomyV3?.buildNotebookContextLine?.() || '') : '';
-    const worldEndLine = (isOwnerPrivTurn && !isSceneHookWake)
-      ? (worldEndManager?.buildOwnerPrivatePromptInjection?.({ isOwnerPrivate: true, activeRoleName: typeof resolveSessionRole === 'function' ? resolveSessionRole(key) : '' }) || '')
-      : '';
+    const worldEndLine = (weDual && (weDual.slowCoreChanged || !useDiet)) ? weDual.slowCoreText : '';
+    if (weDual && dietMeta && typeof dietMeta === 'object') {
+      dietMeta.worldEndCoreVersion = weDual.slowCoreVersion;
+    }
     const companionLine = (petL0Line || notebookLine || worldEndLine) ? `${[petL0Line, notebookLine, worldEndLine].filter(Boolean).join('\n')}\n\n` : '';
     // 新生活日程与 6 标签文字衣柜：严格仅在主人私聊注入，群聊零注入！
     const scheduleText = (isOwnerPrivTurn && !skipStaticProactiveScene)
@@ -1202,6 +1202,9 @@ export function createWakePromptAndScheduler(deps) {
       });
       if (microTactic.line) {
         resultPrompt += `\n${microTactic.line}`;
+      }
+      if (weDual?.turnIntuitionText) {
+        resultPrompt += `\n${weDual.turnIntuitionText}`;
       }
       const recentSelfReplies = (Array.isArray(st.recentMessages) ? st.recentMessages : [])
         .filter((m) => m && m.isSelf)
@@ -1900,6 +1903,8 @@ export function createWakePromptAndScheduler(deps) {
   }
 
   const userCadenceLearner = typeof createUserCadenceLearner === 'function' ? createUserCadenceLearner({ maxUsers: 512 }) : { observe: () => {}, getHint: () => ({ style: 'unknown' }) };
+  let cadencePersistTick = 0;
+  try { userCadenceLearner.hydrateState?.(worldEndManager?.cadence?.exportUsers?.()); } catch {}
 
   function resolveEffectiveMergeWaitMsV2(key, mergeCfg, { reason = '', lastMessageText = '', directBatchMs = 500, cadence = null } = {}) {
     const isPriv = typeof isPrivateSessionKey === 'function'
@@ -1913,6 +1918,10 @@ export function createWakePromptAndScheduler(deps) {
     const latestMsg = cadence ? latestIncomingV2(cadence) : null;
     if (smartMergeEnabled && latestMsg?.userId && !latestMsg.isSelf && latestMsg.receivedAt > 0) {
       userCadenceLearner.observe(latestMsg.userId, latestMsg.receivedAt);
+      cadencePersistTick += 1;
+      if (cadencePersistTick % 5 === 0) {
+        try { worldEndManager?.cadence?.saveUsers?.(userCadenceLearner.exportState?.()); } catch {}
+      }
     }
     const cadenceStyle = (smartMergeEnabled && latestMsg?.userId)
       ? userCadenceLearner.getHint(latestMsg.userId).style
