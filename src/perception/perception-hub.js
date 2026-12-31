@@ -17,8 +17,13 @@ import {
   evaluatePrivacyBlacklist,
   normalizePcPerceptionConfig,
 } from './pc-activity-watcher.js';
+import {
+  buildLiveWorldBrief as buildLiveWorldBriefImpl,
+  classifyBriefTweetMood,
+} from './live-world-brief.js';
 
 export const EMOTIONAL_GUARD_DEFAULT_MS = 8 * 60_000;
+export const CROSS_HOOK_COOLDOWN_DEFAULT_MS = 15 * 60_000;
 const DEDUPE_RING_MAX = 128;
 
 export const DEFAULT_PERCEPTION_CONFIG = Object.freeze({
@@ -36,7 +41,8 @@ export const DEFAULT_PERCEPTION_CONFIG = Object.freeze({
     xHandle: '',
     xFeedUrl: '',
     xProxyUrl: '',
-    xPollIntervalMin: 20,
+    xPollIntervalMin: 60,
+    xOnDemandCooldownMin: 20,
     xCardAttach: true,
     xMoodThreshold: 0.65,
     xCooldownMin: 90,
@@ -79,7 +85,8 @@ export function normalizePerceptionConfig(raw = {}, prev = DEFAULT_PERCEPTION_CO
       xHandle: typeof srcSoc.xHandle === 'string' ? srcSoc.xHandle.trim().replace(/^@+/, '').slice(0, 40) : String(baseSoc.xHandle || ''),
       xFeedUrl: typeof srcSoc.xFeedUrl === 'string' ? srcSoc.xFeedUrl.trim().slice(0, 320) : String(baseSoc.xFeedUrl || ''),
       xProxyUrl: typeof srcSoc.xProxyUrl === 'string' ? srcSoc.xProxyUrl.trim().slice(0, 160) : String(baseSoc.xProxyUrl || ''),
-      xPollIntervalMin: Math.round(clamp(srcSoc.xPollIntervalMin ?? baseSoc.xPollIntervalMin, 10, 180, 20)),
+      xPollIntervalMin: Math.round(clamp(srcSoc.xPollIntervalMin ?? baseSoc.xPollIntervalMin, 10, 360, 60)),
+      xOnDemandCooldownMin: Math.round(clamp(srcSoc.xOnDemandCooldownMin ?? baseSoc.xOnDemandCooldownMin, 5, 120, 20)),
       xCardAttach: srcSoc.xCardAttach !== undefined ? srcSoc.xCardAttach !== false : baseSoc.xCardAttach !== false,
       xMoodThreshold: Math.round(clamp(srcSoc.xMoodThreshold ?? baseSoc.xMoodThreshold, 0.3, 0.95, 0.65) * 100) / 100,
       xCooldownMin: Math.round(clamp(srcSoc.xCooldownMin ?? baseSoc.xCooldownMin, 15, 480, 90)),
@@ -119,15 +126,25 @@ export function createPerceptionHub({
   now = () => Date.now(),
   log = () => {},
 } = {}) {
-  // 四道仲裁锁状态
+  // 四道仲裁锁状态 + 统一跨钩子防双发冷却窗
   const dedupeMap = new Map(); // eventKey -> expiresAtMs
   let emotionalCheckinGuardUntilMs = 0;
   let emotionalGuardReason = '';
+  let crossHookCooldownUntilMs = 0;
+  let lastCrossHookSource = '';
+  let lastCrossHookKind = '';
   const listeners = new Set();
+
+  // 延迟绑定的多维提供者（避免 DI 参数膨胀与循环引用）
+  let xConnectorProvider = () => null;
+  let douyinConnectorProvider = () => null;
+  let worldEndProvider = () => null;
+  let autonomyProvider = () => null;
 
   // 手机实时状态槽 (mobile_slot)
   let mobileState = {
     activeApp: '',
+    activeAppSinceMs: 0,
     category: '',
     sleepFocus: false,
     charging: false,
@@ -142,6 +159,10 @@ export function createPerceptionHub({
     xLastPostId: '',
     xLastSource: '',
     xLastError: '',
+    xNextScheduledPollAtMs: 0,
+    xLastOnDemandAtMs: 0,
+    xLastOnDemandReason: '',
+    xRecentPosts: [],
     douyinLastPollAtMs: 0,
     douyinLastError: '',
   };
@@ -230,6 +251,26 @@ export function createPerceptionHub({
 
   function isPetAutoCommentMuted(nowMs = now()) {
     return emotionalCheckinGuardUntilMs > nowMs;
+  }
+
+  // ── 跨钩子统一防双发静默窗（expectationWatch 与 sceneSocialHooks #11/#12/#13 共享） ──
+  function recordCrossHookFired({ source = '', kind = '', cooldownMs = CROSS_HOOK_COOLDOWN_DEFAULT_MS, nowMs = now() } = {}) {
+    const dur = Math.max(60_000, Math.min(60 * 60_000, Number(cooldownMs) || CROSS_HOOK_COOLDOWN_DEFAULT_MS));
+    crossHookCooldownUntilMs = Math.max(crossHookCooldownUntilMs, nowMs + dur);
+    lastCrossHookSource = String(source || '').slice(0, 32);
+    lastCrossHookKind = String(kind || '').slice(0, 48);
+    return { untilMs: crossHookCooldownUntilMs, source: lastCrossHookSource, kind: lastCrossHookKind };
+  }
+
+  function getCrossHookCooldownStatus(nowMs = now()) {
+    const remainingSec = Math.max(0, Math.ceil((crossHookCooldownUntilMs - nowMs) / 1000));
+    return {
+      cooling: remainingSec > 0,
+      remainingSec,
+      untilMs: crossHookCooldownUntilMs,
+      lastSource: lastCrossHookSource,
+      lastKind: lastCrossHookKind,
+    };
   }
 
   // ── 统一前景快照（彻底脱离 Live2D 依赖，严禁与 petScreenWatch 双向递归） ──
@@ -344,11 +385,15 @@ export function createPerceptionHub({
     mobileState.lastEventType = type;
     mobileState.lastEventAtMs = nowMs;
     if (type === 'app_open') {
-      mobileState.activeApp = String(update.appName || '').slice(0, 48);
+      const nextApp = String(update.appName || '').slice(0, 48);
+      const sameApp = nextApp && mobileState.activeApp && nextApp.toLowerCase() === mobileState.activeApp.toLowerCase() && mobileState.activeAppSinceMs > 0;
+      mobileState.activeApp = nextApp;
+      mobileState.activeAppSinceMs = sameApp ? mobileState.activeAppSinceMs : nowMs;
       mobileState.category = String(update.category || 'other').slice(0, 24);
     } else if (type === 'app_close') {
-      if (!update.appName || mobileState.activeApp === update.appName) {
+      if (!update.appName || mobileState.activeApp.toLowerCase() === String(update.appName).toLowerCase()) {
         mobileState.activeApp = '';
+        mobileState.activeAppSinceMs = 0;
         mobileState.category = '';
       }
     } else if (type === 'focus_sleep_on') {
@@ -408,41 +453,133 @@ export function createPerceptionHub({
   }
 
   /**
-   * 多路 B 级弱信号交叉共鸣评估（驱动第 12 号钩子 cross_signal_mood）
+   * 多路信号跨维度交叉共鸣评估（驱动第 12 号钩子 cross_signal_mood）：
+   * 拆分为 5 个独立维度桶（pc_behavior / mobile_state / music_mood / chat_realtime / social_posts），
+   * 必须跨 >=2 个不同维度桶共振才触发，彻底杜绝正常写代码单一维度误报。
    */
   function evaluateCrossSignalMood(nowMs = now()) {
     const fg = getForegroundSnapshot(nowMs);
     const sigs = Array.isArray(fg.behaviorSignals) ? fg.behaviorSignals : [];
+    const buckets = new Set();
     const factors = [];
 
-    if (sigs.some((s) => s.kind === 'late_night_active')) factors.push('过了平时入睡点仍在活跃');
-    if (sigs.some((s) => s.kind === 'restless_switching')) factors.push('高频切窗显得有点心神不宁');
-    if (sigs.some((s) => s.kind === 'deep_grind')) factors.push('持续埋头工作很久');
+    // 维度 1：本机电脑行为态（已对开发办公切窗降噪）
+    const pcParts = [];
+    if (sigs.some((s) => s.kind === 'late_night_active')) pcParts.push('过了平时入睡点仍在电脑前活跃');
+    if (sigs.some((s) => s.kind === 'restless_switching')) pcParts.push('高频跨娱乐切窗显得有点心神不宁');
+    if (sigs.some((s) => s.kind === 'deep_grind')) pcParts.push('持续埋头工作很久');
+    if (pcParts.length > 0) {
+      buckets.add('pc_behavior');
+      factors.push(pcParts[0]);
+    }
 
+    // 维度 2：网易云音乐情绪曲目
     const ncm = (() => { try { return getNcmTogether?.()?.getStatus?.() || null; } catch { return null; } })();
     if (ncm?.currentTrack?.name) {
       const tName = String(ncm.currentTrack.name || '');
       if (/(?:夜|雨|孤单|眼泪|难过|晚安|失眠|痛|伤|sad|alone|lonely|night)/i.test(tName)) {
+        buckets.add('music_mood');
         factors.push(`网易云在放偏情绪向的歌《${tName.slice(0, 18)}》`);
       }
     }
 
+    // 维度 3：iPhone 实时状态
     if (mobileState.lastEventAtMs > 0 && (nowMs - mobileState.lastEventAtMs) <= 20 * 60_000 && mobileState.category === 'video') {
+      buckets.add('mobile_state');
       factors.push('手机也在断断续续刷短视频');
     }
 
+    // 维度 4：私聊实时情绪突变 / 骤冷 / 称呼消失 / L2 微表情
+    const weMgr = worldEndProvider?.() || null;
+    try {
+      const chatShift = weMgr?.getRecentMoodShiftRecord?.(45 * 60_000, nowMs) || null;
+      if (chatShift && chatShift.polarity === 'negative' && chatShift.reasons?.length) {
+        buckets.add('chat_realtime');
+        factors.push(`刚才私聊流露出${chatShift.reasons[0]}`);
+      } else {
+        const vitals = weMgr?._internals?.statsEngine?.getVitalSignsSnapshot?.({ nowMs }) || null;
+        if (vitals?.fastSnapshot?.acuteState === 'ACUTE_TERSE_DROP') {
+          buckets.add('chat_realtime');
+          factors.push('刚才聊天回复明显比平时骤冷');
+        } else if (vitals?.fastSnapshot?.absenceAlert) {
+          buckets.add('chat_realtime');
+          factors.push('平时习惯的亲昵称呼突然消失了');
+        }
+      }
+    } catch {}
+
+    // 维度 5：近 6h 社交动态（X 情绪推文 / 抖音 24h 情绪点赞）
+    try {
+      const xConn = xConnectorProvider?.() || null;
+      const matchDec = weMgr?.matchEmotionDecoders || weMgr?._internals?.statsEngine?.matchEmotionDecoders || null;
+      const recentX = typeof xConn?.getRecentCachedPosts === 'function'
+        ? xConn.getRecentCachedPosts({ limit: 3, maxAgeHours: 6, nowMs })
+        : [];
+      const negX = recentX.find((tw) => classifyBriefTweetMood(tw, matchDec).polarity === 'negative');
+      if (negX) {
+        buckets.add('social_posts');
+        factors.push('近几小时在 X 发了透着低落或疲惫的动态');
+      } else {
+        const dyConn = douyinConnectorProvider?.() || null;
+        const dyLikes = typeof dyConn?.getRecentSameDayLikes === 'function' ? dyConn.getRecentSameDayLikes(nowMs) : [];
+        const emoDy = dyLikes.filter((x) => /(?:难过|失眠|孤独|疲惫|emo|崩溃|委屈|深夜|眼泪|太累)/i.test(String(x?.title || '')));
+        if (emoDy.length >= 2) {
+          buckets.add('social_posts');
+          factors.push('今天刷抖音连着点过几条偏低落的视频');
+        }
+      }
+    } catch {}
+
+    const distinctBuckets = Array.from(buckets);
     return {
-      triggered: factors.length >= 2,
-      factorCount: factors.length,
+      triggered: distinctBuckets.length >= 2,
+      factorCount: distinctBuckets.length,
+      buckets: distinctBuckets,
       factors,
-      softSummary: factors.length >= 2 ? `隐约感觉对方此刻状态有点疲惫或心神不宁（${factors.join('、')}）` : '',
+      softSummary: distinctBuckets.length >= 2 ? `隐约感觉对方此刻状态有点疲惫或心神不宁（${factors.slice(0, 3).join('、')}）` : '',
     };
+  }
+
+  function buildLiveWorldBrief(opts = {}) {
+    return buildLiveWorldBriefImpl({
+      perceptionHub: api,
+      xConnector: xConnectorProvider?.() || null,
+      douyinConnector: douyinConnectorProvider?.() || null,
+      ncmTogether: getNcmTogether?.() || null,
+      worldEndManager: worldEndProvider?.() || null,
+      nowMs: opts.nowMs ?? now(),
+      mode: opts.mode || 'ambient',
+      maxTweets: opts.maxTweets ?? 3,
+      maxTweetAgeHours: opts.maxTweetAgeHours ?? 72,
+    });
+  }
+
+  function getRecentXTweets(opts = {}) {
+    const xConn = xConnectorProvider?.() || null;
+    if (typeof xConn?.getRecentCachedPosts === 'function') {
+      return xConn.getRecentCachedPosts({ nowMs: now(), ...opts });
+    }
+    return Array.isArray(socialState.xRecentPosts) ? socialState.xRecentPosts.slice(0, opts.limit || 5) : [];
+  }
+
+  async function requestXOnDemandPoll(opts = {}) {
+    const xConn = xConnectorProvider?.() || null;
+    if (typeof xConn?.requestOnDemandPoll !== 'function') {
+      return { ok: false, polled: false, reason: 'x_connector_unavailable', posts: [] };
+    }
+    return xConn.requestOnDemandPoll({ nowMs: now(), ...opts });
   }
 
   function getSnapshot(nowMs = now()) {
     const cfg = normalizePerceptionConfig(getConfig());
     const pcSnap = pcWatcher.getSnapshot(nowMs);
     const mobileFresh = Boolean(mobileState.lastEventAtMs > 0 && (nowMs - mobileState.lastEventAtMs) <= 30 * 60_000);
+    const xConn = xConnectorProvider?.() || null;
+    const xSched = typeof xConn?.getScheduleStatus === 'function' ? xConn.getScheduleStatus(nowMs) : null;
+    const xRecentPosts = typeof xConn?.getRecentCachedPosts === 'function'
+      ? xConn.getRecentCachedPosts({ limit: 5, maxAgeHours: 72, nowMs })
+      : (Array.isArray(socialState.xRecentPosts) ? socialState.xRecentPosts : []);
+    const crossHookCd = getCrossHookCooldownStatus(nowMs);
     return {
       ok: true,
       pc: pcSnap,
@@ -451,6 +588,7 @@ export function createPerceptionHub({
         hasToken: Boolean(cfg.mobile.token),
         online: Boolean(cfg.mobile.enabled && mobileFresh),
         activeApp: mobileState.activeApp,
+        activeAppSinceMs: mobileState.activeAppSinceMs,
         category: mobileState.category,
         sleepFocus: mobileState.sleepFocus,
         charging: mobileState.charging,
@@ -461,6 +599,12 @@ export function createPerceptionHub({
       socialWatch: {
         ...cfg.socialWatch,
         ...socialState,
+        xLastPollAtMs: xSched?.lastPollAtMs || socialState.xLastPollAtMs || 0,
+        xNextScheduledPollAtMs: xSched?.nextScheduledPollAtMs || socialState.xNextScheduledPollAtMs || 0,
+        xLastOnDemandAtMs: xSched?.lastOnDemandAtMs || socialState.xLastOnDemandAtMs || 0,
+        xLastOnDemandReason: xSched?.lastOnDemandReason || socialState.xLastOnDemandReason || '',
+        xOnDemandCooldownRemainingSec: xSched?.onDemandCooldownRemainingSec ?? 0,
+        xRecentPosts,
       },
       arbitration: {
         singleForegroundSource: pcSnap.running ? 'win-watch-hub' : (getPetManager?.()?.isOnline?.() ? 'pet-fallback' : 'idle'),
@@ -468,6 +612,10 @@ export function createPerceptionHub({
         emotionalGuardUntilMs: emotionalCheckinGuardUntilMs,
         emotionalGuardRemainingSec: Math.max(0, Math.round((emotionalCheckinGuardUntilMs - nowMs) / 1000)),
         emotionalGuardReason,
+        crossHookCooling: crossHookCd.cooling,
+        crossHookRemainingSec: crossHookCd.remainingSec,
+        lastCrossHookSource: crossHookCd.lastSource,
+        lastCrossHookKind: crossHookCd.lastKind,
         dedupeRingSize: dedupeMap.size,
       },
       crossSignals: evaluateCrossSignalMood(nowMs),
@@ -483,7 +631,7 @@ export function createPerceptionHub({
     return res;
   }
 
-  return {
+  const api = {
     pcWatcher,
     start: () => syncPcWatcherAndPet(),
     stop: () => pcWatcher.stop(),
@@ -498,8 +646,19 @@ export function createPerceptionHub({
     tryClaimEventDedupe,
     activateEmotionalGuard,
     isPetAutoCommentMuted,
+    recordCrossHookFired,
+    getCrossHookCooldownStatus,
     canRouteSourceToSceneWatch,
     evaluatePrivacyBlacklist: (fgInfo) => evaluatePrivacyBlacklist(fgInfo, normalizePerceptionConfig(getConfig()).pc),
+    buildLiveWorldBrief,
+    getRecentXTweets,
+    requestXOnDemandPoll,
+    setXConnectorProvider: (fn) => { if (typeof fn === 'function') xConnectorProvider = fn; },
+    setDouyinConnectorProvider: (fn) => { if (typeof fn === 'function') douyinConnectorProvider = fn; },
+    setWorldEndProvider: (fn) => { if (typeof fn === 'function') worldEndProvider = fn; },
+    setAutonomyProvider: (fn) => { if (typeof fn === 'function') autonomyProvider = fn; },
+    getAutonomy: () => autonomyProvider?.() || null,
     getSnapshot,
   };
+  return api;
 }

@@ -212,24 +212,32 @@
   </div>
   <p class="meta u-mt-4">① 推荐点下方「打开 Chrome 登录 X」完成一次登录（国外 X 走专属谷歌浏览器 Chrome CDP 无头静默读取，自动命中 Chrome 代理规则、彻底告别匿名 429；国内抖音则走 Edge 无头直连）；② 也支持官方 X Archive 冷启动或自建 RSS。</p>
 
+  <div class="ts-recessed-tray u-mt-10 pc-live-strip">
+    <div class="pc-live-kv"><span>最近拉取</span><strong id="xLiveLastPoll">暂无</strong></div>
+    <div class="pc-live-kv"><span>下次定时</span><strong id="xLiveNextPoll">—</strong></div>
+    <div class="pc-live-kv"><span>按需拉取冷却</span><strong id="xLiveCooldown">就绪</strong></div>
+    <div class="pc-live-kv"><span>近 72h 可见缓存</span><strong id="xLiveCacheCount">0 条</strong></div>
+  </div>
+
   <div class="setting-list ts-inset-list u-mt-10">
     <label class="setting-row u-pointer">
       <div class="setting-row-info">
-        <span class="setting-row-title">启用 X 本人动态低频监控 &amp; Hook #11 甩图关心</span>
-        <div class="setting-row-desc">默认 20 分钟只读轮询 1 次；QQ 热聊 5 分钟内不弹唤醒，改注入上下文自然接住。</div>
+        <span class="setting-row-title">启用 X 本人动态低频监控 &amp; Hook #11 双向情绪共鸣</span>
+        <div class="setting-row-desc">默认 60 分钟兜底定时轮询；察觉情绪突变/失联核验或按需翻看时，超 20 分钟冷却可自动补拉并重置 60 分钟定时器（热聊中不打断首气泡）。</div>
       </div>
       <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="xPercEnabled"></div>
     </label>
     <div class="setting-row">
       <div class="setting-row-info">
         <span class="setting-row-title">本人 X 用户名 (Handle) &amp; 轮询参数</span>
-        <div class="setting-row-desc">仅填你自己的 handle（不带 @）；默认经系统代理拉取 X 官方公开嵌入时间线，无需依赖常年 403 的公共 RSSHub。</div>
+        <div class="setting-row-desc">仅填你自己的 handle（不带 @）；优先走专属 Chrome CDP 静默读取，近 72h 原创推文自动进入猫猫私聊常驻视野。</div>
       </div>
       <div class="setting-row-ctrl u-gap-8 u-wrap">
-        <input type="text" id="xPercHandle" placeholder="例如：your_handle" style="width:160px">
-        <label class="pc-inline-chk">间隔(分)<input type="number" id="xPercPollMin" min="10" max="180" style="width:68px"></label>
-        <label class="pc-inline-chk">情绪阈值<input type="number" id="xPercThreshold" min="0.3" max="0.95" step="0.05" style="width:68px"></label>
-        <label class="pc-inline-chk">日上限<input type="number" id="xPercDailyCap" min="0" max="10" style="width:60px"></label>
+        <input type="text" id="xPercHandle" placeholder="例如：your_handle" style="width:150px">
+        <label class="pc-inline-chk">定时(分)<input type="number" id="xPercPollMin" min="10" max="360" style="width:64px"></label>
+        <label class="pc-inline-chk">按需冷却(分)<input type="number" id="xPercOnDemandMin" min="5" max="120" style="width:64px"></label>
+        <label class="pc-inline-chk">情绪阈值<input type="number" id="xPercThreshold" min="0.3" max="0.95" step="0.05" style="width:64px"></label>
+        <label class="pc-inline-chk">日上限<input type="number" id="xPercDailyCap" min="0" max="10" style="width:56px"></label>
         <label class="pc-inline-chk"><input type="checkbox" id="xPercCardAttach" checked> 附凭证卡片图</label>
       </div>
     </div>
@@ -242,6 +250,13 @@
         <input type="text" id="xPercProxyUrl" class="u-minw-140" placeholder="代理（选填）如 http://127.0.0.1:7897" style="width:210px">
         <input type="text" id="xPercFeedUrl" class="u-flex-1 u-minw-220" placeholder="自定义 RSS / JSON 源（选填，留空自动用 X 公开时间线）">
       </div>
+    </div>
+  </div>
+
+  <div class="ts-recessed-tray u-mt-10">
+    <strong class="u-text-13">猫猫当前可见的最近推文（近 72h A 级明面缓存预览）</strong>
+    <div class="pc-source-list u-mt-8" id="xRecentTweetsPreview">
+      <div class="meta">暂无近 72h 已入库推文，点下方「立即拉取一次」同步最新动态。</div>
     </div>
   </div>
 

@@ -223,6 +223,7 @@ export function createWorldEndManager({
   let perceptionSnapshotProvider = () => null;
   let sameDayDouyinProvider = () => [];
   let driftHookCallback = null;
+  let moodShiftCallback = null;
   const statsEngine = createStatsEngine({ runtimeDb, getCircadianStatus, now });
 
   function onSlowCoreChanged(reason = '') {
@@ -367,16 +368,21 @@ export function createWorldEndManager({
 
     let statsRes = null;
     let feedbackRes = null;
+    let moodShift = null;
     if (!isGroup && isOwner) {
       lastOwnerMsgAtMs = Math.max(lastOwnerMsgAtMs, tsMs);
       statsRes = statsEngine.observeOwnerMessage({ text: cleanText, ts: tsMs, channelForm: platform || 'qq' });
       feedbackRes = promptRouter.observeTrajectoryReply({ text: cleanText, ts: tsMs });
+      moodShift = statsEngine.detectMoodShiftSignals(cleanText, { nowMs: tsMs });
+      if (moodShift?.shifted && typeof moodShiftCallback === 'function') {
+        try { moodShiftCallback({ ...moodShift, text: cleanText, tsMs }); } catch {}
+      }
     }
     if (counter.total === 1 || counter.total % 20 === 0) {
       pushAuditLog(isGroup ? '群聊' : '私聊', `累计观测 ${counter.total} 条${isGroup ? '群聊' : '主人私聊'}样本`, '');
       saveNow();
     }
-    return { observed: true, bucket: bucketKey, stats: statsRes, feedback: feedbackRes };
+    return { observed: true, bucket: bucketKey, stats: statsRes, feedback: feedbackRes, moodShift };
   }
 
   function observeCompanionReply({ isOwnerPrivate = false, text = '', ts = now() } = {}) {
@@ -953,10 +959,16 @@ export function createWorldEndManager({
     setDriftHookCallback(fn) {
       if (typeof fn === 'function') driftHookCallback = fn;
     },
+    setMoodShiftCallback(fn) {
+      if (typeof fn === 'function') moodShiftCallback = fn;
+    },
     cadence: {
       exportUsers: () => statsEngine.exportCadenceUsers(),
       saveUsers: (u) => statsEngine.saveCadenceUsers(u),
     },
+    matchEmotionDecoders: (txt) => statsEngine.matchEmotionDecoders(txt),
+    detectMoodShiftSignals: (txt, opts) => statsEngine.detectMoodShiftSignals(txt, opts),
+    getRecentMoodShiftRecord: (maxAgeMs, ts) => statsEngine.getRecentMoodShiftRecord(maxAgeMs, ts),
     maintenanceScheduler,
     // 供深度单测直访内部纯子引擎
     _internals: { runtimeDb, statsEngine, funnel, promptRouter, anchorDistiller, rollingAndDrift },

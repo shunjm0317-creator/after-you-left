@@ -18,7 +18,8 @@ const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu;
 
 const PROBE_GUARDED_RE = /^(?:[?？]+|算了|随便|哦+|嗯+|行吧?|没事|好吧|是吗|那你不找我|不找我|懒得说|随你)[。.!！?？~～]*$/;
 const PROBE_COMPARE_RE = /(?:以前(?:都|还)?会|现在(?:都)?不|那你不|你是不是不|嫌我|烦我了|不想理我)/;
-const VULNERABLE_RE = /(?:好累|心累|烦死了|委屈|难过|难受|想哭|崩溃|抱抱|不想动|好难受|压力好大|睡不着|失眠|唉|呜呜|头疼|不舒服)/;
+const VULNERABLE_RE = /(?:好累|心累|乏力|烦死了|委屈|难过|难受|想哭|崩溃|抱抱|不想动|好难受|压力好大|睡不着|失眠|唉|呜呜|头疼|不舒服|麻了|撑不住)/;
+const POSITIVE_SURGE_RE = /(?:太开心|好开心|超开心|开心死|太爽了|好爽|绝了|中奖|太棒了|终于搞定|成功了|赢了|哈哈哈哈|嘿嘿嘿|好耶|幸福|太好了|圆满|出片|excited|so\s*happy|awesome|yay|嬉しい|楽しすぎ|最高|やった)/i;
 const DEEP_CONNECTOR_RE = /(?:其实|但是|因为|所以|觉得|不过|主要是|问题在于|我觉得|说实话|反思|复盘|规划|方案)/;
 const DEFAULT_PET_NAME_CANDIDATES = ['老婆', '宝宝', '宝贝', '亲爱的', '小猫', '乖宝', '媳妇', '妈妈', '姐姐', '乖乖'];
 const PET_NAME_VERB_PREFIX_RE = /^(?:叫|喊|称呼?|管)/;
@@ -769,6 +770,68 @@ export function createStatsEngine({
     return hits.sort((a, b) => b.score - a.score);
   }
 
+  let lastMoodShiftRecord = { tsMs: 0, polarity: 'neutral', reasons: [] };
+
+  /**
+   * 0-Token 双向情绪突变检测（负面/骤冷/称呼消失 + 正向突然开心/亢奋 + L2 私人微表情解码器）
+   * 供私聊入站异步补拉 X 推文与 Hook #12 多维情绪融合共享。
+   */
+  function detectMoodShiftSignals(text = '', { nowMs = now() } = {}) {
+    const compact = cleanStr(text, 400);
+    if (!compact || compact.startsWith('/')) {
+      return { shifted: false, polarity: 'neutral', score: 0, reasons: [], matchedDecoders: [] };
+    }
+    const matchedDecoders = matchEmotionDecoders(compact);
+    const circ = getCircadianStatus?.(nowMs) || null;
+    const vitals = getVitalSignsSnapshot({ circadian: circ, nowMs });
+    const fast = vitals?.fastSnapshot || {};
+    const regime = classifyTurnRegime(compact, {
+      slowP75: fast.slowP75 || 18,
+      bioSleepPressureS: Number(circ?.aiSleepPressureS) || 0,
+      compiledSignals,
+      compiledDecoders,
+    });
+
+    const negReasons = [];
+    const posReasons = [];
+
+    if (VULNERABLE_RE.test(compact) || regime === 'R2_EMOTIONAL_VULNERABLE') negReasons.push('情绪低落/疲惫表述');
+    if (regime === 'R4_PROBE_GUARDED') negReasons.push('语气突然戒备试探');
+    if (fast.acuteState === 'ACUTE_TERSE_DROP') negReasons.push('回复字数急性骤冷');
+    if (fast.absenceAlert) negReasons.push(fast.absenceDetail || '高频亲昵称呼突然消失');
+
+    for (const hit of matchedDecoders) {
+      const ms = String(hit?.decoder?.moodState || '');
+      if (['tired_drained', 'hurt_sad', 'angry_irritated', 'anxious_stressed', 'guarded_probing'].includes(ms)) {
+        negReasons.push(`微表情(${hit.decoder.moodLabel})`);
+      } else if (['happy_excited', 'warm_affectionate', 'proud_excited'].includes(ms)) {
+        posReasons.push(`微表情(${hit.decoder.moodLabel})`);
+      }
+    }
+
+    if (POSITIVE_SURGE_RE.test(compact)) posReasons.push('突然开心/兴奋表述');
+    if (fast.acuteState === 'ACUTE_VERBOSE_BURST' && negReasons.length === 0 && posReasons.length > 0) {
+      posReasons.push('突然话多分享欲爆发');
+    }
+
+    if (negReasons.length > 0) {
+      const res = { shifted: true, polarity: 'negative', score: Math.min(1, 0.65 + negReasons.length * 0.12), reasons: [...new Set(negReasons)].slice(0, 3), matchedDecoders };
+      lastMoodShiftRecord = { tsMs: nowMs, polarity: 'negative', reasons: res.reasons };
+      return res;
+    }
+    if (posReasons.length > 0) {
+      const res = { shifted: true, polarity: 'positive', score: Math.min(1, 0.62 + posReasons.length * 0.12), reasons: [...new Set(posReasons)].slice(0, 3), matchedDecoders };
+      lastMoodShiftRecord = { tsMs: nowMs, polarity: 'positive', reasons: res.reasons };
+      return res;
+    }
+    return { shifted: false, polarity: 'neutral', score: 0, reasons: [], matchedDecoders };
+  }
+
+  function getRecentMoodShiftRecord(maxAgeMs = 45 * 60_000, nowMs = now()) {
+    if (!lastMoodShiftRecord.tsMs || (nowMs - lastMoodShiftRecord.tsMs) > maxAgeMs) return null;
+    return { ...lastMoodShiftRecord };
+  }
+
   return {
     observeOwnerMessage,
     observeCompanionReply,
@@ -781,6 +844,8 @@ export function createStatsEngine({
     setCompiledSignals,
     setCompiledDecoders,
     matchEmotionDecoders,
+    detectMoodShiftSignals,
+    getRecentMoodShiftRecord,
     classifyTurnRegime: (txt, opts = {}) => classifyTurnRegime(txt, { ...opts, compiledSignals, compiledDecoders }),
   };
 }

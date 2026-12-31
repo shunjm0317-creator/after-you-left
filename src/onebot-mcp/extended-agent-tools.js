@@ -737,4 +737,27 @@ server.tool(
   },
 );
 
+server.tool(
+  'qq_check_owner_x',
+  '【仅主人私聊·默认不要调用】只读翻看主人 X (Twitter) 最近几条公开推文。平时你的眼前通常已有最近推文缓存，普通闲聊严禁没事去刷、绝不要当成定时打卡任务；仅在以下两种极少情况顺手看一眼：① 他明确提到刚发了推文且眼前缓存里还没有这条新的；② 你强烈察觉他情绪突然大起大落却毫无头绪。若返回的是最近缓存说明暂无更新，直接自然聊即可。',
+  {
+    limit: z.number().int().min(1).max(5).optional().describe('查看条数（1~5，默认 4）'),
+    token: z.string().optional().describe('当前会话令牌'),
+  },
+  async ({ limit = 4, token = '' } = {}) => {
+    try {
+      const tok = String(token || '').trim();
+      const data = await agentApi('/api/perception/agent/x-check', {
+        method: 'POST',
+        ...(tok ? { headers: { 'x-agent-token': tok } } : {}),
+        body: JSON.stringify({ limit }),
+        timeoutMs: 32000,
+      });
+      return { content: [{ type: 'text', text: serializeModelData(data) }] };
+    } catch (error) {
+      return { content: [{ type: 'text', text: `查看主人 X 推文失败：${error?.message ?? error}` }], isError: true };
+    }
+  },
+);
+
 }

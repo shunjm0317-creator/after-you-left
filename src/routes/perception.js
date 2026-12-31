@@ -10,6 +10,7 @@
  * - POST /api/perception/mobile/event       (独立 X-Perception-Token 鉴权 + 30次/分限流，非法严格 401)
  */
 import {
+  formatRelativeAgoZh,
   generatePerceptionToken,
   normalizePerceptionConfig,
 } from '../perception/index.js';
@@ -41,6 +42,49 @@ export function createPerceptionRoutes(ctx) {
       const body = await readBody({ maxBytes: 128_000 });
       const res = mobileHandler.handleMobileEvent(body || {}, { suppliedToken });
       sendJson(res, res.status || (res.ok ? 200 : 400));
+      return true;
+    }
+
+    // 1.5) 主人私聊专属只读工具 qq_check_owner_x：仅校验主人会话 Agent Token（群聊严格 403 Fail-Closed）
+    //      绝不向模型暴露冷却秒数或额度数字，防止模型产生“定时打卡”强迫症。
+    if (req.method === 'POST' && p === '/api/perception/agent/x-check') {
+      const agentTok = String(req.headers['x-agent-token'] || '').trim();
+      const ownerOk = agentTok && typeof ctx.isOwnerAgentToken === 'function'
+        ? ctx.isOwnerAgentToken(agentTok)
+        : false;
+      if (!ownerOk) {
+        sendJson({ ok: false, error: '该只读工具仅限主人私聊会话可用' }, 403);
+        return true;
+      }
+      if (!xConnector?.requestOnDemandPoll) {
+        sendJson({ ok: false, error: 'X 个人动态连接器尚未初始化' }, 503);
+        return true;
+      }
+      const body = await readBody();
+      const limit = Math.max(1, Math.min(5, Number(body?.limit) || 4));
+      const res = await xConnector.requestOnDemandPoll({
+        reason: 'agent_tool',
+        allowWait: true,
+        limit,
+        maxAgeHours: 72,
+      });
+      const nowMs = Date.now();
+      const posts = Array.isArray(res?.posts)
+        ? res.posts.slice(0, limit).map((tw) => ({
+            ago: formatRelativeAgoZh(tw.createdAtMs, nowMs),
+            text: String(tw.text || '').trim().slice(0, 180),
+          }))
+        : [];
+      sendJson({
+        ok: Boolean(res?.ok),
+        source: res?.polled ? 'fresh' : 'recent_cache',
+        note: !res?.ok
+          ? (res?.error || 'X 个人动态未开启或暂不可用')
+          : (res.polled
+            ? '已同步最新公开推文'
+            : (posts.length ? '已返回最近看过的推文缓存（若无新动态直接自然聊即可，不必反复翻查）' : '近期暂无公开推文')),
+        posts,
+      }, res?.ok ? 200 : 400);
       return true;
     }
 

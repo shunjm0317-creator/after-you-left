@@ -88,6 +88,7 @@ export function buildZoneCCompanionScene({
   candidateEvent = null,
   claimedThought = null,
   dailyScheduleSlot = null,
+  liveMoodHint = '',
   sessionKey = '',
 } = {}) {
   const lastChat = Math.max(Number(driveState?.last_user_chat_at_ms) || 0, Number(driveState?.last_ai_reply_at_ms) || 0);
@@ -106,6 +107,9 @@ export function buildZoneCCompanionScene({
 
   if (dailyScheduleSlot?.summary) {
     lines.push(`${String(dailyScheduleSlot.summary).slice(0, 140)}。`);
+  }
+  if (liveMoodHint) {
+    lines.push(`近况情绪参考：${String(liveMoodHint).slice(0, 110)}（自然顺着心意聊即可，切勿报监控数字）。`);
   }
 
   if (claimedThought?.title) {

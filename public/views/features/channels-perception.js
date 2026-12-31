@@ -199,20 +199,56 @@
       }
     }
 
+    function fmtCountdown(targetMs) {
+      const t = Number(targetMs) || 0;
+      if (!t) return '—';
+      const sec = Math.max(0, Math.ceil((t - Date.now()) / 1000));
+      if (sec <= 0) return '即将执行';
+      if (sec < 60) return `${sec}s 后`;
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return s > 0 ? `${m}m ${s}s 后` : `${m}m 后`;
+    }
+
     function renderXAndDouyinPanel(cfg, snap) {
       const soc = cfg?.socialWatch || {};
       const ss = snap?.socialWatch || {};
       const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v ?? ''); };
+      const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
 
       setChk('xPercEnabled', soc.xEnabled);
       setVal('xPercHandle', soc.xHandle || '');
       setVal('xPercFeedUrl', soc.xFeedUrl || '');
       setVal('xPercProxyUrl', soc.xProxyUrl || '');
-      setVal('xPercPollMin', soc.xPollIntervalMin ?? 20);
+      setVal('xPercPollMin', soc.xPollIntervalMin ?? 60);
+      setVal('xPercOnDemandMin', soc.xOnDemandCooldownMin ?? 20);
       setVal('xPercThreshold', soc.xMoodThreshold ?? 0.65);
       setVal('xPercDailyCap', soc.xDailyCap ?? 3);
       setChk('xPercCardAttach', soc.xCardAttach !== false);
+
+      const recentPosts = Array.isArray(ss.xRecentPosts) ? ss.xRecentPosts : [];
+      setTxt('xLiveLastPoll', ss.xLastPollAtMs ? fmtAgo(ss.xLastPollAtMs) : '暂无');
+      setTxt('xLiveNextPoll', soc.xEnabled ? fmtCountdown(ss.xNextScheduledPollAtMs) : '未启用');
+      const cdSec = Number(ss.xOnDemandCooldownRemainingSec) || 0;
+      setTxt('xLiveCooldown', cdSec > 0 ? `冷却剩 ${Math.ceil(cdSec / 60)}m（复用缓存）` : '已就绪（按需可拉）');
+      setTxt('xLiveCacheCount', `${recentPosts.length} 条`);
+
+      const previewBox = document.getElementById('xRecentTweetsPreview');
+      if (previewBox) {
+        if (!recentPosts.length) {
+          previewBox.innerHTML = '<div class="meta">暂无近 72h 已入库推文，点下方「立即拉取一次」同步最新动态。</div>';
+        } else {
+          previewBox.innerHTML = recentPosts.slice(0, 5).map((tw) => {
+            const when = fmtAgo(tw.createdAtMs);
+            const tag = tw.snrCluster === 'vulnerable' ? '<span class="pill y">情绪敏感</span>' : '';
+            return `<div class="pc-source-item"><div class="pc-source-meta">`
+              + `<div class="pc-source-title"><span>${safeEsc(String(tw.text || '').slice(0, 120))}</span>${tag}</div>`
+              + `<div class="pc-source-sub">发布于 ${safeEsc(when)} · 已进入猫猫私聊常驻视野</div>`
+              + `</div></div>`;
+          }).join('');
+        }
+      }
 
       const xPill = document.getElementById('xPercStatusPill');
       if (xPill) {
@@ -418,7 +454,8 @@
             xHandle: String(document.getElementById('xPercHandle')?.value || '').trim().replace(/^@+/, ''),
             xFeedUrl: String(document.getElementById('xPercFeedUrl')?.value || '').trim(),
             xProxyUrl: String(document.getElementById('xPercProxyUrl')?.value || '').trim(),
-            xPollIntervalMin: Number(document.getElementById('xPercPollMin')?.value) || 20,
+            xPollIntervalMin: Number(document.getElementById('xPercPollMin')?.value) || 60,
+            xOnDemandCooldownMin: Number(document.getElementById('xPercOnDemandMin')?.value) || 20,
             xMoodThreshold: Number(document.getElementById('xPercThreshold')?.value) || 0.65,
             xDailyCap: Number(document.getElementById('xPercDailyCap')?.value ?? 3),
             xCardAttach: Boolean(document.getElementById('xPercCardAttach')?.checked),

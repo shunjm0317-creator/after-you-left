@@ -1080,6 +1080,7 @@ export async function assembleCoreMessaging(ctx) {
   // 延迟端口代理：彻底切断 WakePromptAndScheduler -> AutonomyV3 构造期依赖
   const autonomyPortProxy = {
     buildNotebookContextLine: (...a) => services.optional('autonomy')?.buildNotebookContextLine?.(...a) || '',
+    buildLiveWorldBriefLine: (o) => services.optional('perception.hub')?.buildLiveWorldBrief?.(o)?.text || '',
     getCompatOwnerStatus: (...a) => services.optional('autonomy')?.getCompatOwnerStatus?.(...a) || null,
     buildProactivePromptContext: (...a) => services.optional('autonomy')?.buildProactivePromptContext?.(...a) || { zoneC: '' },
     listAlarms: (...a) => services.optional('autonomy')?.listAlarms?.(...a) || [],

@@ -22,6 +22,8 @@ export const TRANSIENT_SLOTS = Object.freeze({
   ROLLOVER_HANDOFF_CARD: 'rollover:handoffCard',
   SCENE_HOOK_GROUP: 'autonomy:sceneHookGroup',
   SLEEP_BUST: 'autonomy:sleepBust',
+  SCENE_SOCIAL_HOOK: 'perception:sceneSocialHook',
+  SCENE_DRIFT_HOOK: 'perception:sceneDriftHook',
 });
 
 const DEFAULT_SLOT_POLICY = Object.freeze({
@@ -33,6 +35,8 @@ const DEFAULT_SLOT_POLICY = Object.freeze({
   [TRANSIENT_SLOTS.ROLLOVER_HANDOFF_CARD]: { ttlMs: 1_800_000, leaseMs: 60_000 },
   [TRANSIENT_SLOTS.SCENE_HOOK_GROUP]: { ttlMs: 180_000, leaseMs: 45_000 },
   [TRANSIENT_SLOTS.SLEEP_BUST]: { ttlMs: 180_000, leaseMs: 45_000 },
+  [TRANSIENT_SLOTS.SCENE_SOCIAL_HOOK]: { ttlMs: 240_000, leaseMs: 45_000 },
+  [TRANSIENT_SLOTS.SCENE_DRIFT_HOOK]: { ttlMs: 240_000, leaseMs: 45_000 },
 });
 
 export function createTransientSlotStore({ nowFn = () => Date.now() } = {}) {

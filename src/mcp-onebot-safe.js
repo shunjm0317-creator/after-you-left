@@ -375,7 +375,7 @@ function isPrivateBiliDouyinToolAllowedForSelfEnv(name) {
 }
 
 function isOwnerProactiveToolAllowedForSelfEnv(name) {
-  if (name !== 'qq_owner_proactive_control' && name !== 'qq_memory_remember') return true;
+  if (name !== 'qq_owner_proactive_control' && name !== 'qq_memory_remember' && name !== 'qq_check_owner_x') return true;
   const hasAnyOwner = Boolean(RAW_OWNER_QQ_FOR_MCP || RAW_OWNER_WX_FOR_MCP || String(cfg.wechat?.ownerWechatId ?? '').trim());
   if (!hasAnyOwner) return false;
   if (!RAW_SELF_KEY_ENV) return true;
@@ -428,6 +428,7 @@ const GROUP_FORBIDDEN_TOOLS = new Set([
   'qq_get_group_history',
   'qq_remote_task',
   'qq_memory_remember',
+  'qq_check_owner_x',
 ]);
 
 const GROUP_READONLY_WRITE_TEXT_TOOLS = new Set([
@@ -534,6 +535,7 @@ const CLIENT_LS_SLIM_TOOL_DESCRIPTIONS = Object.freeze({
   qq_schedule_adjust: '【仅主人私聊】新增/修改/删除生活日程事件（其余空白时间默认在家）。',
   qq_wardrobe_wear: '【仅主人私聊】从 6 标签文字衣柜换装并锁定此刻穿着（或 clear=true 留白）。',
   qq_owner_proactive_control: '主人私聊专用：管理主动搭话、休眠与三档催促闹钟。',
+  qq_check_owner_x: '【仅主人私聊·默认不调】仅当他直问刚发的推文或情绪骤变毫无头绪时，只读翻看最近 X 公开推文（绝不定时打卡）。',
   bili_read_video: '解析 B 站视频（BV/av/bilibili.com/b23.tv/bili2233.cn）标题、UP主、字幕、热评与 3×3 九宫格画面或封面。',
   bili_search_videos: '按关键词搜索 B 站视频列表。',
   music_listen: '解析网易云/QQ音乐歌曲信息、歌词、热评及试听音频 filePath（供 read_file 原生收听）。',
@@ -691,6 +693,10 @@ function detectDefaultQzoneActive(c = cfg) {
   return c?.qzone?.enabled === true;
 }
 
+function detectDefaultXPersonalActive(c = cfg) {
+  return c?.perception?.socialWatch?.xEnabled === true && Boolean(String(c?.perception?.socialWatch?.xHandle || '').trim());
+}
+
 const BOOT_DOUYIN_ACTIVE = detectDefaultDouyinActive(cfg);
 const BOOT_BILI_AUTH_ACTIVE = detectDefaultBiliAuthActive(cfg);
 const BOOT_NCM_ACTIVE = detectDefaultNcmActive(cfg);
@@ -698,6 +704,7 @@ const BOOT_REMOTE_TASK_ACTIVE = detectDefaultRemoteTaskActive(cfg);
 const BOOT_GROUP_ADMIN_ACTIVE = detectDefaultGroupAdminActive();
 const BOOT_QZONE_ACTIVE = detectDefaultQzoneActive(cfg);
 const BOOT_COMPOSER_ACTIVE = detectDefaultComposerActive();
+const BOOT_X_PERSONAL_ACTIVE = detectDefaultXPersonalActive(cfg);
 
 export function resolveMcpToolRegistrationPolicy(name, {
   selfKey = SELF_KEY,
@@ -716,6 +723,7 @@ export function resolveMcpToolRegistrationPolicy(name, {
   groupAdminActive = BOOT_GROUP_ADMIN_ACTIVE,
   qzoneActive = BOOT_QZONE_ACTIVE,
   composerActive = BOOT_COMPOSER_ACTIVE,
+  xPersonalActive = BOOT_X_PERSONAL_ACTIVE,
 } = {}) {
   const normSelf = canonicalKey(selfKey) || String(selfKey || '').trim().toLowerCase();
   const normProfile = String(mcpProfile || '').trim().toLowerCase();
@@ -749,6 +757,9 @@ export function resolveMcpToolRegistrationPolicy(name, {
   }
   if (name === 'qq_compose_music' && !composerActive) {
     return { allowed: false, reason: 'composerPhysicalOff', profile: effectiveProfile };
+  }
+  if (name === 'qq_check_owner_x' && !xPersonalActive) {
+    return { allowed: false, reason: 'xPersonalPhysicalOff', profile: effectiveProfile };
   }
 
   if ((isGroupSelf || forceGroupProfile) && effectiveProfile !== 'full') {

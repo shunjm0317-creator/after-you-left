@@ -23,6 +23,7 @@ export const AGENT_ALLOWED_PREFIXES = Object.freeze([
   '/api/music/agent/',
   '/api/remote-task/agent/',
   '/api/group-admin/agent/',
+  '/api/perception/agent/',
 ]);
 
 const CLOSED_AGENT_MEDIA_PATHS = new Set([

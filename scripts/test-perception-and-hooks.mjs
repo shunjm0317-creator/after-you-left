@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
+  buildLiveWorldBrief,
   canRouteSourceToSceneWatch,
   createMobileWebhookHandler,
   createPerceptionHub,
@@ -23,15 +24,24 @@ import {
   renderSocialPostCard,
   resolveMobileCrossChannel,
 } from '../src/perception/index.js';
-import { detectSceneWatchFromOwnerMessage, evaluateSceneWatchActivity } from '../src/scene-watch-hooks.js';
+import {
+  buildPrivateSceneHookPrompt,
+  detectSceneWatchFromOwnerMessage,
+  evaluateSceneWatchActivity,
+} from '../src/scene-watch-hooks.js';
 import { createWorldEndManager, normalizeWorldEndConfig } from '../src/world-end/index.js';
 import {
   createXPersonalConnector,
+  evaluateSocialPostEmotion,
   ingestXArchiveSource,
   parseJsonFeedPosts,
   parseXArchiveContent,
   parseXSyndicationHtml,
 } from '../src/world-end/connectors/x-personal.js';
+import { createPerceptionRoutes } from '../src/routes/perception.js';
+import { AGENT_ALLOWED_PREFIXES } from '../src/http/auth-and-policy-guard.js';
+import { createTransientSlotStore } from '../src/domain/conversation/transient-slot-store.js';
+import { createExpectationWatch } from '../src/autonomy/expectation-watch.js';
 import { createDouyinPersonalConnector } from '../src/world-end/connectors/douyin-personal.js';
 import { findChromeBrowserBinary, isAllowedXUrl } from '../src/world-end/connectors/x-cdp.js';
 import { createConfigAndTokenGuard } from '../src/bridge/config-and-token-guard.js';
@@ -703,6 +713,404 @@ test('12. P0 回归：重启后 loadConfig() 必须完整恢复 config.json 中�
     assert.equal(loaded.perception.socialWatch.douyinPersonalEnabled, true);
     assert.equal(guard.hasKnownTokenFragment(fakeToken), true, 'iPhone Token 应自动纳入日志脱敏护栏');
   } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('13. 短情绪推文「唉 好乏力」不再漏杀、双向正负情绪分流、L2 私人微表情接入与 SQLite 持久去重', async () => {
+  // 1) 短句「唉 好乏力」(5字) 无副模型时也必须命中负面情绪，不再因 <16 字漏杀
+  const evNeg = await evaluateSocialPostEmotion({ text: '唉 好乏力' });
+  assert.equal(evNeg.careWorthy, true);
+  assert.equal(evNeg.polarity, 'negative');
+  assert.ok(evNeg.intensity >= 0.75);
+
+  // 2) 正向开心推文应返回 positive 极性
+  const evPos = await evaluateSocialPostEmotion({ text: '终于搞定啦太开心了哈哈哈哈' });
+  assert.equal(evPos.careWorthy, true);
+  assert.equal(evPos.polarity, 'positive');
+
+  // 3) 命中已蒸馏 L2 私人微表情解码器（即使不含通用词表词）
+  const evDec = await evaluateSocialPostEmotion({ text: '今天又在发呆看天花板' }, {
+    matchEmotionDecoders: (txt) => (txt.includes('看天花板') ? [{ decoder: { moodState: 'tired_drained', moodLabel: '放空耗竭' }, score: 2 }] : []),
+  });
+  assert.equal(evDec.careWorthy, true);
+  assert.equal(evDec.polarity, 'negative');
+
+  // 4) SQLite 持久去重：重启重建连接器后，同一条 3h 内推文绝不重复触发 Hook #11
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'perc-xpersist-'));
+  const weMgr = createWorldEndManager({ getConfig: () => normalizeWorldEndConfig({ enabled: true }) });
+  try {
+    weMgr.sources.registerSyncHandler('x_live', ({ sourceRow, inlineTweets, nowMs }) => ingestXArchiveSource({
+      runtimeDb: weMgr._internals.runtimeDb,
+      sourceRow,
+      inlineTweets,
+      nowMs,
+    }));
+    const pCfg = normalizePerceptionConfig({ socialWatch: { xEnabled: true, xHandle: 'demo_owner', xCardAttach: false } });
+    const hub = createPerceptionHub({ ROOT: tmpDir, getConfig: () => pCfg });
+    let wakeCount = 0;
+    const ownerState = { lastIncomingAt: 0 };
+    const hooks = createSceneSocialHooksController({
+      ROOT: tmpDir,
+      perceptionHub: hub,
+      getConfig: () => pCfg,
+      getOwnerKey: () => 'qq:private:10001',
+      getSocialV2State: () => ownerState,
+      wakeOwnerSession: async () => { wakeCount += 1; },
+      preferHeadlessCard: false,
+    });
+    const tNow = Date.now();
+    const post = { id: 'persist_999', text: '唉 好乏力', createdAtMs: tNow - 10 * 60_000 };
+
+    const conn1 = createXPersonalConnector({ getConfig: () => pCfg, worldEndManager: weMgr, perceptionHub: hub, sceneSocialHooks: hooks, now: () => tNow });
+    const r1 = await conn1.pollOnce({ inlinePosts: [post] });
+    assert.equal(r1.ok, true);
+    assert.equal(r1.hooked, 1);
+    assert.equal(wakeCount, 1);
+    conn1.stop();
+
+    // 模拟桥接重启：全新连接器实例 + 全新 hub/hooks 实例，读取同一份 SQLite
+    const hub2 = createPerceptionHub({ ROOT: tmpDir, getConfig: () => pCfg });
+    const hooks2 = createSceneSocialHooksController({
+      ROOT: tmpDir,
+      perceptionHub: hub2,
+      getConfig: () => pCfg,
+      getOwnerKey: () => 'qq:private:10001',
+      getSocialV2State: () => ({ lastIncomingAt: 0 }),
+      wakeOwnerSession: async () => { wakeCount += 1; },
+      preferHeadlessCard: false,
+    });
+    const conn2 = createXPersonalConnector({ getConfig: () => pCfg, worldEndManager: weMgr, perceptionHub: hub2, sceneSocialHooks: hooks2, now: () => tNow + 60_000 });
+    const r2 = await conn2.pollOnce({ inlinePosts: [post] });
+    assert.equal(r2.ok, true);
+    assert.equal(r2.hooked, 0, '重启后已评估过的推文必须走 SQLite 持久去重，不得二次轰炸');
+    assert.equal(wakeCount, 1);
+    conn2.stop();
+  } finally {
+    weMgr.stopAutoDistillTimer();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('14. 60m 默认定时 + 20m 按需冷却 + 拉取重置定时 + qq_check_owner_x 群聊 403 隔离且零冷却数字泄露', async () => {
+  const defCfg = normalizePerceptionConfig({});
+  assert.equal(defCfg.socialWatch.xPollIntervalMin, 60);
+  assert.equal(defCfg.socialWatch.xOnDemandCooldownMin, 20);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'perc-xondemand-'));
+  const weMgr = createWorldEndManager({ getConfig: () => normalizeWorldEndConfig({ enabled: true }) });
+  try {
+    weMgr.sources.registerSyncHandler('x_live', ({ sourceRow, inlineTweets, nowMs }) => ingestXArchiveSource({
+      runtimeDb: weMgr._internals.runtimeDb,
+      sourceRow,
+      inlineTweets,
+      nowMs,
+    }));
+    const pCfg = normalizePerceptionConfig({ socialWatch: { xEnabled: true, xHandle: 'demo_owner', xPollIntervalMin: 60, xOnDemandCooldownMin: 20 } });
+    const hub = createPerceptionHub({ ROOT: tmpDir, getConfig: () => pCfg });
+    let clockMs = Date.UTC(2027, 0, 1, 0, 0, 0);
+    let cdpCalls = 0;
+
+    const xConn = createXPersonalConnector({
+      getConfig: () => pCfg,
+      worldEndManager: weMgr,
+      perceptionHub: hub,
+      xChromeCdp: {
+        getStatus: async () => ({ running: false, hasSavedProfile: true }),
+        fetchProfileTimeline: async () => {
+          cdpCalls += 1;
+          return {
+            ok: true,
+            posts: [{ id: `p_${cdpCalls}`, text: `测试推文第 ${cdpCalls} 条`, createdAtMs: clockMs - 60_000 }],
+          };
+        },
+      },
+      now: () => clockMs,
+    });
+    hub.setXConnectorProvider(() => xConn);
+
+    // 首次按需拉取 -> 真拉 + 设 60m 下次定时
+    const od1 = await xConn.requestOnDemandPoll({ reason: 'mood_shift:negative', allowWait: true, nowMs: clockMs });
+    assert.equal(od1.ok, true);
+    assert.equal(od1.polled, true);
+    assert.equal(cdpCalls, 1);
+    const firstNextAt = xConn.getScheduleStatus(clockMs).nextScheduledPollAtMs;
+    assert.equal(firstNextAt, clockMs + 60 * 60_000);
+
+    // 10 分钟后（仍在 20m 冷却内）-> 0 网络请求直接秒返本地 SQLite 缓存
+    clockMs += 10 * 60_000;
+    const od2 = await xConn.requestOnDemandPoll({ reason: 'agent_tool', allowWait: true, nowMs: clockMs });
+    assert.equal(od2.ok, true);
+    assert.equal(od2.polled, false);
+    assert.equal(od2.fromCache, true);
+    assert.equal(cdpCalls, 1);
+    assert.equal(od2.posts.length, 1);
+
+    // 再过 11 分钟（累计 21m >= 20m）-> 再次拉取并重置 60m 定时器！
+    clockMs += 11 * 60_000;
+    const od3 = await xConn.requestOnDemandPoll({ reason: 'agent_tool', allowWait: true, nowMs: clockMs });
+    assert.equal(od3.ok, true);
+    assert.equal(od3.polled, true);
+    assert.equal(cdpCalls, 2);
+    assert.equal(xConn.getScheduleStatus(clockMs).nextScheduledPollAtMs, clockMs + 60 * 60_000, '按需拉取后必须重置 60m 定时器');
+
+    // 验证 /api/perception/agent/x-check 已入 L6 代理白名单，且非主人 403、主人 200、返回体绝不含冷却数字防打卡
+    assert.ok(AGENT_ALLOWED_PREFIXES.includes('/api/perception/agent/'), 'L6 白名单必须放行 /api/perception/agent/');
+    const handler = createPerceptionRoutes({
+      xPersonalConnector: xConn,
+      perceptionHub: hub,
+      cfg: { perception: pCfg },
+      isOwnerAgentToken: (t) => t === 'owner-tok-123',
+    });
+    const callRoute = async (headers) => {
+      let out = null;
+      let status = 0;
+      await handler(
+        { method: 'POST', headers },
+        {},
+        new URL('http://127.0.0.1:3120/api/perception/agent/x-check'),
+        { readBody: async () => ({ limit: 3 }), sendJson: (d, st = 200) => { out = d; status = st; } },
+      );
+      return { status, out };
+    };
+    const groupDenied = await callRoute({ 'x-agent-token': 'group-tok-999' });
+    assert.equal(groupDenied.status, 403, '群聊/非主人 Token 必须严格 403 Fail-Closed');
+
+    const ownerOk = await callRoute({ 'x-agent-token': 'owner-tok-123' });
+    assert.equal(ownerOk.status, 200);
+    assert.equal(ownerOk.out.ok, true);
+    assert.ok(ownerOk.out.posts.length >= 1);
+    const jsonTxt = JSON.stringify(ownerOk.out);
+    assert.equal(/cooldown|冷却|20分钟|剩余.*秒/.test(jsonTxt), false, '工具返回严禁向模型暴露冷却或配额数字');
+    xConn.stop();
+  } finally {
+    weMgr.stopAutoDistillTimer();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('15. 全维常驻拼图 buildLiveWorldBrief（X 缓存+PC黑名单+iPhone+网易云）与正负双向情绪突变检测', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'perc-brief-'));
+  const weMgr = createWorldEndManager({ getConfig: () => normalizeWorldEndConfig({ enabled: true }) });
+  try {
+    weMgr.sources.registerSyncHandler('x_live', ({ sourceRow, inlineTweets, nowMs }) => ingestXArchiveSource({
+      runtimeDb: weMgr._internals.runtimeDb,
+      sourceRow,
+      inlineTweets,
+      nowMs,
+    }));
+    const pCfg = normalizePerceptionConfig({
+      pc: { enabled: true, privacyBlacklist: { enabled: true, blockBankingAndPayment: true } },
+      mobile: { enabled: true, token: generatePerceptionToken() },
+      socialWatch: { xEnabled: true, xHandle: 'demo_owner' },
+    });
+    const t0 = Date.UTC(2027, 0, 1, 2, 0, 0);
+    const hub = createPerceptionHub({
+      ROOT: tmpDir,
+      getConfig: () => pCfg,
+      getNcmTogether: () => ({ getStatus: () => ({ currentTrack: { name: '夜曲', artist: '周杰伦' } }) }),
+      now: () => t0,
+    });
+    const xConn = createXPersonalConnector({ getConfig: () => pCfg, worldEndManager: weMgr, perceptionHub: hub, now: () => t0 });
+    hub.setXConnectorProvider(() => xConn);
+    hub.setWorldEndProvider(() => weMgr);
+
+    await xConn.pollOnce({ inlinePosts: [{ id: 'b1', text: '唉 好乏力', createdAtMs: t0 - 20 * 60_000 }] });
+    hub.pcWatcher.handleForegroundSample({ process: 'Code', title: 'app.js', fullscreen: false, idleSec: 5, isLocked: false }, t0);
+    hub.ingestMobileStateUpdate({ eventType: 'app_open', appName: '小红书', category: 'video' }, t0);
+
+    const brief1 = hub.buildLiveWorldBrief({ mode: 'ambient', nowMs: t0 });
+    assert.equal(brief1.hasContent, true);
+    assert.ok(brief1.text.includes('唉 好乏力'), '常驻拼图必须包含近 72h X 推文');
+    assert.ok(brief1.text.includes('写代码'), '常驻拼图应包含 PC 柔化大类');
+    assert.ok(brief1.text.includes('小红书'), '常驻拼图应包含 iPhone 当前活跃 App');
+    assert.ok(brief1.text.includes('夜曲'), '常驻拼图应包含网易云当前曲目');
+    assert.equal(brief1.activeDistressSignal.active, true, '近 3h 低落推文应产出情绪优先信号');
+    assert.equal(/20分钟|冷却|配额/.test(brief1.text), false, '常驻拼图绝不暴露冷却或配额诱导词');
+
+    // 命中隐私黑名单时 PC 描述必须自动闭眼消失
+    hub.pcWatcher.handleForegroundSample({ process: 'msedge', title: '支付宝 - 收银台', fullscreen: false, idleSec: 1, isLocked: false }, t0 + 1000);
+    const brief2 = hub.buildLiveWorldBrief({ mode: 'ambient', nowMs: t0 + 1000 });
+    assert.equal(brief2.pcLine, '');
+    assert.equal(brief2.text.includes('支付宝'), false);
+
+    // 验证双向情绪突变检测（负面低落 + 正向开心）
+    const negShift = weMgr.detectMoodShiftSignals('唉 好乏力 不想动了', { nowMs: t0 });
+    assert.equal(negShift.shifted, true);
+    assert.equal(negShift.polarity, 'negative');
+    const posShift = weMgr.detectMoodShiftSignals('终于搞定啦太开心了哈哈哈哈', { nowMs: t0 + 1000 });
+    assert.equal(posShift.shifted, true);
+    assert.equal(posShift.polarity, 'positive');
+    xConn.stop();
+  } finally {
+    weMgr.stopAutoDistillTimer();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('16. 两套钩子合龙防打架：共享门卫/15m 防双发冷却、独立 transientSlots、情绪优先软化与 iPhone 停留防抖', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'perc-arb-'));
+  try {
+    const t0 = Date.UTC(2027, 0, 1, 4, 0, 0);
+    const pCfg = normalizePerceptionConfig({
+      pc: { enabled: true },
+      mobile: { enabled: true, token: generatePerceptionToken() },
+      socialWatch: { xEnabled: true, xHandle: 'demo_owner', xCardAttach: false, crossSignalEnabled: true },
+    });
+    const hub = createPerceptionHub({ ROOT: tmpDir, getConfig: () => pCfg, now: () => t0 });
+    const slots = createTransientSlotStore({ nowFn: () => t0 });
+
+    // 1) 挂接模拟 autonomy（开急停或忙碌租约时 Hook #11 必须被拦截！）
+    let killSwitch = 1;
+    hub.setAutonomyProvider(() => ({
+      getConfigRecord: () => ({ config: { enabled: true, paused: false } }),
+      repo: {
+        getDriveState: () => ({ kill_switch: killSwitch, is_sleeping: 0 }),
+        listActiveLeases: () => [],
+      },
+    }));
+    const ownerState = { lastIncomingAt: 0 };
+    const woke = [];
+    const hooks = createSceneSocialHooksController({
+      ROOT: tmpDir,
+      perceptionHub: hub,
+      transientSlots: slots,
+      getConfig: () => pCfg,
+      getOwnerKey: () => 'qq:private:10001',
+      getSocialV2State: () => ownerState,
+      wakeOwnerSession: async (_k, r) => { woke.push(r); },
+      preferHeadlessCard: false,
+      now: () => t0,
+    });
+    const blockedByKill = await hooks.triggerSocialPostMood({
+      platform: 'x', postId: 'k1', text: '好累啊', publishedAtMs: t0 - 60_000, intensity: 0.9, nowMs: t0,
+    });
+    assert.equal(blockedByKill.ok, false);
+    assert.equal(blockedByKill.reason, 'kill_switch', '急停开启时 Hook #11 必须遵守统一门卫');
+
+    // 关闭急停后正常触发，写入独立 SCENE_SOCIAL_HOOK 租约槽并激活 15m 跨钩子冷却
+    killSwitch = 0;
+    const okFire = await hooks.triggerSocialPostMood({
+      platform: 'x', postId: 'k2', text: '好累啊', publishedAtMs: t0 - 60_000, intensity: 0.9, nowMs: t0,
+    });
+    assert.equal(okFire.ok, true);
+    assert.ok(slots.peek('qq:private:10001', slots.SLOTS.SCENE_SOCIAL_HOOK, t0));
+    assert.equal(hub.getCrossHookCooldownStatus(t0 + 60_000).cooling, true, '触发后必须进入跨钩子防双发冷却');
+
+    // 冷却期内 Hook #13 必须被防双发拦截，不会连环双发
+    const blockedH13 = await hooks.triggerDriftOrTodoCare({
+      report: { reportId: 'r1', liveShiftHint: '最近偏安静' },
+      nowMs: t0 + 60_000,
+    });
+    assert.equal(blockedH13.ok, false);
+    assert.equal(blockedH13.reason, 'cross_hook_cooldown');
+
+    // 2) 情绪优先软化 Prompt 验证
+    const softPrompt = buildPrivateSceneHookPrompt({
+      hook: { kind: 'custom', scene: '' },
+      causeSummary: '热聊到一半 10 分钟未回复',
+      observedDetail: '留意到他电脑上停在浏览器',
+      softenToCare: true,
+      distressSummary: '他半小时前在 X 发了透着低落的推文：「唉 好乏力」',
+      key: 'qq:private:10001',
+    });
+    assert.ok(softPrompt.includes('情绪优先关怀'));
+    assert.ok(softPrompt.includes('切勿机械地按“你怎么不回消息”去审问'));
+
+    // 3) iPhone 在电脑锁屏/离席时走与电脑等标的停留防抖（1m 不抓、满 5m 才抓，且不写「桌宠看到」）
+    const mockNotebook = [];
+    const mockRepo = {
+      getKv: () => null,
+      setKv: () => {},
+      deleteKv: () => {},
+      getQuotaRow: () => ({ sent_count: 0, inflight_count: 0, cooldown_until_ms: 0, platform_cooldown_until_ms: 0 }),
+      recordLaneSent: () => {},
+      upsertNotebookEntry: (e) => { const row = { entry_id: `nb_${mockNotebook.length + 1}`, ...e }; mockNotebook.push(row); return row; },
+      listNotebookEntries: () => mockNotebook,
+      advanceNotebookOnOwnerReply: () => [],
+      updateNotebookStatus: () => null,
+    };
+    const ew = createExpectationWatch({ repo: mockRepo });
+    ew.onAiPrivateReplySent({ isProactive: false, lastUserChatAtMs: t0 - 30_000, cfg: { sceneExpectation: { midChatWindowMin: 3 } }, nowMs: t0 });
+    const baseCfg = { enabled: true, paused: false, lanes: { scene_expectation: { enabled: true, dailyCap: 8, cooldownMin: 30 } }, sceneExpectation: { mode: 'full', midChatGraceMin: 6, distractDwellMin: 5 } };
+    const lockedPc = { process: 'LockApp', title: '', isLocked: true, idleSec: 600, updatedAt: t0 + 8 * 60_000, source: 'perception_hub' };
+
+    // 仅打开手机抖音 1 分钟 -> 必须被停留防抖放行
+    const tickShort = await ew.evaluateDesktopTick({
+      nowMs: t0 + 8 * 60_000,
+      cfg: baseCfg,
+      driveState: { last_user_chat_at_ms: t0 - 30_000 },
+      fgInfo: lockedPc,
+      mobileSnap: { enabled: true, online: true, activeApp: '抖音', category: 'video', activeAppSinceMs: t0 + 7 * 60_000, lastEventAtMs: t0 + 8 * 60_000 },
+    });
+    assert.equal(tickShort.action, 'none', 'iPhone 打开仅 1 分钟不得误抓');
+
+    // 手机持续刷抖音满 6 分钟 -> 精准唤醒，且文案为「留意到他在手机上」而非「桌宠看到」
+    const tickDwell = await ew.evaluateDesktopTick({
+      nowMs: t0 + 13 * 60_000,
+      cfg: baseCfg,
+      driveState: { last_user_chat_at_ms: t0 - 30_000 },
+      fgInfo: { ...lockedPc, updatedAt: t0 + 13 * 60_000 },
+      mobileSnap: { enabled: true, online: true, activeApp: '抖音', category: 'video', activeAppSinceMs: t0 + 7 * 60_000, lastEventAtMs: t0 + 13 * 60_000 },
+    });
+    assert.equal(tickDwell.action, 'wake_private');
+    assert.ok(tickDwell.observedDetail.includes('留意到他在手机上'));
+    assert.equal(tickDwell.observedDetail.includes('桌宠看到'), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('17. 写代码高频切窗降噪不误报 + Hook #12 跨 >=2 独立维度桶共振才触发', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'perc-denoise-'));
+  const weMgr = createWorldEndManager({ getConfig: () => normalizeWorldEndConfig({ enabled: true }) });
+  try {
+    const pCfg = normalizePerceptionConfig({ pc: { enabled: true }, socialWatch: { crossSignalEnabled: true } });
+    let t = Date.UTC(2027, 0, 1, 6, 0, 0);
+    const hub = createPerceptionHub({ ROOT: tmpDir, getConfig: () => pCfg, now: () => t });
+    hub.setWorldEndProvider(() => weMgr);
+
+    // 1) 连续 10 次在 IDE (Code) <-> 浏览器 (chrome) <-> 文档 (notion) 之间高频切换 -> 纯开发流绝不误报 restless_switching！
+    const devSeq = [
+      { process: 'Code', title: 'app.js' },
+      { process: 'chrome', title: 'MDN Docs' },
+      { process: 'windowsterminal', title: 'PowerShell' },
+      { process: 'notion', title: '设计文档' },
+    ];
+    for (let i = 0; i < 10; i += 1) {
+      t += 15_000;
+      const cur = devSeq[i % devSeq.length];
+      hub.pcWatcher.handleForegroundSample({ ...cur, fullscreen: false, idleSec: 1, isLocked: false }, t);
+    }
+    const sigsDev = hub.pcWatcher.evaluateBehaviorSignals(t);
+    assert.equal(sigsDev.some((s) => s.kind === 'restless_switching'), false, '纯开发/办公/浏览器切窗绝不能误报心神不宁');
+
+    // 2) 加入娱乐/社交高频乱切 -> 命中 pc_behavior 单一维度（仍不足 2 维不误触发）
+    const mixSeq = [
+      { process: 'chrome', title: '哔哩哔哩' },
+      { process: 'WeChat', title: '微信' },
+      { process: 'chrome', title: '抖音' },
+      { process: 'QQ', title: 'QQ' },
+      { process: 'cloudmusic', title: '网易云音乐' },
+      { process: 'chrome', title: '小红书' },
+      { process: 'WeChat', title: '微信' },
+    ];
+    for (const cur of mixSeq) {
+      t += 20_000;
+      hub.pcWatcher.handleForegroundSample({ ...cur, fullscreen: false, idleSec: 1, isLocked: false }, t);
+    }
+    const csOneDim = hub.evaluateCrossSignalMood(t);
+    assert.equal(csOneDim.triggered, false, '仅单一 PC 维度不应触发 Hook #12');
+    assert.deepEqual(csOneDim.buckets, ['pc_behavior']);
+
+    // 3) 叠加第 2 独立维度（私聊突发低落情绪）-> 跨 2 独立维度共振命中！
+    weMgr.detectMoodShiftSignals('唉 好乏力 撑不住了', { nowMs: t });
+    const csTwoDim = hub.evaluateCrossSignalMood(t + 1000);
+    assert.equal(csTwoDim.triggered, true);
+    assert.ok(csTwoDim.buckets.includes('pc_behavior'));
+    assert.ok(csTwoDim.buckets.includes('chat_realtime'));
+  } finally {
+    weMgr.stopAutoDistillTimer();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

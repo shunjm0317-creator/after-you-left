@@ -371,18 +371,21 @@ export function createMobileWebhookHandler({
       recordedSec,
     }, nowMs) || null;
 
-    // 跨端晚安破功与失联联动（精确通道映射：说去刷抖音则抖音豁免，说晚安则全娱乐精准破功）
+    // 跨端晚安破功与失联联动：
+    // - 显式晚安破功（含抖音/游戏/社交/听歌）立刻触发；
+    // - 未报备失联 / 工作偏离带上 fromMobileAppOpen=true，交由 expectation-watch 60s 心跳按与电脑等标的停留防抖核验（避免 1 秒误点抓包）。
     let crossChannelResult = null;
     const mappedChannel = appName ? resolveMobileCrossChannel(appName, category) : 'mobile';
     if (cfg.crossChannelSleepBust !== false && eventType === 'app_open' && appName) {
-      const isDistractApp = category === 'video' || category === 'game' || category === 'social';
-      if (isDistractApp) {
+      const isDistractOrMediaApp = category === 'video' || category === 'game' || category === 'social' || category === 'music';
+      if (isDistractOrMediaApp) {
         try {
           crossChannelResult = onCrossChannelActivity({
             channel: mappedChannel,
             actionText: `在 iPhone 上打开了「${appName}」`,
             appName,
             category,
+            fromMobileAppOpen: true,
             nowMs,
           });
         } catch (err) {

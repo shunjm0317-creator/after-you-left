@@ -192,6 +192,7 @@ export function assembleDomainPlugins(ctx) {
   const sceneSocialHooks = createSceneSocialHooksController({
     ROOT,
     perceptionHub,
+    transientSlots,
     getConfig: () => normalizePerceptionConfig(cfg.perception),
     getOwnerKey: () => (cfg.ownerQQ ? `qq:private:${String(cfg.ownerQQ).trim()}` : ''),
     getSocialV2State: wakeAndRoleHelpers.getSocialV2State,
@@ -250,6 +251,12 @@ export function assembleDomainPlugins(ctx) {
   douyinPersonalConnector.start();
   lifecycle.register('douyin-personal', () => douyinPersonalConnector.stop(), { priority: 14 });
 
+  // 延迟绑定全维拼图与统一门卫提供者到 perceptionHub（零 DI 膨胀、零循环依赖）
+  perceptionHub.setXConnectorProvider(() => xPersonalConnector);
+  perceptionHub.setDouyinConnectorProvider(() => douyinPersonalConnector);
+  perceptionHub.setWorldEndProvider(() => companionAndSlow.worldEndManager);
+  perceptionHub.setAutonomyProvider(() => services.optional('autonomy'));
+
   // 反向挂载全局感知与外部源同步处理器到 World-End v3.0
   if (companionAndSlow.worldEndManager) {
     const weMgr = companionAndSlow.worldEndManager;
@@ -258,6 +265,13 @@ export function assembleDomainPlugins(ctx) {
     weMgr.setSameDayDouyinProvider?.((ts) => douyinPersonalConnector.getRecentSameDayLikes?.(ts) || []);
     weMgr.setDriftHookCallback?.(({ report }) => {
       void sceneSocialHooks.triggerDriftOrTodoCare({ report }).catch(() => {});
+    });
+    weMgr.setMoodShiftCallback?.(({ polarity }) => {
+      // 私聊检测到正/负双向情绪大幅起伏 -> 20m 冷却外静默异步补拉一次最新推文（零阻塞首气泡，并重置 1h 定时）
+      void xPersonalConnector.requestOnDemandPoll({
+        reason: `mood_shift:${polarity || 'shift'}`,
+        allowWait: false,
+      }).catch(() => {});
     });
     const xSyncFn = ({ sourceRow, inlineTweets, nowMs }) => ingestXArchiveSource({
       runtimeDb: sqliteMemory?.runtimeDb || weMgr._internals?.runtimeDb,

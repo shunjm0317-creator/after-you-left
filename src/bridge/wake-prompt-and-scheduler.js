@@ -885,12 +885,13 @@ export function createWakePromptAndScheduler(deps) {
     const skipStaticProactiveScene = isOwnerPrivTurn && reason === 'proactiveCheck';
     const petL0Line = isOwnerPrivTurn ? (getPetScreen()?.buildL0PromptLine?.() || '') : '';
     const isSceneHookWake = reason === 'sleep_bust' || reason === 'scene_hook_private' || reason === 'scene_hook_social' || reason === 'scene_hook_drift';
-    const notebookLine = (isOwnerPrivTurn && !isSceneHookWake) ? (autonomyV3?.buildNotebookContextLine?.() || '') : '';
+    const notebookLine = isOwnerPrivTurn ? (autonomyV3?.buildNotebookContextLine?.() || '') : '';
+    const liveWorldLine = isOwnerPrivTurn ? (autonomyV3?.buildLiveWorldBriefLine?.({ mode: isSceneHookWake ? 'hook' : 'ambient' }) || '') : '';
     const worldEndLine = (weDual && (weDual.slowCoreChanged || !useDiet)) ? weDual.slowCoreText : '';
     if (weDual && dietMeta && typeof dietMeta === 'object') {
       dietMeta.worldEndCoreVersion = weDual.slowCoreVersion;
     }
-    const companionLine = (petL0Line || notebookLine || worldEndLine) ? `${[petL0Line, notebookLine, worldEndLine].filter(Boolean).join('\n')}\n\n` : '';
+    const companionLine = (petL0Line || notebookLine || liveWorldLine || worldEndLine) ? `${[petL0Line, notebookLine, liveWorldLine, worldEndLine].filter(Boolean).join('\n')}\n\n` : '';
     // 新生活日程与 6 标签文字衣柜：严格仅在主人私聊注入，群聊零注入！
     const scheduleText = (isOwnerPrivTurn && !skipStaticProactiveScene)
       ? (afterYouLife?.buildOwnerPrivatePromptInjection?.(Date.now(), { includeNaiTags: Boolean(intentSniff.needsImageGen) }) || '')
@@ -1041,20 +1042,17 @@ export function createWakePromptAndScheduler(deps) {
       const bust = slotBust?.payload || st._pendingSleepBust || null;
       st._pendingSleepBust = null;
       resultPrompt = `${effBase}${buildPrivateSceneHookPrompt({
-        hook: bust?.hook || { kind: 'sleep', scene: '准备睡觉' },
-        elapsedMin: bust?.elapsedMin || bust?.sleptAgoMin || 1,
-        actionText: bust?.actionText || '还在外面活跃',
-        causeSummary: bust?.causeSummary || '',
-        observedDetail: bust?.observedDetail || '',
-        screenshotPath: bust?.screenshotPath || '',
-        screenshotMode: bust?.screenshotMode || 'optional',
-        isWorkSpotCheck: Boolean(bust?.isWorkSpotCheck),
-        seq: st.lastUnreadSeq || 0,
-        key,
-        groupFirstSent: Boolean(bust?.groupFirstSent),
+        hook: bust?.hook || { kind: 'sleep', scene: '准备睡觉' }, elapsedMin: bust?.elapsedMin || bust?.sleptAgoMin || 1,
+        actionText: bust?.actionText || '还在外面活跃', causeSummary: bust?.causeSummary || '', observedDetail: bust?.observedDetail || '',
+        screenshotPath: bust?.screenshotPath || '', screenshotMode: bust?.screenshotMode || 'optional', isWorkSpotCheck: Boolean(bust?.isWorkSpotCheck),
+        seq: st.lastUnreadSeq || 0, key, groupFirstSent: Boolean(bust?.groupFirstSent),
+        softenToCare: Boolean(bust?.softenToCare), distressSummary: bust?.distressSummary || '',
       })}`;
     } else if (reason === 'scene_hook_social' || reason === 'scene_hook_drift') {
-      const sh = reason === 'scene_hook_drift' ? st._pendingSceneDriftHook : st._pendingSceneSocialHook;
+      const slotName = reason === 'scene_hook_drift' ? transientSlots?.SLOTS?.SCENE_DRIFT_HOOK : transientSlots?.SLOTS?.SCENE_SOCIAL_HOOK;
+      const slotSh = slotName ? transientSlots.claim(key, slotName, `wake:${reason}`) : null;
+      if (slotSh) transientSlots.ack(key, slotName, slotSh.leaseToken);
+      const sh = slotSh?.payload || (reason === 'scene_hook_drift' ? st._pendingSceneDriftHook : st._pendingSceneSocialHook);
       st._pendingSceneSocialHook = null; st._pendingSceneDriftHook = null;
       resultPrompt = `${effBase}${sh?.promptBody || `【唤醒】${key}\n原因：${reason}`}`;
     } else if (reason === 'poke') {

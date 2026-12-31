@@ -403,6 +403,8 @@ export function buildPrivateSceneHookPrompt({
   key = '',
   groupFirstSent = false,
   isWorkSpotCheck = false,
+  softenToCare = false,
+  distressSummary = '',
 } = {}) {
   const scene = String(hook?.scene || '').trim();
   const isSleep = hook?.kind === 'sleep';
@@ -416,11 +418,26 @@ export function buildPrivateSceneHookPrompt({
   const obsLine = observedDetail || actionText || '检测到他有新的活动动向';
   const groupNote = groupFirstSent ? '\n- 补充：刚刚已在群聊里见过他现身，现在处于你们俩的私聊里。' : '';
   const spotNote = isWorkSpotCheck ? '\n- 说明：目前观察到他确实在工作窗口，并非偏离承诺。' : '';
+  const careNote = (softenToCare && distressSummary)
+    ? `\n- 重要情绪线索（优先于普通未回查岗）：${distressSummary}`
+    : '';
   let shotLine = '';
   if (screenshotPath) {
     shotLine = screenshotMode === 'recommended'
       ? `\n- 当前桌面画面文件：${screenshotPath}（窗口标题不足以分辨聊天对象或具体内容，建议先调用 read_file 查看画面细节后再作判断）。`
       : `\n- 当前桌面画面文件：${screenshotPath}（可选参考：若想确认具体画面可自行调用 read_file 查看，不想看也可直接略过）。`;
+  }
+
+  if (softenToCare && distressSummary) {
+    return `【场景观察 · 情绪优先关怀】${key}
+客观时间线：
+- 前因：${causeLine}
+- 刚刚的动向：${obsLine}${careNote}${groupNote}${shotLine}
+
+处理方式（情绪关怀优先于查岗，按你自身人设自然拿捏）：
+1. 他此刻一直没回消息很可能是因为真的疲惫、低落或心里堵着事，而不是故意敷衍你；切勿机械地按“你怎么不回消息”去审问或质问。
+2. 结合上方的情绪线索（若是公开 X 推文可坦荡提起；若是多端柔化氛围则绝不报监控数字），用你本色口吻轻柔随口关心一句即可。
+3. 若决定发消息，按平时私聊风格自然发送（用 <cat-reply seq="${seq}">回复</cat-reply> 或 qq_send_message(throughSeq=${seq})，工具收尾后仅输出「。」）；若觉得此刻安静陪着更好，输出 <cat-silent seq="${seq}"/> 即可。`;
   }
 
   return `【场景观察 · 私下留意到的动向】${key}

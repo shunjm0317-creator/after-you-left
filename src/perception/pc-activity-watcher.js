@@ -202,11 +202,15 @@ export function createPcActivityWatcher({
     pruneRing(nowMs);
     const signals = [];
 
-    // 1) restless_switching：15m 内跨类目/应用高频切窗 >=6 次且单窗平均停留 < 2m
+    // 1) restless_switching：写代码降噪！纯开发/办公/浏览器之间正常切窗绝不误报；
+    //    仅 15m 内跨窗 >=6 次、平均停留 <90s 且包含 >=2 次非工作娱乐/社交类切换时才判定心神不宁。
     const win15 = switchRing.filter((x) => (nowMs - x.ts) <= 15 * 60_000);
     if (win15.length >= 6) {
       const avgDwell = win15.reduce((a, b) => a + (b.dwellMs || 0), 0) / win15.length;
-      if (avgDwell < 120_000) {
+      const isWorkFlowCat = (c) => c === 'code' || c === 'work' || c === 'browser';
+      const nonWorkEntries = win15.filter((x) => !isWorkFlowCat(x.category));
+      const distinctCats = new Set(win15.map((x) => x.category)).size;
+      if (avgDwell < 90_000 && nonWorkEntries.length >= 2 && distinctCats >= 2) {
         signals.push({ kind: 'restless_switching', count15m: win15.length, avgDwellSec: Math.round(avgDwell / 1000) });
       }
     }

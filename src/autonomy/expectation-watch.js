@@ -30,6 +30,50 @@ const BROWSER_PROC_RE = /(?:chrome|msedge|edge|firefox|brave|opera|arc|vivaldi)/
 const GAME_RE = /(?:valorant|league\s*of\s*legends|leagueclient|riotclient|tft|jcc|jkc|金铲铲|mumuplayer|mumu|ldplayer|hd-player|bluestacks|yuanshen|genshin|starrail|zenless|naraka|cs2|csgo|dota2|tslgame|pubg|r5apex|apex|overwatch|deltaforce|三角洲|b1-win64|blackmyth|eldenring|cyberpunk|minecraft|javaw|palworld|monsterhunter|gta5|rdr2|honkai|wuthering|鸣潮|client-win64-shipping|-win64-shipping|hearthstone|炉石|wegame|dnf|crossfire|cfhd|nikke|arknights|明日方舟|bluearchive|英雄联盟|瓦罗兰特|无畏契约|原神|崩坏|绝区零|永劫无间)/i;
 const AMBIGUOUS_BROWSER_TITLE_RE = /^(?:google\s*chrome|microsoft\s*edge|firefox|新标签页|new\s*tab|无标题|untitled|\s*)$/i;
 
+function resolveObserverPrefix(fgInfo = null, isMobile = false) {
+  if (isMobile) return '留意到他在手机上';
+  if (fgInfo?.source === 'pet_fallback') return '桌宠看到他';
+  return '留意到他电脑上';
+}
+
+function mapMobileChannelLocal(appName = '', category = '') {
+  const s = String(appName || '').trim();
+  if (/(?:抖音|douyin|tiktok)/i.test(s)) return 'douyin';
+  if (/(?:b站|bilibili|哔哩哔哩)/i.test(s)) return 'bilibili';
+  if (/(?:网易云|cloudmusic)/i.test(s)) return 'ncm';
+  if (/(?:微信|wechat|weixin)/i.test(s)) return 'wechat_window';
+  if (/^(?:qq|qqnt|tim)$/i.test(s)) return 'qq_window';
+  const c = String(category || '').toLowerCase();
+  if (c === 'game') return 'game';
+  if (c === 'video') return 'video';
+  return 'mobile';
+}
+
+function evaluateMobileDistractState(mobileSnap = null, activeAnchor = 0, nowMs = Date.now()) {
+  if (!mobileSnap || !mobileSnap.enabled || !mobileSnap.online || !mobileSnap.activeApp) {
+    return { active: false, distract: false, dwellMin: 0, channel: 'mobile', category: 'other', label: '' };
+  }
+  const cat = String(mobileSnap.category || 'other').toLowerCase();
+  const isDistract = cat === 'video' || cat === 'game' || cat === 'social';
+  if (!isDistract) {
+    return { active: true, distract: false, dwellMin: 0, channel: mapMobileChannelLocal(mobileSnap.activeApp, cat), category: cat, label: mobileSnap.activeApp };
+  }
+  const sinceMs = Number(mobileSnap.activeAppSinceMs || mobileSnap.lastEventAtMs || 0);
+  if (!sinceMs || (nowMs - Number(mobileSnap.lastEventAtMs || sinceMs)) > 30 * 60_000) {
+    return { active: false, distract: false, dwellMin: 0, channel: 'mobile', category: cat, label: '' };
+  }
+  const baseAt = activeAnchor > 0 ? Math.max(sinceMs, activeAnchor) : sinceMs;
+  const dwellMin = Math.max(0, (nowMs - Math.min(nowMs, baseAt)) / 60_000);
+  return {
+    active: true,
+    distract: true,
+    dwellMin,
+    channel: mapMobileChannelLocal(mobileSnap.activeApp, cat),
+    category: cat === 'social' ? 'chat' : cat,
+    label: String(mobileSnap.activeApp).slice(0, 48),
+  };
+}
+
 function matchAnyKeyword(text, keywords = []) {
   const hay = String(text || '').toLowerCase();
   if (!hay) return false;
@@ -436,13 +480,15 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
   }
 
   /**
-   * 60s 心跳桌面核验：覆盖「已报备去工作」偏离查岗 + 「未报备失联」两阶段递进
+   * 60s 心跳桌面 + iPhone 双端统一核验：覆盖「已报备去工作」偏离查岗 + 「未报备失联」两阶段递进
+   * （iPhone 补齐与电脑等标的停留防抖 dwellThresholdMin，电脑锁屏/写代码而人在刷手机也能无缝协同）
    */
   async function evaluateDesktopTick({
     nowMs = Date.now(),
     cfg = {},
     driveState = {},
     fgInfo = null,
+    mobileSnap = null,
     leases = [],
     captureFrame = null,
   } = {}) {
@@ -470,7 +516,15 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
       ? Math.max(0, (nowMs - dropState.anchorAt) / 60_000)
       : 0;
 
-    if (awayRes.away) {
+    const activeAnchor = workLease
+      ? Number(workLease.created_at_ms || workLease.createdAt || nowMs)
+      : (brbLease
+        ? Number(brbLease.created_at_ms || brbLease.createdAt || nowMs)
+        : (dropState.anchorAt || 0));
+    const dwellThresholdMin = Math.max(1, Number(seCfg.distractDwellMin) || 5);
+    const mobileObs = evaluateMobileDistractState(mobileSnap, activeAnchor, nowMs);
+
+    if (awayRes.away && !mobileObs.distract) {
       dropState.distractKey = '';
       dropState.distractSinceMs = 0;
       lastDesktopSummary = {
@@ -490,22 +544,29 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
       return { action: 'none', reason: `away:${awayRes.reason}` };
     }
 
-    const distractHit = isDistractWindow(winClass, seCfg, lastUserAt, nowMs);
-    const activeAnchor = workLease
-      ? Number(workLease.created_at_ms || workLease.createdAt || nowMs)
-      : (brbLease
-        ? Number(brbLease.created_at_ms || brbLease.createdAt || nowMs)
-        : (dropState.anchorAt || 0));
-    const distractDwellMin = updateDistractTimer(winClass, distractHit, fgInfo, activeAnchor, nowMs);
+    const pcDistractHit = awayRes.away ? { distract: false, screenshotMode: 'optional', channel: 'desktop' } : isDistractWindow(winClass, seCfg, lastUserAt, nowMs);
+    const pcDistractDwellMin = awayRes.away ? 0 : updateDistractTimer(winClass, pcDistractHit, fgInfo, activeAnchor, nowMs);
+
+    // 双端融合：当电脑不在娱乐窗（离席/锁屏/挂着工作窗），而 iPhone 持续停留在娱乐/社交 App 时，无缝切换为手机观察对象
+    const useMobileObs = Boolean(mobileObs.distract && (!pcDistractHit.distract || awayRes.away));
+    const distractHit = useMobileObs
+      ? { distract: true, screenshotMode: 'optional', channel: mobileObs.channel }
+      : pcDistractHit;
+    const distractDwellMin = useMobileObs ? mobileObs.dwellMin : pcDistractDwellMin;
+    const effWinClass = useMobileObs
+      ? { category: mobileObs.category, subKind: 'mobile', label: mobileObs.label, ambiguousBrowser: false }
+      : winClass;
+    const obsPrefix = resolveObserverPrefix(fgInfo, useMobileObs);
+    const captureForObs = useMobileObs ? null : captureFrame;
     const ttlMs = getNotebookTtlMs(cfg);
 
     lastDesktopSummary = {
       online: true,
-      away: false,
-      awayReason: '',
-      category: winClass.category,
-      subKind: winClass.subKind,
-      appLabel: winClass.label,
+      away: awayRes.away && !useMobileObs,
+      awayReason: awayRes.away && !useMobileObs ? awayRes.reason : '',
+      category: effWinClass.category,
+      subKind: effWinClass.subKind,
+      appLabel: effWinClass.label,
       idleSec: awayRes.idleSec,
       distractDwellMin: Math.round(distractDwellMin * 10) / 10,
       dropMode: dropState.mode,
@@ -513,8 +574,6 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
       workNoted: dropState.workNotedAt > 0,
       updatedAt: nowMs,
     };
-
-    const dwellThresholdMin = Math.max(1, Number(seCfg.distractDwellMin) || 5);
 
     // ── 分支 1：已报备「去工作」承诺钩子核验
     if (workLease) {
@@ -524,17 +583,17 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
       if (distractHit.distract && distractDwellMin >= dwellThresholdMin) {
         const laneCheck = isSceneLaneAvailable(cfg, nowMs);
         if (!laneCheck.ok) return { action: 'none', reason: `lane_${laneCheck.reason}` };
-        const shotPath = await maybeCaptureFrame(seCfg, captureFrame);
+        const shotPath = await maybeCaptureFrame(seCfg, captureForObs);
         const dwellRounded = Math.max(dwellThresholdMin, Math.round(distractDwellMin));
         const causeSummary = `约 ${elapsedSincePromiseMin} 分钟前他说「${workLease.scene || '去工作'}」`;
-        const observedDetail = `桌宠看到他已在「${winClass.label}」窗口持续停留约 ${dwellRounded} 分钟`;
+        const observedDetail = `${obsPrefix}在「${effWinClass.label}」持续停留约 ${dwellRounded} 分钟`;
         const saved = repo.upsertNotebookEntry({
-          dedupeKey: `work_dev:${leaseId}:${winClass.category}`,
+          dedupeKey: `work_dev:${leaseId}:${effWinClass.category}:${useMobileObs ? 'mob' : 'pc'}`,
           triggerKind: 'work_deviation',
           causeSummary,
           observedChannel: distractHit.channel,
-          observedCategory: winClass.category,
-          observedApp: winClass.label,
+          observedCategory: effWinClass.category,
+          observedApp: effWinClass.label,
           observedDetail,
           dwellMin: dwellRounded,
           idleMin: elapsedSincePromiseMin,
@@ -562,7 +621,7 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
       }
 
       // 可选：老实工作时随机抽查 1 次（默认关闭，前端开关开启后生效）
-      const isWorkingNow = winClass.category === 'work' || winClass.category === 'browser_work';
+      const isWorkingNow = !awayRes.away && (winClass.category === 'work' || winClass.category === 'browser_work');
       const spotDelayMin = Math.max(10, Number(seCfg.workSpotCheckDelayMin) || 25);
       if (isWorkingNow && seCfg.workSpotCheckEnabled === true && dropState.workSpotCheckedLeaseId !== leaseId && elapsedSincePromiseMin >= spotDelayMin) {
         const laneCheck = isSceneLaneAvailable(cfg, nowMs);
@@ -570,7 +629,7 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
         dropState.workSpotCheckedLeaseId = leaseId;
         const shotPath = winClass.ambiguousBrowser ? await maybeCaptureFrame(seCfg, captureFrame) : '';
         const causeSummary = `约 ${elapsedSincePromiseMin} 分钟前他说「${workLease.scene || '去工作'}」`;
-        const observedDetail = `桌宠抽查看到他目前确实在工作窗口「${winClass.label}」`;
+        const observedDetail = `${resolveObserverPrefix(fgInfo, false)}确实停在工作窗口「${winClass.label}」`;
         const saved = repo.upsertNotebookEntry({
           dedupeKey: `work_spot:${leaseId}`,
           triggerKind: 'work_spot_check',
@@ -614,10 +673,10 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
           : JSON.parse(String(brbLease.expected_channels_json || '[]'));
       } catch { exp = []; }
       const expectedSet = new Set(exp.map((x) => String(x || '').toLowerCase()));
-      const channelMatched = expectedSet.has(winClass.category)
+      const channelMatched = expectedSet.has(effWinClass.category)
         || expectedSet.has(distractHit.channel)
-        || (winClass.category === 'video' && (expectedSet.has('douyin') || expectedSet.has('bilibili')))
-        || (winClass.category === 'browser_distract' && (expectedSet.has('douyin') || expectedSet.has('bilibili') || expectedSet.has('video')));
+        || (effWinClass.category === 'video' && (expectedSet.has('douyin') || expectedSet.has('bilibili')))
+        || (effWinClass.category === 'browser_distract' && (expectedSet.has('douyin') || expectedSet.has('bilibili') || expectedSet.has('video')));
 
       // 预期内，或未达持续停留阈值（如切去 QQ 扫一眼几十秒）→ 0-Token 放行，绝不误抓
       if (channelMatched || !distractHit.distract || distractDwellMin < dwellThresholdMin) {
@@ -629,17 +688,17 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
       if (!laneCheck.ok) return { action: 'none', reason: `lane_${laneCheck.reason}` };
       const leaseId = String(brbLease.lease_id || brbLease.id || '');
       const elapsedMin = Math.max(1, Math.round((nowMs - Number(brbLease.created_at_ms || brbLease.createdAt || nowMs)) / 60_000));
-      const shotPath = await maybeCaptureFrame(seCfg, captureFrame);
+      const shotPath = await maybeCaptureFrame(seCfg, captureForObs);
       const dwellRounded = Math.max(dwellThresholdMin, Math.round(distractDwellMin));
       const causeSummary = `约 ${elapsedMin} 分钟前他说「${brbLease.scene || '去放松一会'}」`;
-      const observedDetail = `桌宠看到他在「${winClass.label}」窗口持续停留约 ${dwellRounded} 分钟`;
+      const observedDetail = `${obsPrefix}在「${effWinClass.label}」持续停留约 ${dwellRounded} 分钟`;
       const saved = repo.upsertNotebookEntry({
         dedupeKey: `brb_dev:${leaseId}:${distractHit.channel}`,
         triggerKind: 'brb_deviation',
         causeSummary,
         observedChannel: distractHit.channel,
-        observedCategory: winClass.category,
-        observedApp: winClass.label,
+        observedCategory: effWinClass.category,
+        observedApp: effWinClass.label,
         observedDetail,
         dwellMin: dwellRounded,
         idleMin: elapsedMin,
@@ -682,17 +741,17 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
         const plannedMin = Math.max(5, Math.round((brbTracker.expiresAt - brbTracker.createdAt) / 60_000));
         const totalMin = Math.max(plannedMin, Math.round((nowMs - brbTracker.createdAt) / 60_000));
         const overMin = Math.max(1, Math.round((nowMs - brbTracker.expiresAt) / 60_000));
-        const shotPath = await maybeCaptureFrame(seCfg, captureFrame);
+        const shotPath = await maybeCaptureFrame(seCfg, captureForObs);
         const planTag = brbTracker.durationConfirmed ? `约定了约 ${plannedMin} 分钟` : `默认约 ${plannedMin} 分钟`;
         const causeSummary = `约 ${totalMin} 分钟前他说「${brbTracker.scene}」（${planTag}，已超时约 ${overMin} 分钟仍未回私聊）`;
-        const observedDetail = `桌宠看到他仍在「${winClass.label}」窗口活跃`;
+        const observedDetail = `${obsPrefix}仍在「${effWinClass.label}」活跃`;
         const saved = repo.upsertNotebookEntry({
           dedupeKey: `brb_overtime:${brbTracker.leaseId}`,
           triggerKind: 'brb_overtime',
           causeSummary,
           observedChannel: distractHit.channel,
-          observedCategory: winClass.category,
-          observedApp: winClass.label,
+          observedCategory: effWinClass.category,
+          observedApp: effWinClass.label,
           observedDetail,
           dwellMin: Math.max(1, Math.round(distractDwellMin)),
           idleMin: totalMin,
@@ -739,16 +798,16 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
       const laneCheck = isSceneLaneAvailable(cfg, nowMs);
       if (!laneCheck.ok) return { action: 'none', reason: `lane_${laneCheck.reason}` };
       dropState.escalated = true;
-      const shotPath = await maybeCaptureFrame(seCfg, captureFrame);
+      const shotPath = await maybeCaptureFrame(seCfg, captureForObs);
       const dwellRounded = Math.max(dwellThresholdMin, Math.round(distractDwellMin));
-      const observedDetail = `未回复期间，桌宠看到他在「${winClass.label}」窗口持续停留约 ${dwellRounded} 分钟`;
+      const observedDetail = `未回复期间，${obsPrefix}在「${effWinClass.label}」持续停留约 ${dwellRounded} 分钟`;
       const saved = repo.upsertNotebookEntry({
         dedupeKey: `drop:${dropState.anchorAt}:distract`,
         triggerKind: dropState.mode === 'mid_chat' ? 'mid_chat_distract' : 'proactive_distract',
         causeSummary: modeLabel,
         observedChannel: distractHit.channel,
-        observedCategory: winClass.category,
-        observedApp: winClass.label,
+        observedCategory: effWinClass.category,
+        observedApp: effWinClass.label,
         observedDetail,
         dwellMin: dwellRounded,
         idleMin: Math.round(dropIdleMin),
@@ -776,9 +835,9 @@ export function createExpectationWatch({ repo, onBroadcast = () => {} } = {}) {
     }
 
     // 2b：工作窗口两阶段递进（初查记本子/可选唤醒 → 冷却 → 累计升级唤醒）
-    if (winClass.category === 'work' || winClass.category === 'browser_work') {
+    if (!awayRes.away && (winClass.category === 'work' || winClass.category === 'browser_work')) {
       if (dropState.workNotedAt === 0) {
-        const observedDetail = `未提前报备，桌宠初查看到他在使用工作窗口「${winClass.label}」`;
+        const observedDetail = `未提前报备，${resolveObserverPrefix(fgInfo, false)}初查停在工作窗口「${winClass.label}」`;
         const saved = repo.upsertNotebookEntry({
           dedupeKey: `drop:${dropState.anchorAt}:work`,
           triggerKind: 'unannounced_work_note',

@@ -517,11 +517,12 @@ export function createHeartbeatScheduler({
         }
       }
 
-      // 评估场景期望与桌面查岗（独立 scene_expectation 车道，彻底解耦 Live2D 桌宠依赖）
+      // 评估场景期望与 PC+iPhone 双端核验（独立 scene_expectation 车道，共享跨钩子防双发冷却 + 查岗前情绪优先融合）
       if (targetKey && online && !isOwnerBusy() && getDshReady() && getCurrentMode() === 'reserved2' && !getSocialV2()?.paused) {
         const hub = typeof getPerceptionHub === 'function' ? getPerceptionHub() : null;
         const sw = typeof getPetScreenWatch === 'function' ? getPetScreenWatch() : null;
         const fgInfo = hub?.getForegroundSnapshot?.(nowMs) || sw?.getForegroundStateForExpectation?.(nowMs) || null;
+        const mobileSnap = hub?.getSnapshot?.(nowMs)?.mobile || null;
         const captureFrameFn = hub?.captureDesktopFrame
           ? (ms, opts) => hub.captureDesktopFrame(ms, opts)
           : (sw?.captureFreshFrameForInput ? (ms, opts) => sw.captureFreshFrameForInput(ms, opts) : null);
@@ -531,6 +532,7 @@ export function createHeartbeatScheduler({
           cfg,
           driveState: ds,
           fgInfo,
+          mobileSnap,
           leases: activeLeasesNow,
           captureFrame: captureFrameFn,
         });
@@ -547,6 +549,24 @@ export function createHeartbeatScheduler({
           return { ok: true, silentNoted: true, entry: deskRes.entry };
         }
         if (deskRes?.action === 'wake_private') {
+          const crossCd = hub?.getCrossHookCooldownStatus?.(nowMs);
+          if (crossCd?.cooling) {
+            const ev = repo.appendAudit({
+              eventType: 'lease',
+              lane: 'scene_expectation',
+              reasonCode: 'expectation_cross_hook_suppressed',
+              message: `刚触发过感知钩子 (${crossCd.lastKind || crossCd.lastSource})，本次查岗已转静默留痕防双发`,
+              nowMs,
+            });
+            broadcast('audit_event', ev);
+            return { ok: true, suppressedByCrossHook: true, entry: deskRes.entry };
+          }
+          // 查岗唤醒前：若距上次拉取 X >= 20m，先安静补拉一次并检查全维情绪拼图（情绪优先于普通失联查岗）
+          if (typeof hub?.requestXOnDemandPoll === 'function') {
+            await hub.requestXOnDemandPoll({ reason: 'expectation_precheck', allowWait: true, nowMs }).catch(() => {});
+          }
+          const liveBrief = hub?.buildLiveWorldBrief?.({ mode: 'hook', nowMs }) || null;
+          const distress = liveBrief?.activeDistressSignal?.active ? liveBrief.activeDistressSignal : null;
           const hostSt = getSocialV2State(targetKey);
           if (hostSt) {
             hostSt._pendingSleepBust = {
@@ -558,6 +578,8 @@ export function createHeartbeatScheduler({
               screenshotPath: deskRes.screenshotPath || '',
               screenshotMode: deskRes.screenshotMode || 'optional',
               isWorkSpotCheck: Boolean(deskRes.isWorkSpotCheck),
+              softenToCare: Boolean(distress),
+              distressSummary: distress?.summary || '',
               elapsedMin: deskRes.elapsedMin || 1,
               isSleepBust: false,
               groupFirstSent: false,
@@ -565,18 +587,24 @@ export function createHeartbeatScheduler({
               at: nowMs,
             };
             activeExpectationWakeKey = targetKey;
+            hub?.recordCrossHookFired?.({ source: 'expectation_watch', kind: deskRes.entry?.triggerKind || 'desktop_wake', nowMs });
+            hub?.activateEmotionalGuard?.(undefined, 'expectation_wake', nowMs);
             ensureWakeableV2(hostSt, { key: targetKey });
             void sendWakePromptV2(targetKey, 'scene_hook_private').catch(() => {});
             const ev = repo.appendAudit({
               eventType: 'lease',
               lane: 'scene_expectation',
-              reasonCode: deskRes.isWorkSpotCheck ? 'expectation_work_spot_check' : 'expectation_desktop_wake',
-              message: deskRes.auditMessage || '桌面场景期望核验命中，已唤醒私聊',
+              reasonCode: distress
+                ? 'expectation_softened_to_care'
+                : (deskRes.isWorkSpotCheck ? 'expectation_work_spot_check' : 'expectation_desktop_wake'),
+              message: distress
+                ? `场景期望命中但检测到主人低落线索，已自动软化为情绪优先关怀：${distress.summary.slice(0, 72)}`
+                : (deskRes.auditMessage || '双端场景期望核验命中，已唤醒私聊'),
               nowMs,
             });
             broadcast('audit_event', ev);
             broadcast('heartbeat', getLiveSnapshot(nowMs));
-            return { ok: true, triggered: true, lane: 'scene_expectation', entry: deskRes.entry };
+            return { ok: true, triggered: true, lane: 'scene_expectation', softenedToCare: Boolean(distress), entry: deskRes.entry };
           }
         }
       }
@@ -798,8 +826,8 @@ export function createHeartbeatScheduler({
     return { ok: true, debounced: true, debounceSec: Math.round(debounceMs / 1000), lane: 'ncm_passive' };
   }
 
-  // ── 跨通道活动抓包（支持显式场景钩子 + 未报备失联跨通道撞线 + 期望本子留痕）
-  function reportOwnerCrossChannelActivity({ channel = 'unknown', actionText = '', text = '', groupKey = '', nowMs = Date.now(), isGoodnightText = false, triggerSeparateWake = true } = {}) {
+  // ── 跨通道活动抓包（支持显式场景钩子 + 未报备失联跨通道撞线 + iPhone 停留防抖 + 期望本子留痕）
+  function reportOwnerCrossChannelActivity({ channel = 'unknown', actionText = '', text = '', groupKey = '', nowMs = Date.now(), isGoodnightText = false, fromMobileAppOpen = false, triggerSeparateWake = true } = {}) {
     const cfg = repo.getConfigRecord().config;
     const seCfg = cfg.sceneExpectation || {};
     if (seCfg.mode === 'off') return { ok: true, busted: false, skippedReason: 'scene_expectation_off' };
@@ -808,7 +836,8 @@ export function createHeartbeatScheduler({
     const circRes = getSqliteMemory()?.circadian?.onOwnerActivityObserved?.({ channel, actionText, text, nowMs, isGoodnightText }) || { busted: false };
     let matched = Boolean(evalRes.matched || circRes.busted);
     let dropHit = null;
-    if (!matched && !isGoodnightText) {
+    // iPhone 刚点开 App 的瞬间只立刻拦截「晚安/显式报备破功」；未报备失联交由 60s 心跳按等标停留防抖核验，杜绝 1 秒误点抓包
+    if (!matched && !isGoodnightText && !fromMobileAppOpen) {
       dropHit = expectationWatch.evaluateCrossChannelDrop({ channel, actionText, cfg, nowMs });
       if (dropHit?.matched) matched = true;
       else if (dropHit?.silentNoted) {
@@ -825,6 +854,7 @@ export function createHeartbeatScheduler({
     }
     if (!matched) return { ok: true, busted: false };
 
+    const hub = typeof getPerceptionHub === 'function' ? getPerceptionHub() : null;
     const targetKey = planner.resolveOwnerTargetKey();
     const isSleepBust = Boolean(evalRes.isSleepBust || circRes.busted);
     const elapsedMin = Number(evalRes.elapsedMin || circRes.sleptAgoMin || dropHit?.elapsedMin) || 1;
@@ -858,7 +888,8 @@ export function createHeartbeatScheduler({
     });
     broadcast('audit_event', ev);
 
-    const canWakeNow = triggerSeparateWake && targetKey && getDshReady() && getCurrentMode() === 'reserved2' && !getSocialV2()?.paused;
+    const crossCd = !isSleepBust ? hub?.getCrossHookCooldownStatus?.(nowMs) : null;
+    const canWakeNow = triggerSeparateWake && !crossCd?.cooling && targetKey && getDshReady() && getCurrentMode() === 'reserved2' && !getSocialV2()?.paused;
     const allowGroupFirst = seCfg.groupFirstRemark !== false;
     // 仅在明确说过「晚安/去睡觉」的强反差抓包时允许群里轻点一句，避免非睡眠/日常场景打断正常群聊
     const isGroupScene = Boolean(allowGroupFirst && isSleepBust && groupKey && (channel === 'group' || channel === 'poke'));
@@ -875,6 +906,8 @@ export function createHeartbeatScheduler({
     if (targetKey) {
       const hostSt = getSocialV2State(targetKey);
       if (hostSt) {
+        const liveBrief = !isSleepBust ? (hub?.buildLiveWorldBrief?.({ mode: 'hook', nowMs }) || null) : null;
+        const distress = liveBrief?.activeDistressSignal?.active ? liveBrief.activeDistressSignal : null;
         hostSt._pendingSleepBust = {
           hook,
           channel,
@@ -884,12 +917,15 @@ export function createHeartbeatScheduler({
           sleptAgoMin: elapsedMin,
           elapsedMin,
           isSleepBust,
+          softenToCare: Boolean(distress),
+          distressSummary: distress?.summary || '',
           groupFirstSent: isGroupScene,
           entryId: notebookEntry?.id || '',
           at: nowMs,
         };
         activeExpectationWakeKey = targetKey;
         if (canWakeNow) {
+          hub?.recordCrossHookFired?.({ source: 'cross_channel_hook', kind: isSleepBust ? 'sleep_bust' : 'scene_hook_private', nowMs });
           const firePriv = () => {
             ensureWakeableV2(hostSt, { key: targetKey });
             void sendWakePromptV2(targetKey, isSleepBust ? 'sleep_bust' : 'scene_hook_private').catch(() => {});
@@ -1267,7 +1303,11 @@ export function createHeartbeatScheduler({
     const upcomingSpecialDays = typeof mem?.listUpcomingSpecialDays === 'function' ? mem.listUpcomingSpecialDays({ scope: sessionKey, withinDays: 0, nowMs }) : [];
     const dormantFact = typeof mem?.pickDormantFact === 'function' ? mem.pickDormantFact({ scope: sessionKey, minIdleDays: 7, includeDm: true, nowMs }) : null;
     const dailySlot = getDailyScheduleSlot(nowMs);
-    const compSnap = null;
+    const liveBrief = typeof getPerceptionHub === 'function'
+      ? (getPerceptionHub()?.buildLiveWorldBrief?.({ mode: 'proactive', nowMs }) || null)
+      : null;
+    const compSnap = liveBrief?.hasContent ? liveBrief : null;
+    const liveMoodHint = liveBrief?.activeDistressSignal?.summary || liveBrief?.activePositiveSignal?.summary || '';
     const claimedRow = activeProactiveTurn.outboxId
       ? repo.listOutbox({ includeDone: true, limit: 40, nowMs }).find((r) => r.thought_id === activeProactiveTurn.outboxId)
       : null;
@@ -1290,6 +1330,7 @@ export function createHeartbeatScheduler({
       claimedThought: claimedRow ? rowToOutboxObj(claimedRow) : null,
       recentEvents: safeJson(ds.recent_events_json, []),
       dailyScheduleSlot: dailySlot,
+      liveMoodHint,
       sessionKey,
     });
     return { candidateEvent, zoneC, borbely };

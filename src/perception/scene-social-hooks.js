@@ -22,6 +22,7 @@ function getBeijing4amDayKey(nowMs) {
 export function buildSocialOrDriftWakePrompt({
   triggerKind = 'social_post_mood',
   platform = 'x',
+  polarity = 'negative',
   postText = '',
   cardImagePath = '',
   moodHint = '',
@@ -35,11 +36,16 @@ export function buildSocialOrDriftWakePrompt({
     const platLabel = platform === 'douyin' ? '抖音公开作品' : 'X (Twitter) 公开动态';
     lines.push(`归因等级：A 级（公开明面动态，完全坦荡）。你刚刚顺手刷到主人在 ${platLabel} 发了新内容：「${String(postText || '').slice(0, 140)}」。`);
     if (moodHint) lines.push(`情绪体感参考：${moodHint}`);
+    const isPositive = polarity === 'positive';
     if (cardImagePath) {
       lines.push(`凭证卡片图已就绪：${cardImagePath}`);
-      lines.push('你可以先调用 qq_send_generated_image 把这张干净的动态卡片图直接甩到私聊里，再按你的本色口吻坦荡关心一句（比如“刚刷到你发这个，咋啦？”）；如果觉得此刻不适合发图，也可以直接自然开口关心。');
+      lines.push(isPositive
+        ? '你可以先调用 qq_send_generated_image 把这张干净的动态卡片图直接甩到私聊里，再按你的本色口吻顺着开心的劲儿自然搭话或一起高兴（比如“刚刷到你发这个，看着心情不错呀”）；如果觉得此刻不适合发图，也可以直接自然开口。'
+        : '你可以先调用 qq_send_generated_image 把这张干净的动态卡片图直接甩到私聊里，再按你的本色口吻坦荡关心一句（比如“刚刷到你发这个，咋啦？”）；如果觉得此刻不适合发图，也可以直接自然开口关心。');
     } else {
-      lines.push('请按你的本色口吻坦荡随口关心一句（比如“刚刷到你发动态，怎么啦？”），简短自然不审问。');
+      lines.push(isPositive
+        ? '请按你的本色口吻坦荡随口搭话一句（顺着开心的情绪自然接住），简短自然不夸张。'
+        : '请按你的本色口吻坦荡随口关心一句（比如“刚刷到你发动态，怎么啦？”），简短自然不审问。');
     }
   } else if (triggerKind === 'cross_signal_mood') {
     lines.push('归因等级：B 级（同处一室的生活氛围察觉）。');
@@ -62,6 +68,7 @@ export function buildSocialOrDriftWakePrompt({
 export function createSceneSocialHooksController({
   ROOT,
   perceptionHub = null,
+  transientSlots = null,
   getConfig = () => ({}),
   getOwnerKey = () => '',
   getSocialV2State = () => null,
@@ -76,6 +83,53 @@ export function createSceneSocialHooksController({
   const dailyCounts = new Map(); // `${dayKey}:${kind}` -> count
   const lastFiredAt = new Map(); // kind -> tsMs
   let crossSignalTimer = null;
+
+  /**
+   * 统一自驱门卫与防双发仲裁检查：
+   * 让 Hook #11/#12/#13 与 autonomyV3 共享急停、暂停、显式入睡、硬/软忙碌租约与 15m 跨钩子冷却，彻底消除双发打架。
+   */
+  function checkUnifiedGate(kind, nowMs) {
+    const cd = perceptionHub?.getCrossHookCooldownStatus?.(nowMs);
+    if (cd?.cooling) {
+      return { ok: false, reason: 'cross_hook_cooldown' };
+    }
+    const auto = perceptionHub?.getAutonomy?.() || null;
+    if (auto) {
+      try {
+        const autoCfg = auto.getConfigRecord?.()?.config || null;
+        if (autoCfg && (autoCfg.enabled === false || autoCfg.paused === true)) {
+          return { ok: false, reason: 'autonomy_paused' };
+        }
+        const ds = auto.repo?.getDriveState?.() || null;
+        if (ds && Number(ds.kill_switch) === 1) {
+          return { ok: false, reason: 'kill_switch' };
+        }
+        if (ds && Number(ds.is_sleeping) === 1) {
+          return { ok: false, reason: 'owner_explicit_sleeping' };
+        }
+        const leases = auto.repo?.listActiveLeases?.(nowMs) || [];
+        const blockingLease = leases.find((l) => {
+          if (!l || Number(l.expires_at_ms || l.expiresAt) <= nowMs) return false;
+          const bh = String(l.busy_hint || l.busyHint || '').toLowerCase();
+          return bh === 'hard' || l.kind === 'busy';
+        });
+        if (blockingLease) {
+          return { ok: false, reason: `busy_lease:${blockingLease.kind || 'hard'}` };
+        }
+      } catch {}
+    }
+    if ((kind === 'cross_signal_mood' || kind === 'drift_and_todo_hook') && isOwnerSleepingOrBusy(nowMs)) {
+      return { ok: false, reason: 'owner_sleeping_or_busy' };
+    }
+    return { ok: true };
+  }
+
+  function storePendingHook(ownerKey, st, slotKey, legacyProp, payload, nowMs) {
+    if (transientSlots?.set && transientSlots?.SLOTS?.[slotKey]) {
+      transientSlots.set(ownerKey, transientSlots.SLOTS[slotKey], payload, { nowMs });
+    }
+    if (st) st[legacyProp] = payload;
+  }
 
   function start(intervalMs = 5 * 60_000) {
     stop();
@@ -122,7 +176,7 @@ export function createSceneSocialHooksController({
   }
 
   /**
-   * Hook #11: A 级公开动态情绪共鸣（X 新推文 / 抖音本人新公开作品）
+   * Hook #11: A 级公开动态情绪共鸣（X 新推文 / 抖音本人新公开作品，正负双向情绪分流）
    */
   async function triggerSocialPostMood({
     platform = 'x',
@@ -133,6 +187,7 @@ export function createSceneSocialHooksController({
     publishedAtMs = now(),
     thumbnailUrl = '',
     moodHint = '',
+    polarity = 'negative',
     intensity = 0.75,
     nowMs = now(),
   } = {}) {
@@ -166,12 +221,17 @@ export function createSceneSocialHooksController({
       st._pendingSocialContextNote = {
         triggerKind: 'social_post_mood',
         platform,
+        polarity,
         postText: String(text || '').slice(0, 160),
         moodHint,
         at: nowMs,
       };
       return { ok: true, action: 'deferred_to_hot_chat', dedupeKey };
     }
+
+    // 统一门卫校验（急停 / 暂停 / 显式入睡 / 忙碌租约 / 15m 跨钩子防双发冷却）
+    const uniGate = checkUnifiedGate('social_post_mood', nowMs);
+    if (!uniGate.ok) return { ok: false, reason: uniGate.reason };
 
     // 渲染干净独立卡片图 -> state/media-cache/img_<24hex>.png
     let cardImagePath = '';
@@ -192,24 +252,27 @@ export function createSceneSocialHooksController({
     const promptBody = buildSocialOrDriftWakePrompt({
       triggerKind: 'social_post_mood',
       platform,
+      polarity,
       postText: text,
       cardImagePath,
       moodHint,
       key: ownerKey,
     });
 
-    st._pendingSceneSocialHook = {
+    storePendingHook(ownerKey, st, 'SCENE_SOCIAL_HOOK', '_pendingSceneSocialHook', {
       triggerKind: 'social_post_mood',
       platform,
+      polarity,
       postId,
       cardImagePath,
       promptBody,
       at: nowMs,
-    };
+    }, nowMs);
 
     incCountToday('social_post_mood', nowMs);
-    // 激活 8 分钟桌宠自动吐槽保护锁，防抢戏毁气氛
+    // 激活 8 分钟桌宠自动吐槽保护锁 + 15 分钟跨钩子防双发冷却
     perceptionHub?.activateEmotionalGuard?.(EMOTIONAL_GUARD_DEFAULT_MS, 'hook11_social_post', nowMs);
+    perceptionHub?.recordCrossHookFired?.({ source: 'scene_social_hooks', kind: 'social_post_mood', nowMs });
 
     ensureWakeable(st, { key: ownerKey });
     if (typeof wakeOwnerSession === 'function') {
@@ -217,18 +280,25 @@ export function createSceneSocialHooksController({
         log?.(`[scene-social] Hook #11 唤醒失败: ${e?.message || e}`);
       });
     }
-    return { ok: true, action: 'woke_social_post', cardImagePath, dedupeKey };
+    return { ok: true, action: 'woke_social_post', polarity, cardImagePath, dedupeKey };
   }
 
   /**
-   * Hook #12: B 级多源行为交叉共鸣
+   * Hook #12: 多源跨维度行为与情绪交叉共鸣（跨 >=2 独立维度桶才触发；单一临界线索可按需补拉 X 核验）
    */
   async function evaluateAndTriggerCrossSignal(nowMs = now()) {
     const socCfg = getConfig()?.socialWatch || {};
     if (socCfg.crossSignalEnabled === false) return { ok: false, reason: 'disabled' };
-    if (isOwnerSleepingOrBusy(nowMs)) return { ok: false, reason: 'owner_sleeping_or_busy' };
 
-    const cs = perceptionHub?.evaluateCrossSignalMood?.(nowMs);
+    const uniGate = checkUnifiedGate('cross_signal_mood', nowMs);
+    if (!uniGate.ok) return { ok: false, reason: uniGate.reason };
+
+    let cs = perceptionHub?.evaluateCrossSignalMood?.(nowMs);
+    if (cs && !cs.triggered && cs.factorCount === 1 && socCfg.xEnabled && typeof perceptionHub?.requestXOnDemandPoll === 'function') {
+      // 仅命中 1 个独立维度时，若 X 已过 20m 按需冷却则安静补拉一次核验是否刚发了情绪推文
+      await perceptionHub.requestXOnDemandPoll({ reason: 'hook12_verify', allowWait: true, nowMs }).catch(() => {});
+      cs = perceptionHub?.evaluateCrossSignalMood?.(nowMs);
+    }
     if (!cs || !cs.triggered) return { ok: false, reason: 'not_triggered' };
 
     const gate = canFire('cross_signal_mood', {
@@ -249,22 +319,23 @@ export function createSceneSocialHooksController({
       softContext: cs.softSummary,
       key: ownerKey,
     });
-    st._pendingSceneSocialHook = {
+    storePendingHook(ownerKey, st, 'SCENE_SOCIAL_HOOK', '_pendingSceneSocialHook', {
       triggerKind: 'cross_signal_mood',
       softContext: cs.softSummary,
       promptBody,
       at: nowMs,
-    };
+    }, nowMs);
 
     incCountToday('cross_signal_mood', nowMs);
     perceptionHub?.activateEmotionalGuard?.(EMOTIONAL_GUARD_DEFAULT_MS, 'hook12_cross_signal', nowMs);
+    perceptionHub?.recordCrossHookFired?.({ source: 'scene_social_hooks', kind: 'cross_signal_mood', nowMs });
     ensureWakeable(st, { key: ownerKey });
     if (typeof wakeOwnerSession === 'function') {
       void Promise.resolve(wakeOwnerSession(ownerKey, 'scene_hook_social')).catch((e) => {
         log?.(`[scene-social] Hook #12 唤醒失败: ${e?.message || e}`);
       });
     }
-    return { ok: true, action: 'woke_cross_signal', factors: cs.factors };
+    return { ok: true, action: 'woke_cross_signal', factors: cs.factors, buckets: cs.buckets || [] };
   }
 
   /**
@@ -273,7 +344,9 @@ export function createSceneSocialHooksController({
   async function triggerDriftOrTodoCare({ report = null, todo = null, nowMs = now() } = {}) {
     const socCfg = getConfig()?.socialWatch || {};
     if (socCfg.driftHookEnabled === false) return { ok: false, reason: 'disabled' };
-    if (isOwnerSleepingOrBusy(nowMs)) return { ok: false, reason: 'owner_sleeping_or_busy' };
+
+    const uniGate = checkUnifiedGate('drift_and_todo_hook', nowMs);
+    if (!uniGate.ok) return { ok: false, reason: uniGate.reason };
 
     const gate = canFire('drift_and_todo_hook', {
       cooldownMin: 360,
@@ -291,16 +364,17 @@ export function createSceneSocialHooksController({
       todoTitle: todo?.title || '',
       key: ownerKey,
     });
-    st._pendingSceneDriftHook = {
+    storePendingHook(ownerKey, st, 'SCENE_DRIFT_HOOK', '_pendingSceneDriftHook', {
       triggerKind: 'drift_and_todo_hook',
       reportId: report?.reportId || '',
       todoId: todo?.id || '',
       promptBody,
       at: nowMs,
-    };
+    }, nowMs);
 
     incCountToday('drift_and_todo_hook', nowMs);
     perceptionHub?.activateEmotionalGuard?.(EMOTIONAL_GUARD_DEFAULT_MS, 'hook13_drift_todo', nowMs);
+    perceptionHub?.recordCrossHookFired?.({ source: 'scene_social_hooks', kind: 'drift_and_todo_hook', nowMs });
     ensureWakeable(st, { key: ownerKey });
     if (typeof wakeOwnerSession === 'function') {
       void Promise.resolve(wakeOwnerSession(ownerKey, 'scene_hook_drift')).catch((e) => {
