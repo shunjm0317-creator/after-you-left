@@ -16,7 +16,7 @@ import { SENSITIVE_RE } from './sensitive.js';
 
 // ─────────────────────────────── 1. 猫猫自述一致性记忆 (SelfFacts)
 
-const SELF_SKIP_SENTENCE_RE = /[?？]|(?:吗|呢|吧|么|嘛)[~～!！。.]*$|如果|要是|假如|假设|万一|假装|开玩笑|骗你的|逗你的|逗你玩|今天|现在|这会儿|这会|刚刚|刚才|正在|待会|等会|一会儿|明天|昨天|上次|作为\s*AI|语言模型|系统提示/i;
+const SELF_SKIP_SENTENCE_RE = /[?？]|(?:吗|呢|吧|么|嘛|好不好|不就行了|行了吧|算了吧|好了)[~～!！。.]*$|如果|要是|假如|假设|万一|假装|开玩笑|骗你的|逗你的|逗你玩|关我什么事|把我当成什么人|别光顾着|这就叫|才怪|今天|现在|这会儿|这会|刚刚|刚才|正在|待会|等会|一会儿|明天|昨天|上次|作为\s*AI|语言模型|系统提示/i;
 
 const SELF_FACT_PATTERNS = [
   {
@@ -46,7 +46,7 @@ const SELF_FACT_PATTERNS = [
   },
 ];
 
-const SELF_BAD_OBJECT_RE = /^(?:你|您|他|她|它|主人|大家|群友|谁|什么|啥|哪|这个|那个|这样|那样|自己|本喵|本猫)/;
+const SELF_BAD_OBJECT_RE = /^(?:你|您|他|她|它|主人|大家|群友|谁|什么|啥|哪|这个|那个|这样|那样|这套|那套|这种|那种|这词|那词|这语气|就这|都这样|也会|不就行|自己|本喵|本猫)/;
 const SELF_OPPOSITE_CAT = Object.freeze({
   like: 'dislike',
   dislike: 'like',
@@ -252,6 +252,8 @@ export function parseRelativeDueAt(text = '', nowMs = Date.now()) {
 }
 
 const PROMISE_SKIP_RE = /[?？]|(?:吗|呢|么)$|如果|要是|假如|上次|已经|昨天|前天/;
+const PROMISE_NOISE_RE = /^(?:说好了?|约好了?|拉钩|一言为定|不许反悔|别反悔|就不许反悔|可不许赖账|不许赖账|别赖账|继续听歌|一辈子|乖乖等着)|(?:不许反悔|别反悔|不许赖账|别赖账|一直在一起|永远在一起|放我鸽子|随时来找我)/;
+const BOT_CONCRETE_ACTION_RE = /(?:提醒|叫你|喊你|发给你|给你看|发给|帮你|带你|陪你去|买|写|做|寄|看电影|打游戏|起床|开会|打卡|复习|背单词|提交|验收)/;
 const OWNER_PROMISE_PATTERNS = [
   /(?:记得|别忘了|一定要)?提醒我([^，。！？!?~～\n]{2,28})/,
   /我(?:答应你|保证|发誓|决定|打算|准备)((?:今晚|明天|明早|明晚|后天|周末|这周末|下周)[^，。！？!?~～\n]{2,26})/,
@@ -260,7 +262,7 @@ const OWNER_PROMISE_PATTERNS = [
 ];
 const BOT_PROMISE_PATTERNS = [
   /我(?:答应你|记下了|帮你记着|到时候提醒你|明早叫你|准时叫你)([^，。！？!?~～\n]{2,28})/,
-  /(?:一言为定|说好了|拉钩)[，, ]*([^，。！？!?~～\n]{3,26})/,
+  /(?:一言为定|说好了|拉钩)[，, ]+([^，。！？!?~～\n]{4,26})/,
 ];
 
 /**
@@ -277,9 +279,11 @@ export function extractPromisesFromText(text = '', { isSelf = false, nowMs = Dat
     for (const re of patterns) {
       const m = re.exec(s);
       if (!m) continue;
-      const content = String(m[1] || s).trim().replace(/^[，,：:\s]+|[啦呀呢哦嘛~～\s]+$/g, '');
+      const content = String(m[1] || '').trim().replace(/^[，,：:\s啊哦嗯哼]+|[啦呀呢哦嘛~～\s]+$/g, '');
       if (content.length < 3 || content.length > 60) continue;
+      if (PROMISE_NOISE_RE.test(content) || PROMISE_NOISE_RE.test(s)) continue;
       const dueAt = parseRelativeDueAt(s, nowMs);
+      if (isSelf && !dueAt && (!BOT_CONCRETE_ACTION_RE.test(content) || content.length < 6)) continue;
       out.push({
         actor: isSelf ? 'bot' : 'owner',
         content,

@@ -128,3 +128,19 @@ export const SENSITIVE_RE = new class StructuredSensitiveRegExp extends RegExp {
 
 /** 供需要"原始正则"的调用方使用（例如做替换时）。 */
 export const SENSITIVE_PATTERN = BASE_SENSITIVE_RE;
+
+const MODEL_POLICY_REFUSAL_CN_RE = /(?:抱歉|对不起|很抱歉)[^。！？\n]{0,16}(?:我无法|我不能|无法|不能|不便|不宜)(?:生成|提供|协助|满足|创作|继续|输出|编写)[^。！？\n]{0,28}(?:色情|性描写|性互动|露骨|高度显性|成人|内容政策|安全政策|使用政策|安全准则|不当内容|违规内容)/i;
+const MODEL_POLICY_REFUSAL_HEAD_RE = /^(?:我无法|我不能)(?:生成|提供|创作|输出|协助|满足)[^。！？\n]{0,28}(?:色情|露骨|性描写|性互动|高度显性|违规|安全政策|内容政策)/i;
+const MODEL_POLICY_REFUSAL_EN_RE = /(?:I(?:'m| am)\s+sorry|Sorry),?\s+I\s+(?:cannot|can't|am unable to)\s+(?:generate|provide|create|assist with|fulfill)[^.\n]{0,48}(?:explicit|sexual|sexually|policy|safety|guidelines)/i;
+
+/**
+ * 识别模型触发外围安全过滤后吐出的官方合规拒答模板。
+ * 仅在短文本（<=260 字）命中强合规句式时返回 true，避免误伤正常对话。
+ */
+export function isModelPolicyRefusalText(value) {
+  const s = normalizeSensitiveText(value).trim();
+  if (!s || s.length > 260) return false;
+  return MODEL_POLICY_REFUSAL_CN_RE.test(s)
+    || MODEL_POLICY_REFUSAL_HEAD_RE.test(s)
+    || MODEL_POLICY_REFUSAL_EN_RE.test(s);
+}

@@ -1349,7 +1349,9 @@ export function buildFollowUpEnvelope(userPrompt, { onebotServerName = 'after-yo
   if (guidedWake) {
     return `${SANDBOX_PROMPT_MARKER}\n【ServerName="${safeServer}"，禁读schema/外部SKILL.md，禁接生成视频/写代码，遇猜想证明禁长思考直接吐槽。遵守本轮授权与文字回复约定。】\n\n${text}`;
   }
-  const inlineQuickRef = `【极速铁律：ServerName="${safeServer}"，禁读schema/外部SKILL.md，禁接生成视频/写代码，遇猜想证明禁长思考直接吐槽。无需读工具时优先单轮直出 <cat-reply seq="readThroughSeq" sticker="ID?">句1||句2</cat-reply> 或 <cat-silent seq="readThroughSeq"/> 零工具秒回；若调 qq_send_message / qq_mark_read 收尾则仅回「。」勿重发；看图/动图先调 qq_get_message_images（若返回 [Resource offloaded to file:///...] 临时图片路径，可调内置 read_file 读取该图片路径看图），视频/语音用对应 MCP 工具】`;
+  const inlineQuickRef = (text.includes('【一步极速省流协议】') || text.includes('【零写工具极速安全协议】'))
+    ? `【极速铁律：ServerName="${safeServer}"，禁读schema/外部SKILL.md，禁接生成视频/写代码，遇猜想证明禁长思考直接吐槽；看图先调 qq_get_message_images（返回 [Resource offloaded to file:///...] 时再调 read_file 看图），视频/语音用对应 MCP 工具】`
+    : `【极速铁律：ServerName="${safeServer}"，禁读schema/外部SKILL.md，禁接生成视频/写代码，遇猜想证明禁长思考直接吐槽。无需读工具时优先单轮直出 <cat-reply seq="readThroughSeq" sticker="ID?">句1||句2</cat-reply> 或 <cat-silent seq="readThroughSeq"/> 零工具秒回；若调 qq_send_message / qq_mark_read 收尾则仅回「。」勿重发；看图/动图先调 qq_get_message_images（若返回 [Resource offloaded to file:///...] 临时图片路径，可调内置 read_file 读取该图片路径看图），视频/语音用对应 MCP 工具】`;
   return `${SANDBOX_PROMPT_MARKER}\n${inlineQuickRef}\n\n${text}`;
 }
 

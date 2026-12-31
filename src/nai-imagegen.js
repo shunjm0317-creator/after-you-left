@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { proxyAwareFetch } from './system-proxy.js';
 
 export function resolveNaiConfigPath(dataDir = '') {
   const base = dataDir
@@ -71,23 +72,58 @@ const ALLOWED_SIZES = new Set([
   '1152x896',
 ]);
 
-async function fetchJson(url, options = {}, timeoutMs = 20000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { ...options, signal: controller.signal });
-    const text = await res.text();
-    let payload = {};
-    try { payload = text ? JSON.parse(text) : {}; } catch { payload = { raw: text }; }
-    if (!res.ok) {
-      const err = new Error(payload?.error || payload?.message || text.slice(0, 200) || `HTTP ${res.status}`);
-      err.status = res.status;
+export function formatNaiFetchError(err) {
+  const msg = String(err?.message || err || 'unknown error').trim();
+  const cause = err?.cause;
+  const causeCode = String(cause?.code || '').trim();
+  const causeMsg = String(cause?.message || '').trim();
+  if (!causeCode && !causeMsg) return msg;
+  const detail = causeCode && causeMsg && !causeMsg.includes(causeCode)
+    ? `${causeCode}: ${causeMsg}`
+    : (causeCode || causeMsg);
+  return msg.includes(detail) ? msg : `${msg} (${detail.slice(0, 180)})`;
+}
+
+export function isTransientNaiTransportError(err) {
+  if (!err || err.status || err.name === 'AbortError') return false;
+  const blob = [err.message, err.code, err.cause?.code, err.cause?.message].filter(Boolean).join(' ');
+  return /fetch failed|BAD_RECORD_MAC|ERR_SSL|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|EPIPE|socket hang up|UND_ERR_SOCKET|UND_ERR_CONNECT_TIMEOUT/i.test(blob);
+}
+
+async function fetchJson(url, options = {}, timeoutMs = 20000, { retries = 0, fetchImpl = proxyAwareFetch } = {}) {
+  let lastErr = null;
+  const maxAttempts = Math.max(1, 1 + (Number(retries) || 0));
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(url, { ...options, signal: controller.signal });
+      const text = await res.text();
+      let payload = {};
+      try { payload = text ? JSON.parse(text) : {}; } catch { payload = { raw: text }; }
+      if (!res.ok) {
+        const err = new Error(payload?.error || payload?.message || text.slice(0, 200) || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return payload;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxAttempts && isTransientNaiTransportError(err)) {
+        await new Promise((r) => setTimeout(r, 600 * attempt));
+        continue;
+      }
+      if (!err?.status) {
+        const wrapped = new Error(formatNaiFetchError(err), { cause: err });
+        if (err?.name) wrapped.name = err.name;
+        throw wrapped;
+      }
       throw err;
+    } finally {
+      clearTimeout(timer);
     }
-    return payload;
-  } finally {
-    clearTimeout(timer);
   }
+  throw lastErr;
 }
 
 export async function generateImageWithNai({
@@ -99,6 +135,7 @@ export async function generateImageWithNai({
   dataDir = '',
   outputDir = '',
   timeoutMs = 120_000,
+  fetchImpl = proxyAwareFetch,
 } = {}) {
   const cfg = loadNaiConfig(dataDir);
   if (!cfg) {
@@ -146,6 +183,7 @@ export async function generateImageWithNai({
     `${cfg.baseUrl}/api/web/jobs`,
     { method: 'POST', headers, body: JSON.stringify(jobBody) },
     25_000,
+    { retries: 1, fetchImpl },
   );
 
   const jobId = String(job?.id || '').trim();
@@ -162,6 +200,7 @@ export async function generateImageWithNai({
         `${cfg.baseUrl}/api/jobs/${encodeURIComponent(jobId)}`,
         { method: 'GET', headers: { 'x-user-token': cfg.token } },
         15_000,
+        { retries: 0, fetchImpl },
       );
     } catch (err) {
       if (err?.status && err.status >= 400 && err.status < 500) throw err;
@@ -187,24 +226,35 @@ export async function generateImageWithNai({
     ? imageUrl
     : `${cfg.baseUrl}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
 
-  const imgController = new AbortController();
-  const imgTimer = setTimeout(() => imgController.abort(), 30_000);
   let imgBuf;
   let ext = '.png';
-  try {
-    const imgRes = await fetch(fullImageUrl, {
-      headers: { 'x-user-token': cfg.token },
-      signal: imgController.signal,
-    });
-    if (!imgRes.ok) {
-      throw new Error(`下载生成图片失败: HTTP ${imgRes.status}`);
+  for (let dlAttempt = 1; dlAttempt <= 3; dlAttempt += 1) {
+    const imgController = new AbortController();
+    const imgTimer = setTimeout(() => imgController.abort(), 30_000);
+    try {
+      const imgRes = await fetchImpl(fullImageUrl, {
+        headers: { 'x-user-token': cfg.token },
+        signal: imgController.signal,
+      });
+      if (!imgRes.ok) {
+        const dlErr = new Error(`下载生成图片失败: HTTP ${imgRes.status}`);
+        dlErr.status = imgRes.status;
+        throw dlErr;
+      }
+      const ct = String(imgRes.headers.get('content-type') || '').toLowerCase();
+      if (ct.includes('jpeg') || ct.includes('jpg')) ext = '.jpg';
+      else if (ct.includes('webp')) ext = '.webp';
+      imgBuf = Buffer.from(await imgRes.arrayBuffer());
+      break;
+    } catch (dlErr) {
+      if (dlAttempt < 3 && isTransientNaiTransportError(dlErr)) {
+        await new Promise((r) => setTimeout(r, 700 * dlAttempt));
+        continue;
+      }
+      throw dlErr?.status ? dlErr : new Error(`下载生成图片失败: ${formatNaiFetchError(dlErr)}`, { cause: dlErr });
+    } finally {
+      clearTimeout(imgTimer);
     }
-    const ct = String(imgRes.headers.get('content-type') || '').toLowerCase();
-    if (ct.includes('jpeg') || ct.includes('jpg')) ext = '.jpg';
-    else if (ct.includes('webp')) ext = '.webp';
-    imgBuf = Buffer.from(await imgRes.arrayBuffer());
-  } finally {
-    clearTimeout(imgTimer);
   }
 
   if (!imgBuf || imgBuf.length < 1024) {

@@ -532,6 +532,16 @@ export function createAfterYouLife({
     const cwItem = cw.itemId ? (byId.get(cw.itemId) || null) : null;
     const firstSleepwear = data.wardrobe.find((w) => w.tag === '睡衣') || null;
     const activeEventStartMs = activeEvent ? beijingDateTimeToMs(todayInfo.dateStr, activeEvent.start) : 0;
+    const cwUpdatedAt = Number(cw.updatedAt) || 0;
+    const botLockStale = Boolean(
+      cw.locked
+      && cw.lockedBy === 'bot'
+      && cwUpdatedAt > 0
+      && locationMode === 'home'
+      && getBeijingParts(cwUpdatedAt, 0).dateStr !== todayInfo.dateStr
+      && (nowMs - cwUpdatedAt) >= 6 * 3600_000,
+    );
+    const effectiveLocked = Boolean(cw.locked && !botLockStale);
 
     let effectiveWear = null;
     let wearSource = 'empty';
@@ -539,11 +549,11 @@ export function createAfterYouLife({
     let wearLockedBy = '';
     let wearReason = '';
 
-    if (activeEvent?.outfitItem && (!cw.locked || activeEventStartMs > (Number(cw.updatedAt) || 0))) {
+    if (activeEvent?.outfitItem && (!effectiveLocked || activeEventStartMs > cwUpdatedAt)) {
       effectiveWear = activeEvent.outfitItem;
       wearSource = 'schedule';
       wearReason = `${activeEvent.start}-${activeEvent.end} ${activeEvent.activity}`;
-    } else if (cw.locked && !cw.itemId) {
+    } else if (effectiveLocked && !cw.itemId) {
       // 主人或 Bot 显式清空留白并锁定
       effectiveWear = null;
       wearSource = 'cleared';
@@ -551,7 +561,7 @@ export function createAfterYouLife({
       wearLockedBy = cw.lockedBy || '';
       wearReason = cw.reason || '';
     } else if (cwItem) {
-      if (cw.locked) {
+      if (effectiveLocked) {
         effectiveWear = cwItem;
         wearSource = 'locked';
         wearLocked = true;
@@ -592,7 +602,7 @@ export function createAfterYouLife({
     };
   }
 
-  function buildOwnerPrivatePromptInjection(nowMs = now()) {
+  function buildOwnerPrivatePromptInjection(nowMs = now(), { includeNaiTags = true } = {}) {
     const live = resolveLiveState(nowMs);
     if (!live.enabled) return '';
 
@@ -632,7 +642,9 @@ export function createAfterYouLife({
       const w = live.effectiveWear;
       const lockTag = live.wearLocked ? '（已锁定）' : '';
       const descBit = w.description ? `｜细节：${w.description}` : '';
-      const naiBit = w.naiTags ? `｜NAI标签：${w.naiTags}` : '｜NAI标签：留空，出图时按中文描述直译英文';
+      const naiBit = includeNaiTags
+        ? (w.naiTags ? `｜NAI标签：${w.naiTags}` : '｜NAI标签：留空，出图时按中文描述直译英文')
+        : '';
       lines.push(`- 此刻穿着：[${w.tag}] ${w.name}${lockTag}${descBit}${naiBit}`);
     } else {
       lines.push('- 此刻穿着：未指定（对应标签衣柜为空或已留白，请勿提及穿着，严禁编造“宽松居家服”或衣柜外衣物）');

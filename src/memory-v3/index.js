@@ -417,6 +417,7 @@ export function createMemoryV3Engine({
       budgetTokens: effOpts.budgetTokens || defaultBudget,
       limit: effOpts.limit || (scope === 'owner_private' ? 6 : 4),
       includeSuperseded: Boolean(effOpts.includeSuperseded),
+      excludeL0: Boolean(effOpts.excludeL0),
       bypassCooldown: Boolean(effOpts.bypassCooldown || isLegacyObj),
       disableExternalEmbeddingForOwnerPrivate: effOpts.disableExternalEmbeddingForOwnerPrivate !== false,
       externalQueryVec: effOpts.externalQueryVec || null,
@@ -492,29 +493,40 @@ export function createMemoryV3Engine({
     if (pubBody) parts.push(`【L0 核心事实】\n${pubBody}`);
 
     if (scope === 'owner_private') {
+      const normDedup = (s) => String(s || '').replace(/[\s，。、；：！？,.!?;:「」『』【】[\]()（）]/g, '').toLowerCase();
       const privBody = fmt(docs.private.replace(/^#[^\n]*\n?/, '').trim());
-      if (privBody) parts.push(`【L0 主人专属核心】\n${privBody}`);
+      const seenZoneA = new Set();
+      if (privBody) {
+        parts.push(`【L0 主人专属核心】\n${privBody}`);
+        for (const ln of privBody.split(/\r?\n/)) {
+          const n = normDedup(ln);
+          if (n.length >= 4) seenZoneA.add(n);
+        }
+      }
 
       const l0Cards = shadowDb.prepare(`
         SELECT title, body FROM memory_cards
         WHERE scope = 'owner_private' AND tier = 'L0' AND lifecycle_status = 'active'
         ORDER BY importance DESC, id ASC LIMIT 6
       `).all();
-      if (l0Cards.length > 0) {
-        parts.push(`【核心长期设定与记忆】\n${l0Cards.map((c) => `- ${fmt(c.body)}`).join('\n')}`);
+      const dedupL0 = [];
+      for (const c of l0Cards) {
+        const bodyTxt = fmt(c.body);
+        const n = normDedup(bodyTxt);
+        if (!n || seenZoneA.has(n)) continue;
+        seenZoneA.add(n);
+        dedupL0.push(`- ${bodyTxt}`);
+      }
+      if (dedupL0.length > 0) {
+        parts.push(`【核心长期设定与记忆】\n${dedupL0.join('\n')}`);
       }
 
       const activeSum = fmt(docs.activeSummary.replace(/^#[^\n]*\n?/, '').trim());
       if (activeSum) parts.push(`【近期主线】\n${activeSum}`);
 
-      // 自述账本近 8 条精简摘要
-      const sfRows = shadowDb.prepare(`SELECT statement FROM self_facts WHERE status = 'active' ORDER BY updated_at_ms DESC LIMIT 8`).all();
-      if (sfRows.length > 0) {
-        parts.push(`【你之前说过的自我设定】${sfRows.map((r) => clipAtSentenceBoundary(fmt(r.statement), 48)).join('；')}`);
-      }
-
-      // 临近重要纪念日 / 传统节日
-      const upcomingDays = listUpcomingSpecialDays({ scope, withinDays: 5, nowMs });
+      // 临近重要纪念日 / 传统节日（自述账本改由 Zone C 自指词按需 FTS 召回，避免日常硬灌噪音）
+      const upcomingDays = listUpcomingSpecialDays({ scope, withinDays: 5, nowMs })
+        .filter((d) => d && d.title && (d.countdownLabel || Number.isFinite(Number(d.deltaDays))));
       if (upcomingDays.length > 0) {
         parts.push(`【临近纪念日】${upcomingDays.map((d) => `${d.title}(${d.countdownLabel || `${d.deltaDays}天后`})`).join('；')}`);
       }
@@ -547,6 +559,7 @@ export function createMemoryV3Engine({
       turnNo: opts.turnNo || 0,
       budgetTokens,
       limit: scope === 'owner_private' ? 6 : 4,
+      excludeL0: Boolean(opts.excludeL0),
       bypassCooldown: opts.suppressRecentRepeats === false || Boolean(opts.bypassCooldown),
       recentContext: opts.recentContext || null,
       moodValence: opts.moodValence !== undefined ? Number(opts.moodValence) || 0 : (Number(getMoodState?.()?.valence) || 0),
@@ -582,13 +595,19 @@ export function createMemoryV3Engine({
       : { text: '', dateStr: '', entries: [] };
 
     if (res.hotChunks.length > 0) {
-      const tlNorm = String(tlDigest.text || '').replace(/\s+/g, '');
+      const recentJoin = Array.isArray(opts.recentContext) ? opts.recentContext.join(' ') : String(opts.recentContext || '');
+      const tlNorm = `${String(tlDigest.text || '')} ${recentJoin}`.replace(/\s+/g, '');
       for (const h of res.hotChunks) {
+        const endMs = Number(h.ended_at_ms) || 0;
+        if (endMs > 0 && nowMs - endMs < 3 * 60_000) continue;
         const excerpt = summarizeHotExcerptToCardBody(h.raw_excerpt || h.title_preview, scope === 'owner_private' ? 190 : 120);
         if (!excerpt) continue;
-        // 若该热区核心内容已完整包含在上方【今日对话脉络】中，跳过重复注入省 Token
-        const probe = excerpt.replace(/^[^：:]{1,18}提到[:：]/, '').replace(/\s+/g, '').slice(0, 22);
-        if (tlNorm && probe.length >= 10 && tlNorm.includes(probe)) continue;
+        // 按分号拆子句对比【今日对话脉络】与近期快照，过半重合即跳过，杜绝同轮贴 3 遍
+        const segs = excerpt.split(/[；;]+/).map((x) => x.replace(/^[^：:]{1,18}提到[:：]/, '').replace(/\s+/g, '')).filter((x) => x.length >= 8);
+        if (tlNorm && segs.length > 0) {
+          const hitSegs = segs.filter((seg) => tlNorm.includes(seg.slice(0, 18))).length;
+          if (hitSegs * 2 >= segs.length) continue;
+        }
         lines.push(`- [今日热区] ${excerpt}`);
       }
     }
@@ -611,7 +630,16 @@ export function createMemoryV3Engine({
       if (prof && (prof.summary_body || prof.affection_score !== 0)) {
         const stage = getAffectionStage(Number(prof.affection_score) || 0);
         const stageText = stage?.label ? `好感:${Math.round(prof.affection_score)}【${stage.label}】` : '';
-        const sumText = prof.summary_body ? ` · ${clipAtSentenceBoundary(fmt(prof.summary_body), 120)}` : '';
+        let rawSum = prof.summary_body ? fmt(prof.summary_body) : '';
+        const coreNorm = String(opts.worldEndCoreText || '').replace(/\s+/g, '');
+        if (scope === 'owner_private' && rawSum && coreNorm) {
+          rawSum = rawSum
+            .split(/[；;]+/)
+            .map((seg) => seg.trim())
+            .filter((seg) => seg && !coreNorm.includes(seg.replace(/\s+/g, '').slice(0, 18)))
+            .join('；');
+        }
+        const sumText = rawSum ? ` · ${clipAtSentenceBoundary(rawSum, 120)}` : '';
         lines.push(`- [${scope === 'owner_private' ? '私聊画像' : '群友画像'}] ${prof.display_name}${stageText ? ` · ${stageText}` : ''}${sumText}`);
       }
     }
@@ -904,9 +932,15 @@ export function createMemoryV3Engine({
     const sc = resolveScope(scope);
     return shadowDb.prepare(`
       SELECT * FROM promises
-      WHERE scope = ? AND status IN ('open','reminded') AND (due_at_ms IS NULL OR due_at_ms <= ? + 86400000)
-      ORDER BY COALESCE(due_at_ms, created_at_ms) ASC LIMIT ?
-    `).all(sc, nowMs, limit);
+      WHERE scope = ? AND status IN ('open','reminded')
+        AND (
+          (due_at_ms IS NOT NULL AND due_at_ms <= ? + 86400000 AND due_at_ms >= ? - 259200000)
+          OR (due_at_ms IS NULL AND created_at_ms >= ? - 259200000)
+        )
+      ORDER BY CASE WHEN due_at_ms IS NOT NULL THEN 0 ELSE 1 END ASC,
+        CASE WHEN due_at_ms IS NOT NULL THEN due_at_ms ELSE -created_at_ms END ASC
+      LIMIT ?
+    `).all(sc, nowMs, nowMs, nowMs, limit);
   }
 
   function addSpecialDay({ scope = 'owner_private', title = '', calendarType = '', calendar = '', isLunar = false, month = 1, day = 1, yearOrigin = null, year = null, leadDays = 3, note = '' } = {}) {
@@ -933,6 +967,15 @@ export function createMemoryV3Engine({
     return { ok: true };
   }
 
+  function formatDaysCountdown(days) {
+    const n = Number(days);
+    if (!Number.isFinite(n)) return '';
+    if (n === 0) return '今天';
+    if (n === 1) return '明天';
+    if (n === 2) return '后天';
+    return `${n}天后`;
+  }
+
   function listSpecialDays({ scope = null } = {}) {
     const rows = scope
       ? shadowDb.prepare('SELECT * FROM special_days WHERE scope = ? ORDER BY month ASC, day ASC').all(resolveScope(scope))
@@ -940,15 +983,18 @@ export function createMemoryV3Engine({
     return rows.map((r) => {
       try {
         const occ = computeNextSpecialDayOccurrence({
+          calendar: r.calendar_type,
           calendarType: r.calendar_type,
           month: r.month,
           day: r.day,
+          year: r.year_origin,
         });
+        const delta = Number.isFinite(Number(occ?.daysUntil)) ? Number(occ.daysUntil) : (Number.isFinite(Number(occ?.deltaDays)) ? Number(occ.deltaDays) : null);
         return {
           ...r,
-          deltaDays: occ?.deltaDays ?? null,
-          nextSolarYmd: occ?.nextSolarYmd ?? null,
-          countdownLabel: occ ? describeSpecialDayCountdown(occ.deltaDays) : '',
+          deltaDays: delta,
+          nextSolarYmd: occ?.nextSolarYmd ?? (occ?.solarDate ? `${occ.solarDate.year}-${String(occ.solarDate.month).padStart(2, '0')}-${String(occ.solarDate.day).padStart(2, '0')}` : null),
+          countdownLabel: delta !== null ? formatDaysCountdown(delta) : '',
         };
       } catch {
         return r;
@@ -961,7 +1007,11 @@ export function createMemoryV3Engine({
     const hits = all.filter((d) => Number.isFinite(d.deltaDays) && d.deltaDays >= 0 && d.deltaDays <= Math.max(withinDays, Number(d.lead_days) || 0));
     try {
       const fest = getUpcomingMajorFestival(nowMs, withinDays);
-      if (fest) hits.push({ day_id: 'festival', title: fest.name, deltaDays: fest.deltaDays, countdownLabel: describeSpecialDayCountdown(fest.deltaDays) });
+      const fTitle = Array.isArray(fest?.festivals) ? fest.festivals.filter(Boolean).join('、') : String(fest?.name || '').trim();
+      const fDelta = Number(fest?.daysUntil ?? fest?.deltaDays);
+      if (fTitle && Number.isFinite(fDelta)) {
+        hits.push({ day_id: 'festival', title: fTitle, deltaDays: fDelta, countdownLabel: formatDaysCountdown(fDelta) });
+      }
     } catch {}
     return hits;
   }

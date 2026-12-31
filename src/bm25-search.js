@@ -432,6 +432,7 @@ export function buildPrivateCrossGroupMemory({
   maxGroups = 3,
   maxMessages = 4,
   maxChars = 900,
+  maxAgeMs = 0,
   nowMs = Date.now(),
 } = {}) {
   const rawPrivKey = String(privateKey ?? '').trim();
@@ -495,6 +496,11 @@ export function buildPrivateCrossGroupMemory({
     const lastMsgTs = recent.length ? (Number(recent[recent.length - 1]?.time) || 0) : 0;
     const lastTopicTs = topics.reduce((mx, t) => Math.max(mx, Number(t.lastMentionAt) || 0), 0);
     const lastActiveAt = Math.max(lastMsgTs, lastTopicTs, Number(st.lastAiReplyAt) || 0, Number(st.lastIncomingAt) || 0);
+    if (Number(maxAgeMs) > 0 && lastActiveAt > 0 && (nowMs - lastActiveAt) > Number(maxAgeMs)) {
+      const qRaw = String(contextQuery || '').trim();
+      const explicitlyMentioned = Boolean(qRaw && qRaw.includes(groupId));
+      if (!explicitlyMentioned) continue;
+    }
     const searchCorpus = [
       `${groupPlat === 'wechat' ? '微信群' : '群'}${groupId}`,
       ...topics.map((t) => t.text),

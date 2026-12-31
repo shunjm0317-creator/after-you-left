@@ -35,7 +35,7 @@ import {
 } from '../kaomoji-lib.js';
 import { shouldConvertReplyToAutoVoice, pickContextualAutoSticker } from '../group-enhancements.js';
 import { loadCustomPatchesConfig, stripSubtitlePunctuation } from '../custom-patches.js';
-import { SENSITIVE_RE } from '../sensitive.js';
+import { SENSITIVE_RE, isModelPolicyRefusalText } from '../sensitive.js';
 
 export function createMuxAndNoticeRuntime({
   sessionRegistry = null, APPROVE_WORDS, REJECT_WORDS, DSH_CONTROL_TIMEOUT_MS, SILENT_TURN_TIMEOUT_MS, SILENT_MARKER,
@@ -1625,6 +1625,13 @@ export function createMuxAndNoticeRuntime({
                     return;
                   }
                   const snapSeq = readThroughSeqV2(pst);
+                  if (isModelPolicyRefusalText(cleanedPrivate)) {
+                    log(`⚠️ [reserved2] 拦截模型合规拒答模板，未转发 QQ 且未写入记忆 (${key}) ${cleanedPrivate.length} 字`);
+                    appendActivity(`${key} 已静默拦截模型合规拒答模板（未转发 QQ / 未污染记忆）`);
+                    acknowledgeMessagesV2(pst, snapSeq);
+                    saveSocialV2State({ key });
+                    return;
+                  }
                   log(`[reserved2] 私聊未调发送工具，自动兜底转发文本回复 (${key}) ${cleanedPrivate.length} 字`);
                   appendActivity(`${key} [reserved2] 私聊兜底回复：${cleanedPrivate.slice(0, 80)}${cleanedPrivate.length > 80 ? '…' : ''}`);
                   await sendToQQ(key, cleanedPrivate, { ai: true });

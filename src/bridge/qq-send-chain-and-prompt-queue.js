@@ -441,6 +441,7 @@ export function createSendChainAndPromptQueue(deps) {
   function formatParticipationV2(st, key) {
     if (!st) return '';
     const targetKey = String(key || st.key || '').trim();
+    if (isPrivateSessionKey(targetKey)) return '';
     if (!resolveSessionPromptHintsV2(targetKey).participationHintEnabled) return '';
     const now = Date.now();
     const hour = 60 * 60 * 1000;
@@ -970,9 +971,16 @@ export function createSendChainAndPromptQueue(deps) {
         } else {
           const activeAgyMode = String(api?.getEffectiveBackend?.() || api?.backendMode || cfg?.agy?.backendMode || cfg?.agy?.mode || '').trim().toLowerCase();
           const isClientLsVisionMode = Boolean(isAgyBackend && !checkExtBackend() && activeAgyMode !== 'agy-cli');
+          const hasUnreadHuman = Array.isArray(wakeSnapshot?.messages) && wakeSnapshot.messages.some((m) => m && !m.isSelf);
+          const preSleepHere = cfg.socialV2?.wake?.preSleepWaitEnabled === true && !isPrivateSessionKey(key);
+          const lastUnfinishedSnap = Boolean(lastMessage && looksLikeUnfinished(String(lastMessage.tail || lastMessage.plain || lastMessage.text || '')));
+          const isTimerLikeWake = /^(?:proactiveCheck|replyCheck|timeout|ncm|ownerEventAlarm|ownerMorningAlarm|sleep_bust|scene_hook_|pet_)/i.test(String(opts.wakeReason || ''));
           const waitCallableInSnap = Boolean(
-            cfg.socialV2?.tools?.waitMessages !== false
-            && (checkExtBackend() || activeAgyMode === 'agy-cli' || cfg.socialV2?.fastPath?.clientLsSlimMcp === false || cfg.socialV2?.wake?.preSleepWaitEnabled === true)
+            hasUnreadHuman
+            && !isTimerLikeWake
+            && (preSleepHere || lastUnfinishedSnap)
+            && cfg.socialV2?.tools?.waitMessages !== false
+            && (checkExtBackend() || activeAgyMode === 'agy-cli' || cfg.socialV2?.fastPath?.clientLsSlimMcp === false || preSleepHere)
           );
           const waitSnapGuide = waitCallableInSnap
             ? '先处理当前消息；回复前若对方明显话没说完，可用 qq_wait_for_messages(purpose="reply") 补足短静默，已安静够久会立即返回，不要先长等。'

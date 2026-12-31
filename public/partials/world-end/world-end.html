@@ -106,40 +106,42 @@
 
     <!-- TAB 02: 主人蒸馏档案 (v2.0 统一认知总线) -->
     <div class="we-subpane we-cols-profile" id="wePaneProfile" hidden>
-      <div class="we-panel we-panel-scroll">
-        <div class="we-panel-head">
-          <span>0-Token 生命体征仪</span>
-          <span class="we-mono we-accent-emerald">BURST-TURN · 0 TOKEN</span>
-        </div>
-        <div id="weFingerprintBox" class="we-stack"></div>
-
-        <div class="we-panel-head we-mt-12">
-          <span>智能作息与蒸馏策略</span>
-          <span class="we-mono we-muted">OWNER_PRIVATE</span>
-        </div>
-        <div class="we-form-stack">
-          <label class="we-switch-row">
-            <span>
-              <strong>视角与盲区温和观察</strong>
-              <small>仅在情绪平稳期由当前激活角色卡原生口吻轻声点破，低落脆弱期自动静默</small>
-            </span>
-            <input type="checkbox" id="weCfgBlindspot" class="we-chk">
-          </label>
-          <label class="we-switch-row">
-            <span>
-              <strong>智能作息自动蒸馏 (semanticAux)</strong>
-              <small>按水位线增量消费双人因果切片，跨多生物日验证晋升，高频点击零抖动</small>
-            </span>
-            <input type="checkbox" id="weCfgAutoDistill" class="we-chk">
-          </label>
-          <div class="we-inline-row">
-            <label for="weCfgDailyTime" class="we-muted">每日定时 (留空自动对齐睡眠谷底)</label>
-            <input type="time" id="weCfgDailyTime" class="we-input we-w-96 we-mono" title="填写如 04:00 固定每日触发；留空则自动跟随 circadian 真实睡眠谷底（含防 Windows 休眠补跑）">
-            <button type="button" class="we-btn-sm" id="weSaveCfgBtn">保存策略</button>
+      <div class="we-panel we-panel-scroll-host we-scroll-host">
+        <div class="we-panel-scroll" data-we-scrollbar>
+          <div class="we-panel-head">
+            <span>0-Token 生命体征仪</span>
+            <span class="we-mono we-accent-emerald">BURST-TURN · 0 TOKEN</span>
           </div>
-          <div class="we-privacy-box">
-            <strong class="we-mono">CONSTITUTION LOCK · OWNER_PRIVATE ONLY</strong>
-            <p>发言与标点规则为输出最高宪法，本页仅沉淀「懂主人」的深层理解，100% 物理隔离群聊并单向同步至记忆画像。</p>
+          <div id="weFingerprintBox" class="we-stack"></div>
+
+          <div class="we-panel-head we-mt-12">
+            <span>智能作息与蒸馏策略</span>
+            <span class="we-mono we-muted">OWNER_PRIVATE</span>
+          </div>
+          <div class="we-form-stack">
+            <label class="we-switch-row">
+              <span>
+                <strong>视角与盲区温和观察</strong>
+                <small>仅在情绪平稳期由当前激活角色卡原生口吻轻声点破，低落脆弱期自动静默</small>
+              </span>
+              <input type="checkbox" id="weCfgBlindspot" class="we-chk">
+            </label>
+            <label class="we-switch-row">
+              <span>
+                <strong>智能作息自动蒸馏 (semanticAux)</strong>
+                <small>按水位线增量消费双人因果切片，跨多生物日验证晋升，高频点击零抖动</small>
+              </span>
+              <input type="checkbox" id="weCfgAutoDistill" class="we-chk">
+            </label>
+            <div class="we-inline-row">
+              <label for="weCfgDailyTime" class="we-muted">每日定时 (留空自动对齐睡眠谷底)</label>
+              <input type="time" id="weCfgDailyTime" class="we-input we-w-96 we-mono" title="填写如 04:00 固定每日触发；留空则自动跟随 circadian 真实睡眠谷底（含防 Windows 休眠补跑）">
+              <button type="button" class="we-btn-sm" id="weSaveCfgBtn">保存策略</button>
+            </div>
+            <div class="we-privacy-box">
+              <strong class="we-mono">CONSTITUTION LOCK · OWNER_PRIVATE ONLY</strong>
+              <p>发言与标点规则为输出最高宪法，本页仅沉淀「懂主人」的深层理解，100% 物理隔离群聊并单向同步至记忆画像。</p>
+            </div>
           </div>
         </div>
       </div>
@@ -173,7 +175,9 @@
           <button type="button" class="we-btn-primary we-btn-sm" id="weProfileAddBtn">+ 手动录入</button>
         </div>
 
-        <div class="we-scroll-list" id="weProfileList"></div>
+        <div class="we-scroll-host">
+          <div class="we-scroll-list" id="weProfileList" data-we-scrollbar></div>
+        </div>
       </div>
     </div>
 
@@ -209,7 +213,9 @@
           <span>白名单群列表</span>
           <button type="button" class="we-btn-sm" id="weGsRefreshBtn">刷新</button>
         </div>
-        <div class="we-group-list" id="weGsGroupList"></div>
+        <div class="we-scroll-host">
+          <div class="we-group-list" id="weGsGroupList" data-we-scrollbar></div>
+        </div>
       </div>
 
       <div class="we-panel">
@@ -236,7 +242,9 @@
           <button type="button" class="we-btn-primary we-btn-sm" id="weGsAddApproveBtn">直接批准</button>
         </div>
 
-        <div class="we-scroll-list" id="weGsItemsList"></div>
+        <div class="we-scroll-host">
+          <div class="we-scroll-list" id="weGsItemsList" data-we-scrollbar></div>
+        </div>
       </div>
     </div>
 
@@ -285,7 +293,9 @@
           <button type="button" class="we-btn-primary we-btn-sm" id="weSlangAddBtn">+ 添加入库</button>
         </div>
 
-        <div class="we-scroll-list" id="weSlangList"></div>
+        <div class="we-scroll-host">
+          <div class="we-scroll-list" id="weSlangList" data-we-scrollbar></div>
+        </div>
       </div>
     </div>
   </div>

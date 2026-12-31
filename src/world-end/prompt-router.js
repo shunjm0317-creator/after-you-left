@@ -71,7 +71,7 @@ export function createPromptRouter({
       if (r.dimension === 'dyadic_resonance' && r.sub_type === 'pet_name') {
         for (const s of sigs) {
           const cs = cleanStr(s, 16);
-          if (cs.length >= 1) map.pet_names.push(cs);
+          if (cs.length >= 1 && cs.length <= 6 && !/^(?:叫|喊|称呼?|管)/.test(cs)) map.pet_names.push(cs);
         }
       }
     }

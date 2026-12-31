@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ensureConfigStore } from '../kernel/config-store.js';
 import { generateImageWithCodex } from '../codex-imagegen.js';
-import { generateImageWithNai } from '../nai-imagegen.js';
+import { generateImageWithNai, formatNaiFetchError } from '../nai-imagegen.js';
 import { loadCustomPatchesConfig, stripSubtitlePunctuation } from '../custom-patches.js';
 import { getBeijingParts } from '../circadian-phase.js';
 import { formatForwardResponse } from '../forward.js';
@@ -780,15 +780,24 @@ export function createSocialV2MediaRoutes(ctx) {
         const imgBuf = fs.readFileSync(naiFilePath);
         try { fs.unlinkSync(naiFilePath); } catch {}
         const seg = { type: 'image', data: { file: `base64://${imgBuf.toString('base64')}` } };
-        if (kind === 'private') {
-          await ctx.bot.call('send_private_msg', { user_id: Number(id) || id, message: [seg] }, { timeoutMs: 30000 });
-        } else {
-          await ctx.bot.call('send_group_msg', { group_id: Number(id) || id, message: [seg] }, { timeoutMs: 30000 });
+        const sendNaiSeg = () => (kind === 'private'
+          ? ctx.bot.call('send_private_msg', { user_id: Number(id) || id, message: [seg] }, { timeoutMs: 30000 })
+          : ctx.bot.call('send_group_msg', { group_id: Number(id) || id, message: [seg] }, { timeoutMs: 30000 }));
+        try {
+          await sendNaiSeg();
+        } catch (sendErr) {
+          const sendMsg = String(sendErr?.message || sendErr || '');
+          if (/ECONNRESET|highway upload|socket|timeout|EPIPE|ETIMEDOUT/i.test(sendMsg)) {
+            await new Promise((r) => setTimeout(r, 900));
+            await sendNaiSeg();
+          } else {
+            throw sendErr;
+          }
         }
         ctx.appendActivity(`NAI 生图已发送至 ${canonicalKey} (${naiRes.size || 'default'})`);
         sendJson({ ok: true, size: naiRes.size, elapsedMs: naiRes.elapsedMs });
       } catch (err) {
-        sendJson({ ok: false, error: err?.message ?? String(err) }, 500);
+        sendJson({ ok: false, error: formatNaiFetchError(err) }, 500);
       }
       return true;
     }

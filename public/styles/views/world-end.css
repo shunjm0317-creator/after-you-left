@@ -80,7 +80,6 @@
   #section-world-end .we-w-84 { width: 84px; flex: 0 0 84px; }
   #section-world-end .we-w-96 { width: 108px; flex: 0 0 108px; }
   #section-world-end .we-w-112 { width: 118px; flex: 0 0 118px; }
-  #section-world-end .we-panel-scroll { overflow-y: auto; }
   #section-world-end .we-state-bar {
     display: flex;
     align-items: center;
@@ -655,6 +654,7 @@
     padding: 14px 16px;
     background: var(--we-bg);
     display: grid;
+    grid-template-rows: minmax(0, 1fr);
     gap: 14px;
     overflow: hidden;
   }
@@ -672,6 +672,31 @@
     gap: 10px;
     min-height: 0;
     overflow: hidden;
+  }
+  #section-world-end .we-panel.we-panel-scroll-host {
+    padding: 0;
+    position: relative;
+  }
+  #section-world-end .we-scroll-host {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #section-world-end .we-panel-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px 15px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #section-world-end .we-panel-scroll > * {
+    flex-shrink: 0;
   }
   #section-world-end .we-panel-head {
     display: flex;
@@ -703,10 +728,119 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding-right: 4px;
+    padding-right: 14px;
+  }
+
+  /* 暗黑曜石极简浮层小白条滚动条（零轨道底板 / 零边框 / 丝滑动效） */
+  #section-world-end [data-we-scrollbar] {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    overscroll-behavior: contain;
+  }
+  #section-world-end [data-we-scrollbar]::-webkit-scrollbar,
+  #section-world-end [data-we-scrollbar]::-webkit-scrollbar-track,
+  #section-world-end [data-we-scrollbar]::-webkit-scrollbar-thumb,
+  #section-world-end [data-we-scrollbar]::-webkit-scrollbar-corner,
+  #section-world-end [data-we-scrollbar]::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+    background: transparent;
+    border: 0;
+  }
+  #section-world-end .we-scroll-host::before,
+  #section-world-end .we-scroll-host::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 12px;
+    height: 18px;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0;
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #section-world-end .we-scroll-host::before {
+    top: 0;
+    background: linear-gradient(to bottom, rgba(13, 15, 22, 0.92) 0%, rgba(13, 15, 22, 0) 100%);
+  }
+  #section-world-end .we-scroll-host::after {
+    bottom: 0;
+    background: linear-gradient(to top, rgba(13, 15, 22, 0.94) 0%, rgba(13, 15, 22, 0) 100%);
+  }
+  #section-world-end .we-scroll-host.is-more-top::before,
+  #section-world-end .we-scroll-host.is-more-bottom::after {
+    opacity: 1;
+  }
+  #section-world-end .we-sbar {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    right: 3px;
+    width: 12px;
+    z-index: 6;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  #section-world-end .we-sbar.is-overflow {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #section-world-end .we-scroll-host:not(.we-panel-scroll-host) > .we-sbar {
+    top: 4px;
+    bottom: 4px;
+    right: 0;
+  }
+  #section-world-end .we-sbar-thumb {
+    position: absolute;
+    top: 0;
+    right: 2px;
+    width: 3px;
+    min-height: 28px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.24);
+    box-shadow: 0 0 6px rgba(255, 255, 255, 0.08);
+    cursor: grab;
+    will-change: transform;
+    transition:
+      width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 180ms ease,
+      box-shadow 200ms ease,
+      opacity 220ms ease;
+  }
+  #section-world-end .we-scroll-host:hover > .we-sbar .we-sbar-thumb,
+  #section-world-end .we-sbar.is-scrolling .we-sbar-thumb {
+    width: 4px;
+    background-color: rgba(255, 255, 255, 0.54);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+  }
+  #section-world-end .we-sbar:hover .we-sbar-thumb,
+  #section-world-end .we-sbar.is-dragging .we-sbar-thumb {
+    width: 5px;
+    background-color: rgba(255, 255, 255, 0.86);
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.36);
+  }
+  #section-world-end .we-sbar.is-dragging .we-sbar-thumb {
+    cursor: grabbing;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #section-world-end .we-sbar,
+    #section-world-end .we-sbar-thumb,
+    #section-world-end .we-scroll-host::before,
+    #section-world-end .we-scroll-host::after {
+      transition: none;
+    }
   }
 
   #section-world-end .we-filter-pills {
@@ -1046,6 +1180,6 @@
     }
     #section-world-end .we-cols-profile,
     #section-world-end .we-cols-groups { grid-template-columns: 1fr; }
-    #section-world-end .we-subpane { position: static; }
+    #section-world-end .we-subpane { position: static; grid-template-rows: auto; }
   }
 }

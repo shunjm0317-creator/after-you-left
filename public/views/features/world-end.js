@@ -34,6 +34,133 @@
 
     let canvasCtrl = null;
     let mounted = false;
+    const scrollbarSyncers = [];
+
+    function scheduleSyncScrollbars() {
+      if (!scrollbarSyncers.length) return;
+      requestAnimationFrame(() => {
+        for (const fn of scrollbarSyncers) {
+          try { fn(); } catch {}
+        }
+      });
+    }
+
+    function initObsidianScrollbars() {
+      const scrollers = document.querySelectorAll('#section-world-end [data-we-scrollbar]');
+      scrollers.forEach((scroller) => {
+        const host = scroller.closest('.we-scroll-host');
+        if (!host || host.querySelector(':scope > .we-sbar')) return;
+
+        const rail = document.createElement('div');
+        rail.className = 'we-sbar';
+        rail.setAttribute('aria-hidden', 'true');
+        const thumb = document.createElement('div');
+        thumb.className = 'we-sbar-thumb';
+        rail.appendChild(thumb);
+        host.appendChild(rail);
+
+        let rafId = 0;
+        let idleTimer = 0;
+        let dragState = null;
+
+        const sync = () => {
+          rafId = 0;
+          const ch = scroller.clientHeight;
+          const sh = scroller.scrollHeight;
+          const st = scroller.scrollTop;
+          const maxScroll = Math.max(0, sh - ch);
+          const overflow = ch > 0 && maxScroll > 2;
+
+          rail.classList.toggle('is-overflow', overflow);
+          host.classList.toggle('is-more-top', overflow && st > 4);
+          host.classList.toggle('is-more-bottom', overflow && st < maxScroll - 4);
+          if (!overflow) return;
+
+          const trackH = rail.clientHeight || Math.max(24, ch - 16);
+          const thumbH = Math.max(28, Math.min(Math.round(trackH * 0.78), Math.round((ch / sh) * trackH)));
+          const travel = Math.max(0, trackH - thumbH);
+          const y = maxScroll > 0 ? (st / maxScroll) * travel : 0;
+          thumb.style.height = `${thumbH}px`;
+          thumb.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
+        };
+
+        const scheduleSync = () => {
+          if (rafId) return;
+          rafId = requestAnimationFrame(sync);
+        };
+
+        scroller.addEventListener('scroll', () => {
+          scheduleSync();
+          rail.classList.add('is-scrolling');
+          if (idleTimer) clearTimeout(idleTimer);
+          idleTimer = setTimeout(() => {
+            idleTimer = 0;
+            rail.classList.remove('is-scrolling');
+          }, 720);
+        }, { passive: true });
+
+        thumb.addEventListener('pointerdown', (ev) => {
+          if (ev.button !== 0) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+          const trackH = rail.clientHeight || Math.max(24, scroller.clientHeight - 16);
+          const thumbH = thumb.offsetHeight || 28;
+          const travel = Math.max(1, trackH - thumbH);
+          dragState = {
+            pointerId: ev.pointerId,
+            startY: ev.clientY,
+            startTop: scroller.scrollTop,
+            maxScroll,
+            travel,
+          };
+          rail.classList.add('is-dragging');
+          try { thumb.setPointerCapture(ev.pointerId); } catch {}
+        });
+
+        thumb.addEventListener('pointermove', (ev) => {
+          if (!dragState || ev.pointerId !== dragState.pointerId) return;
+          const delta = ev.clientY - dragState.startY;
+          const nextTop = dragState.startTop + (delta / dragState.travel) * dragState.maxScroll;
+          scroller.scrollTop = Math.max(0, Math.min(dragState.maxScroll, nextTop));
+          sync();
+        });
+
+        const endDrag = (ev) => {
+          if (!dragState || (ev && ev.pointerId !== dragState.pointerId)) return;
+          try { thumb.releasePointerCapture(dragState.pointerId); } catch {}
+          dragState = null;
+          rail.classList.remove('is-dragging');
+        };
+        thumb.addEventListener('pointerup', endDrag);
+        thumb.addEventListener('pointercancel', endDrag);
+
+        rail.addEventListener('pointerdown', (ev) => {
+          if (ev.button !== 0 || ev.target === thumb) return;
+          ev.preventDefault();
+          const rect = rail.getBoundingClientRect();
+          const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+          if (maxScroll <= 0) return;
+          const thumbH = thumb.offsetHeight || 28;
+          const travel = Math.max(1, rect.height - thumbH);
+          const ratio = Math.max(0, Math.min(1, (ev.clientY - rect.top - thumbH / 2) / travel));
+          scroller.scrollTo({ top: ratio * maxScroll, behavior: 'smooth' });
+        });
+
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(() => scheduleSync());
+          ro.observe(scroller);
+          ro.observe(host);
+        }
+        if (typeof MutationObserver === 'function') {
+          const mo = new MutationObserver(() => scheduleSync());
+          mo.observe(scroller, { childList: true, subtree: true });
+        }
+
+        scrollbarSyncers.push(sync);
+        scheduleSync();
+      });
+    }
 
     const CAT_LABELS = {
       emotional_playbook: { name: '情绪与安抚', cls: 'is-cyan' },
@@ -200,6 +327,7 @@
 
       if (weState.tab === 'groups') void refreshGroupStyles();
       if (weState.tab === 'slang') void refreshSlang();
+      scheduleSyncScrollbars();
     }
 
     // ================= RENDER MATRIX & TELEMETRY =================
@@ -654,6 +782,7 @@
         renderRunLog();
         renderMatrixColumns();
         renderProfileTab();
+        scheduleSyncScrollbars();
       } catch {}
     }
 
@@ -666,6 +795,7 @@
         if (r && r.ok) {
           weState.groupStyles = r;
           renderGroupStylesTab();
+          scheduleSyncScrollbars();
         }
       } catch {}
     }
@@ -676,6 +806,7 @@
         if (r && r.ok) {
           weState.slangData = r;
           renderSlangTab();
+          scheduleSyncScrollbars();
         }
       } catch {}
     }
@@ -697,6 +828,8 @@
     function bindEventsOnce() {
       if (mounted) return;
       mounted = true;
+
+      initObsidianScrollbars();
 
       if (typeof globalScope.createWorldEndCanvasController === 'function') {
         canvasCtrl = globalScope.createWorldEndCanvasController({
@@ -1000,6 +1133,7 @@
       }
       if (canvasCtrl) canvasCtrl.setActive(true);
       syncTelemetryTimer();
+      scheduleSyncScrollbars();
       void refreshWorldEnd();
     }
 

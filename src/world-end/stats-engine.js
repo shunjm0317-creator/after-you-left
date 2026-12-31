@@ -20,7 +20,8 @@ const PROBE_GUARDED_RE = /^(?:[?？]+|算了|随便|哦+|嗯+|行吧?|没事|好
 const PROBE_COMPARE_RE = /(?:以前(?:都|还)?会|现在(?:都)?不|那你不|你是不是不|嫌我|烦我了|不想理我)/;
 const VULNERABLE_RE = /(?:好累|心累|烦死了|委屈|难过|难受|想哭|崩溃|抱抱|不想动|好难受|压力好大|睡不着|失眠|唉|呜呜|头疼|不舒服)/;
 const DEEP_CONNECTOR_RE = /(?:其实|但是|因为|所以|觉得|不过|主要是|问题在于|我觉得|说实话|反思|复盘|规划|方案)/;
-const DEFAULT_PET_NAME_CANDIDATES = ['老婆', '宝宝', '宝贝', '亲爱的', '小猫', '乖宝', '媳妇'];
+const DEFAULT_PET_NAME_CANDIDATES = ['老婆', '宝宝', '宝贝', '亲爱的', '小猫', '乖宝', '媳妇', '妈妈', '姐姐', '乖乖'];
+const PET_NAME_VERB_PREFIX_RE = /^(?:叫|喊|称呼?|管)/;
 
 export const TD_LLH_NUM_BINS = 49;
 const EXACT_MAX = 30;
@@ -303,10 +304,11 @@ export function createStatsEngine({
       nextLat = nextLat * (1 - w) + turn.replyLatencyMs * w;
     }
 
-    // 习惯缺失检测：统计主人高频亲昵称呼基线（如“老婆”），连发多回合突然归零即预警
+    // 习惯缺失检测：统计主人高频亲昵称呼基线（如“老婆/妈妈”），连发多回合突然归零即预警
     let tokenCounts = {};
     try { tokenCounts = JSON.parse(row.pet_name_tokens_json || '{}') || {}; } catch {}
-    const customPetNames = Array.isArray(compiledSignals?.pet_names) ? compiledSignals.pet_names : [];
+    const customPetNames = (Array.isArray(compiledSignals?.pet_names) ? compiledSignals.pet_names : [])
+      .filter((s) => s && s.length <= 6 && !PET_NAME_VERB_PREFIX_RE.test(s));
     const watchTerms = [...new Set([...DEFAULT_PET_NAME_CANDIDATES, ...customPetNames])];
     let hitPetName = false;
     for (const term of watchTerms) {
@@ -338,6 +340,7 @@ export function createStatsEngine({
     );
 
     const topPetNames = Object.entries(tokenCounts)
+      .filter(([k]) => k && !PET_NAME_VERB_PREFIX_RE.test(k))
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
       .map(([k]) => k);
@@ -602,7 +605,7 @@ export function createStatsEngine({
     const snap = computeFastSnapshot(lastTs, {
       absenceAlert: Number(cadenceRow.absence_streak) >= 4 && Number(cadenceRow.pet_name_rate_ewma) >= 0.18,
       absenceStreak: Number(cadenceRow.absence_streak) || 0,
-      topPetNames: Object.entries(JSON.parse(cadenceRow.pet_name_tokens_json || '{}')).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k),
+      topPetNames: Object.entries(JSON.parse(cadenceRow.pet_name_tokens_json || '{}')).filter(([k]) => k && !PET_NAME_VERB_PREFIX_RE.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k),
     }, { persist: true });
 
     return { ownerMsgs, ownerTurns, snapshot: snap };

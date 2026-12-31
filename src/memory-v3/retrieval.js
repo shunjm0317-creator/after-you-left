@@ -132,6 +132,7 @@ export function recallUnified({
   budgetTokens = 900,
   limit = 6,
   includeSuperseded = false,
+  excludeL0 = false,
   bypassCooldown = false,
   disableExternalEmbeddingForOwnerPrivate = true,
   externalQueryVec = null,
@@ -181,14 +182,18 @@ export function recallUnified({
     return { traceId, latencyMs, routeUsed };
   };
 
-  // 1. 始终扫描临期/到期约定（不因闲聊跳过，也不受 20m 冷却阻塞）
+  // 1. 始终扫描临期/到期约定（有截止期优先且超过 72h 自动退场；无期限仅保留近 3 天内最新条目防旧话霸屏）
   const duePromises = shadowDb.prepare(`
     SELECT * FROM promises
     WHERE scope = ? AND status IN ('open','reminded')
-      AND (due_at_ms IS NULL OR due_at_ms <= ? + 86400000)
-    ORDER BY COALESCE(due_at_ms, created_at_ms) ASC
+      AND (
+        (due_at_ms IS NOT NULL AND due_at_ms <= ? + 86400000 AND due_at_ms >= ? - 259200000)
+        OR (due_at_ms IS NULL AND created_at_ms >= ? - 259200000)
+      )
+    ORDER BY CASE WHEN due_at_ms IS NOT NULL THEN 0 ELSE 1 END ASC,
+      CASE WHEN due_at_ms IS NOT NULL THEN due_at_ms ELSE -created_at_ms END ASC
     LIMIT 4
-  `).all(scope, nowMs);
+  `).all(scope, nowMs, nowMs, nowMs);
 
   // 2. 纯闲聊短句跳过重检索（0-Token 省开销，但仍返回到期约定与当日热区最新 1 块供衔接）
   if (!cleanQuery || isPureChitchat(cleanQuery)) {
@@ -242,6 +247,7 @@ export function recallUnified({
   const visFilter = scope.startsWith('group:')
     ? `AND c.visibility != 'private'`
     : (scope === 'owner_private' ? `AND (c.visibility != 'scope_only' OR c.source_platform = ?)` : '');
+  const tierFilter = excludeL0 ? `AND c.tier != 'L0'` : '';
 
   const runCardQuery = (sql, params) => shadowDb.prepare(sql).all(...params);
 
@@ -255,7 +261,7 @@ export function recallUnified({
         SELECT c.*, bm25(memory_fts, 3.0, 1.0) AS bm25_raw
         FROM memory_fts
         JOIN memory_cards c ON c.id = memory_fts.card_id
-        WHERE c.scope = ? AND memory_fts MATCH ? AND ${statusFilter} ${visFilter}
+        WHERE c.scope = ? AND memory_fts MATCH ? AND ${statusFilter} ${visFilter} ${tierFilter}
         ORDER BY bm25_raw ASC
         LIMIT 28
       `, baseParams);
@@ -272,7 +278,7 @@ export function recallUnified({
     bm25Rows = runCardQuery(`
       SELECT c.*, -1.0 AS bm25_raw
       FROM memory_cards c
-      WHERE c.scope = ? AND (c.title LIKE ? OR c.body LIKE ?) AND ${statusFilter} ${visFilter}
+      WHERE c.scope = ? AND (c.title LIKE ? OR c.body LIKE ?) AND ${statusFilter} ${visFilter} ${tierFilter}
       ORDER BY c.importance DESC, c.last_referenced_ms DESC
       LIMIT 16
     `, baseParams);
@@ -306,7 +312,7 @@ export function recallUnified({
     SELECT e.card_id, e.vec_blob, c.privacy_sensitive
     FROM card_embeddings e
     JOIN memory_cards c ON c.id = e.card_id
-    WHERE e.scope = ? AND e.model_id = ? AND ${statusFilter}
+    WHERE e.scope = ? AND e.model_id = ? AND ${statusFilter} ${tierFilter}
   `).all(scope, targetModel);
 
   const vecHits = [];
@@ -358,7 +364,7 @@ export function recallUnified({
       : [scope, ...missingIds];
     const extraRows = shadowDb.prepare(`
       SELECT c.* FROM memory_cards c
-      WHERE c.scope = ? AND c.id IN (${placeholders}) AND ${statusFilter} ${visFilter}
+      WHERE c.scope = ? AND c.id IN (${placeholders}) AND ${statusFilter} ${visFilter} ${tierFilter}
     `).all(...extraParams);
     for (const r of extraRows) cardById.set(r.id, r);
   }

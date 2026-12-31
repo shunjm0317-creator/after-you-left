@@ -520,6 +520,7 @@ export function createWakePromptAndScheduler(deps) {
         maxGroups: Number(ctxCfg.privateReadGroupMaxGroups) || 3,
         maxMessages: Number(ctxCfg.privateReadGroupMaxMessages) || 4,
         maxChars: Number(ctxCfg.privateReadGroupMaxChars) || 900,
+        maxAgeMs: Number(ctxCfg.privateReadGroupMaxAgeMs) || (48 * 3600_000),
       });
       if (crossText) crossGroupLine = `${crossText}\n\n`;
     }
@@ -585,6 +586,12 @@ export function createWakePromptAndScheduler(deps) {
       ? (sqliteMemory.buildFrozenZoneABlock(key)?.text || '')
       : '';
     const zoneAMemLine = zoneAMemText ? `${zoneAMemText}\n\n` : '';
+    const dedupSharedMemLine = (() => {
+      if (!sharedMemLine || !zoneAMemText) return sharedMemLine;
+      const zNorm = zoneAMemText.replace(/\s+/g, '');
+      const kept = sharedMemLine.split('\n').filter((ln) => !ln.startsWith('- ') || !zNorm.includes(ln.replace(/^-\s*(?:\[[^\]]*\]|\([^)]*\)|（[^）]*）|\s)+/, '').replace(/\s+/g, '')) || ln.length < 6);
+      return kept.some((ln) => ln.startsWith('- ')) ? kept.join('\n') : '';
+    })();
     const sqliteMemText = (cfg.socialV2?.memoryV2?.enabled !== false)
       ? (specBundle && typeof specBundle.sqliteMemText === 'string' && !weDual?.memoryAnchorKeywords?.length
         ? specBundle.sqliteMemText
@@ -595,6 +602,8 @@ export function createWakePromptAndScheduler(deps) {
           ownerInterop: activeOwnerInterop,
           budgetTokens: isOwnerPrivForMem ? 900 : 450,
           includeTodayTimeline: true,
+          excludeL0: Boolean(zoneAMemText),
+          worldEndCoreText: weDual?.slowCoreText || '',
           maxChars: Number(cfg.socialV2?.memoryV2?.injectMaxChars) || (isOwnerPrivForMem ? 1200 : 600),
           recordTrace: true,
           precomputedFacts,
@@ -605,7 +614,7 @@ export function createWakePromptAndScheduler(deps) {
       : '';
     const sqliteMemLine = sqliteMemText ? `${sqliteMemText}\n\n` : '';
     const sqliteMemSig = hashDietTextSig(sqliteMemLine);
-    const sharedMemSig = hashDietTextSig(sharedMemLine);
+    const sharedMemSig = hashDietTextSig(dedupSharedMemLine);
     const sqliteSkipped = Boolean(
       useDiet
       && !isFreshRotation
@@ -628,7 +637,7 @@ export function createWakePromptAndScheduler(deps) {
       dietMeta.sharedSkipped = sharedSkipped;
     }
     const effSqliteMemLine = sqliteSkipped ? '' : sqliteMemLine;
-    const effSharedMemLine = sharedSkipped ? '' : sharedMemLine;
+    const effSharedMemLine = sharedSkipped ? '' : dedupSharedMemLine;
     const loreText = lorebookManager
       ? (specBundle && typeof specBundle.loreText === 'string'
         ? specBundle.loreText
@@ -744,10 +753,12 @@ export function createWakePromptAndScheduler(deps) {
     const collectStickerHintLine = unreadImgIds.length > 0
       ? `【偷图小提醒】本轮群友发了图片/表情（messageId=${unreadImgIds.join(', ')}）：用 qq_get_message_images 看完后，如果觉得搞笑、魔性或有梗，非常鼓励顺手调一次 qq_collect_sticker(key, messageId, token, remark, tags) 偷进本群表情库，以后聊天直接拿群友的图用 qq_send_sticker 反杀/玩梗会超像活人（挑真正好玩的偷，普通截图/二维码/广告不偷，单轮最多偷 1 张）。\n\n`
       : '';
-    const isProactiveWake = reason === 'proactiveCheck';
+    const isChatVoiceTurn = !isTimerWakeReason(reason)
+      && !/^(?:proactiveCheck|replyCheck|timeout|ncm|fact_check|pet_|sleep_bust|scene_hook_|ownerEventAlarm|ownerMorningAlarm)/i.test(String(reason || ''))
+      && Array.isArray(st.unread) && st.unread.some((m) => m && !m.isSelf);
     const bvWake = customPatchesWake?.breezeVoice || {};
     let mustVoiceThisTurn = false;
-    if (!isProactiveWake && bvWake.enabled !== false && Number(bvWake.everyNTurns) > 0 && cfg.socialV2?.voice?.tts?.enabled === true && v2ToolEnabled('sendVoice')) {
+    if (isChatVoiceTurn && bvWake.enabled !== false && Number(bvWake.everyNTurns) > 0 && cfg.socialV2?.voice?.tts?.enabled === true && v2ToolEnabled('sendVoice')) {
       st._breezeVoiceTurnCount = (Number(st._breezeVoiceTurnCount) || 0) + 1;
       if (st._breezeVoiceTurnCount >= Number(bvWake.everyNTurns)) {
         mustVoiceThisTurn = true;
@@ -794,7 +805,7 @@ export function createWakePromptAndScheduler(deps) {
     const lazyToolHintLine = (bananaLine || '') + (intentSniff.compactLazyHint || '');
     const preSleepEnabled = cfg.socialV2?.wake?.preSleepWaitEnabled === true && !isPrivateSessionKey(key);
     const preSleepMs = Math.max(0, Number(cfg.socialV2?.wake?.preSleepWaitMs) || 300000);
-    const proactiveLine = promptHints.proactiveHintEnabled
+    const proactiveLine = (promptHints.proactiveHintEnabled && !isPrivateSessionKey(key))
       ? '【积极性】群里有你能接的话题就自然接一句；群友互聊、没你插嘴余地或没话可说时直接标已读潜水。\n\n'
       : '';
     const lastMsg = [...(Array.isArray(st.recentMessages) ? st.recentMessages : [])].reverse().find((m) => m && !m.isSelf);
@@ -882,7 +893,7 @@ export function createWakePromptAndScheduler(deps) {
     const companionLine = (petL0Line || notebookLine || worldEndLine) ? `${[petL0Line, notebookLine, worldEndLine].filter(Boolean).join('\n')}\n\n` : '';
     // 新生活日程与 6 标签文字衣柜：严格仅在主人私聊注入，群聊零注入！
     const scheduleText = (isOwnerPrivTurn && !skipStaticProactiveScene)
-      ? (afterYouLife?.buildOwnerPrivatePromptInjection?.(Date.now()) || '')
+      ? (afterYouLife?.buildOwnerPrivatePromptInjection?.(Date.now(), { includeNaiTags: Boolean(intentSniff.needsImageGen) }) || '')
       : '';
     const scheduleLine = scheduleText ? `${scheduleText}\n\n` : '';
     const groupStyleText = isGroupSessionKey(key) ? groupStyleManager.buildPromptInjection(key) : '';
@@ -900,7 +911,7 @@ export function createWakePromptAndScheduler(deps) {
     if (Array.isArray(wcTr.speakerIds) && wcTr.speakerIds.length) wcTriggers.push(`指定成员(${wcTr.speakerIds.length}:${wcTr.speakerIds.join(',')})`);
     if (wcTr.anyMessage) wcTriggers.push('任意消息');
     if (Number(wcTr.probability) > 0) wcTriggers.push(`概率${wcTr.probability}`);
-    const wakeLine = `【当前唤醒】${wcMode}，${wcTime}${wcTriggers.length ? `；触发：${wcTriggers.join('/')}` : ''}\n\n`;
+    const wakeLine = isPrivateSessionKey(key) ? '' : `【当前唤醒】${wcMode}，${wcTime}${wcTriggers.length ? `；触发：${wcTriggers.join('/')}` : ''}\n\n`;
     const initialPromptText = (reason === 'bootstrap' || isFreshRotation) ? formatInitialPromptV2(key) : '';
     const initialPromptLine = initialPromptText ? `${initialPromptText}\n\n` : '';
     const effCgForKey = resolveEffectiveContextGuard(cfg.agy?.contextGuard, key);
