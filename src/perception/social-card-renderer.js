@@ -26,14 +26,27 @@ function escHtml(s) {
   }[c]));
 }
 
-export function findLocalHeadlessBrowser() {
-  const candidates = [
-    path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
-    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
-    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
-    path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Google', 'Chrome', 'Application', 'chrome.exe'),
-    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'Application', 'chrome.exe') : '',
+/**
+ * 国内外无头浏览器分流查找：
+ * - domestic（国内网站如抖音/B站）：优先 Microsoft Edge (`msedge.exe`) 直连，未安装时回退 Chrome；
+ * - overseas（国外网站如 X/Twitter）：优先 Google Chrome (`chrome.exe`) 走代理，未安装时回退 Edge。
+ */
+export function findLocalHeadlessBrowser(region = 'domestic') {
+  const pf = process.env.ProgramFiles || 'C:\\Program Files';
+  const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+  const localApp = process.env.LOCALAPPDATA || '';
+  const edgePaths = [
+    path.join(pf86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+    path.join(pf, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+  ];
+  const chromePaths = [
+    path.join(pf, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    path.join(pf86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    localApp ? path.join(localApp, 'Google', 'Chrome', 'Application', 'chrome.exe') : '',
   ].filter(Boolean);
+  const candidates = region === 'overseas'
+    ? [...chromePaths, ...edgePaths]
+    : [...edgePaths, ...chromePaths];
   for (const p of candidates) {
     try { if (fs.existsSync(p)) return p; } catch {}
   }
@@ -215,7 +228,8 @@ export async function renderSocialPostCard({
   const outPath = path.join(mediaCacheDir, `img_${crypto.randomBytes(12).toString('hex')}.png`);
   const html = buildSocialCardHtml({ platform, authorName, handle, text, publishedAtMs, thumbnailUrl });
 
-  const browser = preferHeadless ? findLocalHeadlessBrowser() : '';
+  const browserRegion = String(platform).toLowerCase() === 'x' ? 'overseas' : 'domestic';
+  const browser = preferHeadless ? findLocalHeadlessBrowser(browserRegion) : '';
   if (browser) {
     const tmpHtml = path.join(mediaCacheDir, `.card_${crypto.randomBytes(6).toString('hex')}.html`);
     try {

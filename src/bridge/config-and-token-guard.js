@@ -20,6 +20,7 @@ import {
 import { normalizeBiliConfig } from '../bili-client.js';
 import { normalizeGroupStyleConfig } from '../group-style.js';
 import { normalizeWorldEndConfig } from '../world-end/index.js';
+import { normalizePerceptionConfig } from '../perception/index.js';
 import { DEFAULT_DOUYIN_CONFIG, normalizeDouyinConfig } from '../douyin-watch.js';
 import { normalizeSharedMemoryConfig } from '../shared-memory.js';
 import { normalizeGenericChannelConfig } from '../generic-adapter.js';
@@ -809,6 +810,11 @@ export function createConfigAndTokenGuard({
     cfg.genericChannel = normalizeGenericChannelConfig(file.genericChannel);
     cfg.groupStyle = normalizeGroupStyleConfig(file.groupStyle);
     cfg.worldEnd = normalizeWorldEndConfig(file.worldEnd);
+    cfg.perception = normalizePerceptionConfig(file.perception);
+    if (cfg.perception?.mobile?.token) rememberProtectedCredential(cfg.perception.mobile.token);
+    cfg.desktopPet = (file.desktopPet && typeof file.desktopPet === 'object' && !Array.isArray(file.desktopPet))
+      ? { ...file.desktopPet }
+      : {};
     cfg.updater = normalizeUpdaterConfig(file.updater);
 
     return cfg;

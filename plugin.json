@@ -1,7 +1,7 @@
 {
   "name": "after-you-left",
   "displayName": "你离开后的世界",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "author": "Bilibili 在雨后的世界 (shunjm0317-creator)",
   "description": "你离开后的世界 —— 当你合上电脑后，时间依然在安静流动的 AI 陪伴与自驱生态插件（Linear Precision 双主题控制台），支持 NapCat / OpenQQ / SnowLuma / LLOneBot / Lagrange 等标准 OneBot v11 机器人。",
   "logo": "assets/plugin-logo.jpg",

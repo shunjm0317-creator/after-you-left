@@ -865,7 +865,7 @@ export function createDouyinCdpController({
     }
   }
 
-  async function ensureBrowserReadyInner({ openHome = true, pauseOnOpen = true, mute = false, minimize = false } = {}) {
+  async function ensureBrowserReadyInner({ openHome = true, pauseOnOpen = true, mute = false, minimize = false, headless = false } = {}) {
     let ver = await probeCdpVersion(1000);
     if (!ver) {
       const cfg = getConfig() || {};
@@ -888,15 +888,19 @@ export function createDouyinCdpController({
         '--disable-background-timer-throttling',
         '--autoplay-policy=no-user-gesture-required',
       ];
-      if (mute || cfg.muteOnLaunch) args.push('--mute-audio');
-      if (openHome) args.push(DOUYIN_HOME_URL);
+      if (headless) {
+        args.push('--headless=new', '--disable-gpu', '--window-size=1280,900', '--mute-audio');
+      } else {
+        if (mute || cfg.muteOnLaunch) args.push('--mute-audio');
+        if (openHome) args.push(DOUYIN_HOME_URL);
+      }
 
       const child = spawn(browserBin, args, {
-        detached: true,
+        detached: !headless,
         stdio: 'ignore',
-        windowsHide: false,
+        windowsHide: Boolean(headless),
       });
-      child.unref();
+      if (!headless) child.unref();
       launchedBySelf = true;
       launchedChildPid = Number(child.pid) || 0;
 
@@ -2330,6 +2334,7 @@ export function createDouyinCdpController({
       lastChatPageId = '';
     }
     const browserBin = detectSystemBrowserBinary(getConfig()?.browserPath || '');
+    const hasSavedProfile = fs.existsSync(path.join(profileDir, 'Default')) || fs.existsSync(path.join(profileDir, 'Local State'));
     return {
       connected,
       launchedBySelf,
@@ -2337,6 +2342,7 @@ export function createDouyinCdpController({
       browserAvailable: Boolean(browserBin),
       browserName: browserBin ? path.basename(browserBin) : '',
       profileDir,
+      hasSavedProfile,
       windowState,
       lastError,
       state,
@@ -2400,15 +2406,34 @@ export function createDouyinCdpController({
     sendDirectMessage: (...a) => withPageLock(() => sendDirectMessage(...a)),
     readUnreadDirectMessages: (...a) => withPageLock(() => readUnreadDirectMessages(...a)),
     postVideoComment: (...a) => withPageLock(() => postVideoComment(...a)),
-    fetchOwnerPersonalSummary: (opts = {}) => withPageLock(() => fetchDouyinOwnerPersonalSummary({
-      probeCdpVersion,
-      openNewDouyinTab,
-      closeTargetById,
-      CdpSessionClient,
-      sleep,
-      log,
-      maxPerTab: opts?.maxPerTab,
-    })),
+    fetchOwnerPersonalSummary: (opts = {}) => withPageLock(async () => {
+      let launchedTempHeadless = false;
+      const ver = await probeCdpVersion(700);
+      if (!ver) {
+        const canHeadless = opts?.allowHeadlessFallback !== false
+          && (fs.existsSync(path.join(profileDir, 'Default')) || fs.existsSync(path.join(profileDir, 'Local State')));
+        if (!canHeadless) {
+          return { ok: false, reason: 'douyin_cdp_not_connected', error: '请先在抖音页面启动专用 Edge 浏览器扫码登录一次' };
+        }
+        await ensureBrowserReadyInner({ openHome: false, pauseOnOpen: false, mute: true, headless: true });
+        launchedTempHeadless = true;
+      }
+      try {
+        return await fetchDouyinOwnerPersonalSummary({
+          probeCdpVersion,
+          openNewDouyinTab,
+          closeTargetById,
+          CdpSessionClient,
+          sleep,
+          log,
+          maxPerTab: opts?.maxPerTab,
+        });
+      } finally {
+        if (launchedTempHeadless) {
+          await closeBrowser().catch(() => {});
+        }
+      }
+    }),
     closeBrowser,
   };
 }

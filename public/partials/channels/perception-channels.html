@@ -206,10 +206,11 @@
     </h2>
     <div class="row u-gap-6 u-wrap">
       <span class="pill" id="xPercStatusPill">未开启</span>
+      <span class="pill" id="xCdpStatusPill">Chrome CDP：未登录</span>
       <span class="pill b">A 级明面线索 · 坦荡甩图关心</span>
     </div>
   </div>
-  <p class="meta u-mt-4">① 官方 X Archive <code>data/tweets.js</code> 零风控冷启动，直入「一次性底色蒸馏」；② 仅低频只读盯主人自己的 1 个账号，新发高情绪动态自动渲染干净卡片图直发 QQ 坦荡关心（并激活 8m 桌宠静默锁）。</p>
+  <p class="meta u-mt-4">① 推荐点下方「打开 Chrome 登录 X」完成一次登录（国外 X 走专属谷歌浏览器 Chrome CDP 无头静默读取，自动命中 Chrome 代理规则、彻底告别匿名 429；国内抖音则走 Edge 无头直连）；② 也支持官方 X Archive 冷启动或自建 RSS。</p>
 
   <div class="setting-list ts-inset-list u-mt-10">
     <label class="setting-row u-pointer">
@@ -259,6 +260,7 @@
 
   <div class="row u-gap-8 u-wrap u-items-center u-mt-12">
     <button type="button" class="primary small" id="xPercSaveBtn">保存 X 配置</button>
+    <button type="button" class="small" id="xPercOpenLoginBtn" title="拉起零调试参数的纯净谷歌浏览器窗口登录 X（登完请关闭该窗口，后续后台 Chrome 无头静默拉取）">打开 Chrome 登录 X</button>
     <button type="button" class="small" id="xPercPollNowBtn">立即拉取一次</button>
     <span class="meta" id="xPercMsg" role="status"></span>
   </div>

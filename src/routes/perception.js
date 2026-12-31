@@ -13,6 +13,7 @@ import {
   generatePerceptionToken,
   normalizePerceptionConfig,
 } from '../perception/index.js';
+import { ensureConfigStore } from '../kernel/config-store.js';
 
 export function createPerceptionRoutes(ctx) {
   return async function handlePerceptionRoutes(req, _res, url, { readBody, sendJson }) {
@@ -53,7 +54,19 @@ export function createPerceptionRoutes(ctx) {
       const snap = hub?.getSnapshot?.() || { ok: true, pc: {}, mobile: {}, socialWatch: {}, arbitration: {} };
       const hookStats = ctx.services?.optional?.('perception.socialHooks')?.getStats?.() || {};
       const dyFunnel = dyPersonal?.getFunnelStats?.() || {};
-      sendJson({ ...snap, hookStats, douyinFunnel: dyFunnel });
+      const xCdp = xConnector?.getCdpStatus ? await xConnector.getCdpStatus().catch(() => null) : null;
+      sendJson({ ...snap, hookStats, douyinFunnel: dyFunnel, xCdp });
+      return true;
+    }
+
+    if (req.method === 'POST' && p === '/api/perception/x/open-login') {
+      if (!xConnector?.openLoginWindow) {
+        sendJson({ ok: false, error: 'X Chrome CDP 控制器尚未初始化' }, 503);
+        return true;
+      }
+      const body = await readBody();
+      const res = await xConnector.openLoginWindow({ handle: body?.handle || '' });
+      sendJson(res, res.ok ? 200 : 400);
       return true;
     }
 
@@ -83,6 +96,8 @@ export function createPerceptionRoutes(ctx) {
 
       if (ctx.configStore?.patchSection) {
         ctx.configStore.patchSection('perception', next, { reason: 'route_perception_config' });
+      } else if (ctx.ROOT && typeof ctx.readConfigObject === 'function' && typeof ctx.atomicWriteJson === 'function') {
+        ensureConfigStore(ctx).patchSection('perception', next, { reason: 'route_perception_config' });
       } else {
         cfg.perception = next;
       }

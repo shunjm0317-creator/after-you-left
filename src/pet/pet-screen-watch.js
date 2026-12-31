@@ -466,11 +466,13 @@ export function createPetScreenWatch({
     return broadcastScreenStatus(ts);
   }
 
-  function getForegroundStateForExpectation(ts = now()) {
-    const hub = getPerceptionHub?.();
-    const hubFg = hub?.getForegroundSnapshot?.(ts);
-    if (hubFg && hubFg.online && hubFg.source === 'perception_hub') {
-      return hubFg;
+  function getForegroundStateForExpectation(ts = now(), { skipHub = false } = {}) {
+    if (!skipHub) {
+      const hub = getPerceptionHub?.();
+      const hubFg = hub?.getForegroundSnapshot?.(ts, { allowPetFallback: false });
+      if (hubFg && hubFg.online && hubFg.source === 'perception_hub') {
+        return hubFg;
+      }
     }
     return {
       online: Boolean(petManager?.isOnline?.() || (fg.updatedAt > 0 && (ts - fg.updatedAt) <= L0_STALE_MS)),

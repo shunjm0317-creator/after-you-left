@@ -19,6 +19,7 @@ import {
   normalizePerceptionConfig,
 } from '../perception/index.js';
 import { createXPersonalConnector, ingestXArchiveSource } from '../world-end/connectors/x-personal.js';
+import { createXChromeCdpController } from '../world-end/connectors/x-cdp.js';
 import { createDouyinPersonalConnector } from '../world-end/connectors/douyin-personal.js';
 import { projectLegacyScheduleFromV3 } from '../autonomy/outbox-planner.js';
 import { createBiliPollRuntime } from '../bridge/bili-poll-runtime.js';
@@ -215,11 +216,17 @@ export function assembleDomainPlugins(ctx) {
     return sem.chatJson({ systemPrompt, userPrompt, timeoutMs, usageModule: usageModule || 'scene_social_eval' });
   };
 
+  const xChromeCdp = createXChromeCdpController({
+    stateDir: paths.STATE_DIR,
+    log,
+  });
+
   const xPersonalConnector = createXPersonalConnector({
     getConfig: () => normalizePerceptionConfig(cfg.perception),
     worldEndManager: companionAndSlow.worldEndManager,
     perceptionHub,
     sceneSocialHooks,
+    xChromeCdp,
     fetchImpl: proxyAwareFetch,
     chatJsonFn: auxChatJsonForSocial,
     log,

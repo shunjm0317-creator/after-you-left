@@ -391,6 +391,7 @@
           if (typeof globalScope.loadOnboardingConfig === 'function') void globalScope.loadOnboardingConfig();
           if (typeof globalScope.loadAfterYouPanel === 'function') void globalScope.loadAfterYouPanel();
           if (typeof globalScope.refreshExternalSourcesLists === 'function') void globalScope.refreshExternalSourcesLists();
+          if (typeof globalScope.refreshPerceptionPanels === 'function') void globalScope.refreshPerceptionPanels();
         } else if (ch === 'bilibili') {
           if (typeof globalScope.refreshBiliAdmin === 'function') {
             void globalScope.refreshBiliAdmin({ fillForm: !globalScope.biliFormLoaded });

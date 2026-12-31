@@ -232,8 +232,9 @@ export function createPerceptionHub({
     return emotionalCheckinGuardUntilMs > nowMs;
   }
 
-  // ── 统一前景快照（彻底脱离 Live2D 依赖） ──
-  function getForegroundSnapshot(nowMs = now()) {
+  // ── 统一前景快照（彻底脱离 Live2D 依赖，严禁与 petScreenWatch 双向递归） ──
+  let readingFgFromPet = false;
+  function getForegroundSnapshot(nowMs = now(), { allowPetFallback = true } = {}) {
     const pcSnap = pcWatcher.getSnapshot(nowMs);
     if (pcSnap.enabled && (pcSnap.running || pcSnap.updatedAt > 0)) {
       return {
@@ -254,31 +255,38 @@ export function createPerceptionHub({
         behaviorSignals: pcSnap.behaviorSignals,
       };
     }
-    // 降级兼容：若用户未开全局电脑感知但开了桌宠，则平滑读取桌宠上报前景
-    const petSw = getPetScreenWatch?.();
-    const petFg = petSw?.getForegroundStateForExpectation?.(nowMs) || null;
-    if (petFg && petFg.online) {
-      const bl = evaluatePrivacyBlacklist(petFg, normalizePerceptionConfig(getConfig()).pc);
-      if (bl.blocked) {
-        return {
-          online: true,
-          source: 'pet_fallback',
-          process: '',
-          title: '',
-          appLabel: '',
-          category: 'private_masked',
-          fullscreen: false,
-          idleSec: petFg.idleSec || 0,
-          isLocked: Boolean(petFg.isLocked),
-          privacyBlocked: true,
-          matchedRule: bl.matchedRule,
-          startedAt: 0,
-          windowStableSince: 0,
-          updatedAt: petFg.updatedAt || nowMs,
-          behaviorSignals: [],
-        };
+    // 降级兼容：若用户未开全局电脑感知但开了桌宠，则单向读取桌宠本地前景（skipHub=true 物理阻断双向回环）
+    if (allowPetFallback && !readingFgFromPet) {
+      readingFgFromPet = true;
+      try {
+        const petSw = getPetScreenWatch?.();
+        const petFg = petSw?.getForegroundStateForExpectation?.(nowMs, { skipHub: true }) || null;
+        if (petFg && petFg.online) {
+          const bl = evaluatePrivacyBlacklist(petFg, normalizePerceptionConfig(getConfig()).pc);
+          if (bl.blocked) {
+            return {
+              online: true,
+              source: 'pet_fallback',
+              process: '',
+              title: '',
+              appLabel: '',
+              category: 'private_masked',
+              fullscreen: false,
+              idleSec: petFg.idleSec || 0,
+              isLocked: Boolean(petFg.isLocked),
+              privacyBlocked: true,
+              matchedRule: bl.matchedRule,
+              startedAt: 0,
+              windowStableSince: 0,
+              updatedAt: petFg.updatedAt || nowMs,
+              behaviorSignals: [],
+            };
+          }
+          return { ...petFg, source: 'pet_fallback', privacyBlocked: false, matchedRule: '', behaviorSignals: [] };
+        }
+      } finally {
+        readingFgFromPet = false;
       }
-      return { ...petFg, source: 'pet_fallback', privacyBlocked: false, matchedRule: '', behaviorSignals: [] };
     }
     return {
       online: false,

@@ -220,6 +220,26 @@
         xPill.textContent = !soc.xEnabled ? '未开启' : (ss.xLastError ? `异常: ${ss.xLastError}` : (soc.xHandle ? `监控 @${soc.xHandle}${srcTag}` : '待填 Handle'));
         xPill.className = `pill ${soc.xEnabled && soc.xHandle && !ss.xLastError ? 'g' : (soc.xEnabled ? 'y' : '')}`;
       }
+      const xCdpPill = document.getElementById('xCdpStatusPill');
+      if (xCdpPill) {
+        const xc = snap?.xCdp || null;
+        if (!xc) {
+          xCdpPill.textContent = 'Chrome CDP：待检';
+          xCdpPill.className = 'pill';
+        } else if (!xc.browserAvailable) {
+          xCdpPill.textContent = 'Chrome CDP：未检测到 Chrome';
+          xCdpPill.className = 'pill y';
+        } else if (xc.running) {
+          xCdpPill.textContent = `Chrome CDP：窗口运行中 (:${xc.port})`;
+          xCdpPill.className = 'pill g';
+        } else if (xc.hasSavedProfile) {
+          xCdpPill.textContent = 'Chrome CDP：已登录（自动无头就绪）';
+          xCdpPill.className = 'pill g';
+        } else {
+          xCdpPill.textContent = 'Chrome CDP：未登录';
+          xCdpPill.className = 'pill';
+        }
+      }
 
       // 抖音个人动态去噪面板（嵌入抖音 Tab）
       setChk('dyPersonalEnabled', soc.douyinPersonalEnabled);
@@ -287,8 +307,8 @@
     async function refreshPerceptionPanels() {
       try {
         const [cfgRes, snapRes] = await Promise.all([
-          globalScope.api('/api/perception/config'),
-          globalScope.api('/api/perception/snapshot'),
+          globalScope.api('/api/perception/config').catch(() => null),
+          globalScope.api('/api/perception/snapshot').catch(() => null),
         ]);
         if (cfgRes?.ok) {
           lastPerceptionConfig = cfgRes.config;
@@ -404,6 +424,16 @@
             xCardAttach: Boolean(document.getElementById('xPercCardAttach')?.checked),
           },
         }, { msgId: 'xPercMsg' });
+      });
+      document.getElementById('xPercOpenLoginBtn')?.addEventListener('click', async () => {
+        const handle = String(document.getElementById('xPercHandle')?.value || '').trim().replace(/^@+/, '');
+        setMsg('xPercMsg', '正在拉起专属 Chrome 登录窗口…');
+        const r = await globalScope.api('/api/perception/x/open-login', {
+          method: 'POST',
+          body: JSON.stringify({ handle }),
+        }).catch((e) => ({ ok: false, error: e?.message }));
+        setMsg('xPercMsg', r?.ok ? (r.message || '已打开专属 Chrome 登录窗口') : `打开失败：${r?.error || '未检测到 Chrome'}`, !r?.ok);
+        void refreshPerceptionPanels();
       });
       document.getElementById('xPercPollNowBtn')?.addEventListener('click', async () => {
         setMsg('xPercMsg', '正在拉取本人公开动态…');

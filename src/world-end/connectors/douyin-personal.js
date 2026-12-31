@@ -258,12 +258,13 @@ export function createDouyinPersonalConnector({
       const st = typeof cdp.getRuntimeStatus === 'function'
         ? await cdp.getRuntimeStatus()
         : await cdp.getStatus();
-      if (!st?.connected) {
+      const canRunHeadlessEdge = !st?.connected && Boolean(st?.hasSavedProfile) && typeof cdp.fetchOwnerPersonalSummary === 'function';
+      if (!st?.connected && !canRunHeadlessEdge) {
         return { ok: false, reason: 'douyin_cdp_not_connected' };
       }
-      // 复用已有 CDP 连接安全只读查询本人作品 / 喜欢 / 收藏摘要（绝不另起浏览器，遇验证立即熔断）
+      // 复用已有 Edge CDP 连接（或未开窗时以 Edge 无头静默拉起已登录资料目录）安全只读查询本人作品 / 喜欢 / 收藏摘要
       if (typeof cdp.fetchOwnerPersonalSummary === 'function') {
-        const snap = await cdp.fetchOwnerPersonalSummary();
+        const snap = await cdp.fetchOwnerPersonalSummary({ allowHeadlessFallback: canRunHeadlessEdge });
         if (snap && snap.ok === false) {
           const reason = snap.reason || snap.error || 'profile_fetch_failed';
           perceptionHub?.updateSocialStatus?.({ douyinLastPollAtMs: nowMs, douyinLastError: reason });

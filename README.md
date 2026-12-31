@@ -2,7 +2,7 @@
 
 <p align="left">
   <img src="assets/author-avatar.jpg" width="76" height="76" alt="Bilibili 在雨后的世界" style="border-radius:16px;vertical-align:middle;margin-right:12px" />
-  <b>作者：Bilibili 在雨后的世界（GitHub: <a href="https://github.com/shunjm0317-creator">@shunjm0317-creator</a>）· 当前版本：v1.3.0</b>
+  <b>作者：Bilibili 在雨后的世界（GitHub: <a href="https://github.com/shunjm0317-creator">@shunjm0317-creator</a>）· 当前版本：v1.3.1</b>
 </p>
 
 > **大多数 AI 只在你敲下回车的瞬间才存在；你合上电脑，它的世界就停摆了。**  

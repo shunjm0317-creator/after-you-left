@@ -22,7 +22,7 @@ import {
 } from './wechat-moect.js';
 import { proxyAwareFetch } from '../../system-proxy.js';
 
-const NEG_OR_HIGH_MOOD_RE = /(?:好累|崩溃|烦死|难过|难受|委屈|想哭|失眠|睡不着|撑不住|压力|焦虑|emo|孤独|绝望|无语|气死|破防|好开心|太爽了|绝了|终于|中奖|出片|tired|exhausted|sad|crying|cant\s*sleep|anxious|depressed|happy|excited)/i;
+const NEG_OR_HIGH_MOOD_RE = /(?:好累|崩溃|烦死|难过|难受|委屈|想哭|失眠|睡不着|撑不住|压力|焦虑|emo|孤独|绝望|无语|气死|破防|好开心|太爽了|绝了|终于|中奖|出片|tired|exhausted|sad|crying|cant\s*sleep|anxious|depressed|happy|excited|寂し|つらい|しんどい|疲れ|眠れな|ひとり|悲し|泣き|無理|最悪|嬉しい|楽し|最高)/i;
 
 /**
  * 解析 X Archive data/tweets.js 或 JSON 推文数组
@@ -280,6 +280,7 @@ export function createXPersonalConnector({
   worldEndManager = null,
   perceptionHub = null,
   sceneSocialHooks = null,
+  xChromeCdp = null,
   fetchImpl = proxyAwareFetch,
   chatJsonFn = null,
   now = () => Date.now(),
@@ -369,13 +370,37 @@ export function createXPersonalConnector({
       if (Array.isArray(inlinePosts)) {
         return await processLivePosts(inlinePosts, { handle, nowMs });
       }
-      if (typeof fetchImpl !== 'function') {
-        return { ok: false, reason: 'no_fetch' };
-      }
-
       const explicitFeed = String(feedUrl || socCfg.xFeedUrl || '').trim();
       const explicitProxy = String(proxyUrl || socCfg.xProxyUrl || '').trim();
       const proxyOpts = explicitProxy ? { proxyUrl: explicitProxy } : {};
+
+      // 路线 A 优先：未填自定义 RSS 且已配置/登录专属谷歌浏览器 (Chrome) CDP 时，优先走 Chrome CDP 读取本人主页（自动走 Chrome 代理，告别 429）
+      if (!explicitFeed && xChromeCdp && typeof xChromeCdp.fetchProfileTimeline === 'function') {
+        const cdpSt = typeof xChromeCdp.getStatus === 'function' ? await xChromeCdp.getStatus().catch(() => null) : null;
+        if (cdpSt?.running || cdpSt?.hasSavedProfile) {
+          const cdpRes = await xChromeCdp.fetchProfileTimeline({ handle });
+          if (cdpRes?.ok) {
+            const posts = Array.isArray(cdpRes.posts) ? cdpRes.posts : [];
+            const procRes = await processLivePosts(posts, { handle, authorName: posts[0]?.authorName || '', nowMs });
+            perceptionHub?.updateSocialStatus?.({
+              xLastPollAtMs: nowMs,
+              xLastSource: 'chrome_cdp',
+              xLastPostId: String(posts[0]?.id || ''),
+              xLastError: '',
+            });
+            return { ...procRes, source: 'chrome_cdp' };
+          }
+          if (cdpRes?.loginRequired) {
+            const errMsg = cdpRes.error || 'X 尚未登录或需要人机验证，请点击「打开 Chrome 登录 X」完成登录';
+            perceptionHub?.updateSocialStatus?.({ xLastPollAtMs: nowMs, xLastSource: 'chrome_cdp', xLastError: errMsg });
+            return { ok: false, loginRequired: true, source: 'chrome_cdp', error: errMsg };
+          }
+        }
+      }
+
+      if (typeof fetchImpl !== 'function') {
+        return { ok: false, reason: 'no_fetch' };
+      }
 
       // 候选抓取链：
       // 1) 用户自填自定义 RSS/JSON 镜像 -> 优先使用；
@@ -441,9 +466,9 @@ export function createXPersonalConnector({
 
       const errSummary = errors.join(' | ').slice(0, 140) || '拉取失败';
       const hint = /429/.test(errSummary)
-        ? `${errSummary}（触发 X 限流，建议调大轮询间隔或填写自建 RSS 地址）`
+        ? `${errSummary}（触发 X 匿名限流，建议点击「打开 Chrome 登录 X」走专属谷歌浏览器直连，或填写自定义 RSS 地址）`
         : (/403|404|ECONNREFUSED|timeout|ETIMEDOUT/i.test(errSummary)
-          ? `${errSummary}（请确认 Clash 代理畅通，或填写代理/自定义 RSS 地址）`
+          ? `${errSummary}（请确认代理畅通，或点击「打开 Chrome 登录 X」走专属谷歌浏览器直连）`
           : errSummary);
       perceptionHub?.updateSocialStatus?.({ xLastPollAtMs: nowMs, xLastSource: 'failed', xLastError: hint });
       log?.(`[x-personal] 轮询全部源失败: ${hint}`);
@@ -480,5 +505,11 @@ export function createXPersonalConnector({
     syncConfig: () => start(),
     pollOnce,
     processLivePosts,
+    getCdpStatus: () => (xChromeCdp?.getStatus ? xChromeCdp.getStatus() : Promise.resolve(null)),
+    openLoginWindow: (opts = {}) => (
+      xChromeCdp?.openLoginWindow
+        ? xChromeCdp.openLoginWindow({ handle: opts?.handle || getConfig()?.socialWatch?.xHandle || '' })
+        : Promise.resolve({ ok: false, error: 'Chrome CDP 控制器未初始化' })
+    ),
   };
 }

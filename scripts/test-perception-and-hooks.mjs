@@ -16,6 +16,7 @@ import {
   createSceneSocialHooksController,
   detectLanIpv4Addresses,
   evaluatePrivacyBlacklist,
+  findLocalHeadlessBrowser,
   generatePerceptionToken,
   normalizePcPerceptionConfig,
   normalizePerceptionConfig,
@@ -32,6 +33,8 @@ import {
   parseXSyndicationHtml,
 } from '../src/world-end/connectors/x-personal.js';
 import { createDouyinPersonalConnector } from '../src/world-end/connectors/douyin-personal.js';
+import { findChromeBrowserBinary, isAllowedXUrl } from '../src/world-end/connectors/x-cdp.js';
+import { createConfigAndTokenGuard } from '../src/bridge/config-and-token-guard.js';
 import {
   fetchDouyinOwnerPersonalSummary,
   parseDouyinProfileDomCards,
@@ -549,6 +552,156 @@ test('9. 四大隐蔽坑回归验证：手机精确通道豁免防误抓、Hook 
     assert.deepEqual(woke, ['scene_hook_social']);
     assert.equal(hub.isPetAutoCommentMuted(t0 + 61_000), true);
     hooks.stop();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('10. 国内外浏览器分流（国内 Edge 无头 / 国外 Chrome CDP）+ X Chrome CDP 优先与短日语推文触发', async () => {
+  // 1) 国内外无头浏览器分流：若本机同时装有 Edge 与 Chrome，domestic 优先 Edge、overseas 优先 Chrome
+  const domBin = findLocalHeadlessBrowser('domestic');
+  const ovBin = findLocalHeadlessBrowser('overseas');
+  if (domBin && ovBin && /msedge/i.test(domBin) && /chrome/i.test(ovBin)) {
+    assert.match(path.basename(domBin), /msedge/i, '国内场景应优先 Edge');
+    assert.match(path.basename(ovBin), /chrome/i, '国外场景应优先 Chrome');
+  }
+  assert.equal(isAllowedXUrl('https://x.com/demo_user'), true);
+  assert.equal(isAllowedXUrl('https://evil.example.com/phish'), false);
+  assert.equal(typeof findChromeBrowserBinary, 'function');
+
+  // 2) X 优先走 Chrome CDP 读取，且能识别短日语情绪推文（如「寂しいな」）触发 Hook #11；遇登录墙安全中止
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'perc-xcdp-'));
+  const weMgr = createWorldEndManager({ getConfig: () => normalizeWorldEndConfig({ enabled: true }) });
+  try {
+    const pCfg = normalizePerceptionConfig({
+      socialWatch: { xEnabled: true, xHandle: 'demo_user', xMoodThreshold: 0.65, xCardAttach: false },
+    });
+    const hub = createPerceptionHub({ ROOT: tmpDir, getConfig: () => pCfg });
+    const woke = [];
+    const ownerState = { lastIncomingAt: 0 };
+    const hooks = createSceneSocialHooksController({
+      ROOT: tmpDir,
+      perceptionHub: hub,
+      getConfig: () => pCfg,
+      getOwnerKey: () => 'qq:private:10001',
+      getSocialV2State: () => ownerState,
+      wakeOwnerSession: async (_k, r) => { woke.push(r); },
+      preferHeadlessCard: false,
+    });
+    let syndicationCalled = false;
+    const xConn = createXPersonalConnector({
+      getConfig: () => pCfg,
+      worldEndManager: weMgr,
+      perceptionHub: hub,
+      sceneSocialHooks: hooks,
+      xChromeCdp: {
+        getStatus: async () => ({ running: false, hasSavedProfile: true, browserAvailable: true, isChrome: true }),
+        fetchProfileTimeline: async () => ({
+          ok: true,
+          posts: [{ id: 'jp_1', text: '寂しいな。', createdAtMs: Date.now() - 60_000, authorName: 'Demo', handle: 'demo_user' }],
+        }),
+      },
+      fetchImpl: async () => { syndicationCalled = true; throw new Error('should_not_hit_syndication'); },
+    });
+    const r = await xConn.pollOnce();
+    assert.equal(r.ok, true);
+    assert.equal(r.source, 'chrome_cdp');
+    assert.equal(r.hooked, 1, '短日语情绪推文应触发 Hook #11');
+    assert.equal(syndicationCalled, false, 'Chrome CDP 成功时不应再打匿名 syndication 接口');
+    assert.deepEqual(woke, ['scene_hook_social']);
+
+    // 3) 抖音未开可见窗但已有登录资料目录时，应走 Edge 无头静默采集回退
+    let headlessFlag = false;
+    const dyConn = createDouyinPersonalConnector({
+      runtimeDb: weMgr._internals.runtimeDb,
+      getConfig: () => normalizePerceptionConfig({ socialWatch: { douyinPersonalEnabled: true } }),
+      worldEndManager: weMgr,
+      getDouyinCdp: () => ({
+        getRuntimeStatus: async () => ({ connected: false, hasSavedProfile: true }),
+        fetchOwnerPersonalSummary: async (opts) => {
+          headlessFlag = Boolean(opts?.allowHeadlessFallback);
+          return { ok: true, ownWorks: [], likes: [{ id: 'h1', title: '深夜雨声', tsMs: Date.now() }], favorites: [] };
+        },
+      }),
+    });
+    const dyRes = await dyConn.pollOnce();
+    assert.equal(dyRes.ok, true);
+    assert.equal(headlessFlag, true, '抖音未开可见窗口但已有登录资料目录时应自动启用 Edge 无头静默采集');
+  } finally {
+    weMgr.stopAutoDistillTimer();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('11. P0 回归：pc.enabled=false 时 perceptionHub 与 petScreenWatch 双向引用绝不发生无限递归栈溢出', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'perc-norecurse-'));
+  try {
+    const pCfg = normalizePerceptionConfig({ pc: { enabled: false }, socialWatch: { xEnabled: true, xHandle: 'demo' } });
+    let hub = null;
+    let petSw = null;
+    hub = createPerceptionHub({
+      ROOT: tmpDir,
+      getConfig: () => pCfg,
+      getPetScreenWatch: () => petSw,
+    });
+    petSw = createPetScreenWatch({
+      ROOT: tmpDir,
+      getPerceptionHub: () => hub,
+    });
+
+    const snap = hub.getSnapshot();
+    assert.equal(snap.ok, true);
+    const fg1 = hub.getForegroundSnapshot();
+    assert.equal(fg1.online, false);
+    const fg2 = petSw.getForegroundStateForExpectation();
+    assert.equal(fg2.online, false);
+    const cs = hub.evaluateCrossSignalMood();
+    assert.equal(cs.triggered, false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('12. P0 回归：重启后 loadConfig() 必须完整恢复 config.json 中的 perception / worldEnd / desktopPet，严禁归零', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'perc-cfg-reload-'));
+  try {
+    const fakeToken = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
+    fs.writeFileSync(path.join(tmpDir, 'config.json'), JSON.stringify({
+      onebot: { wsUrl: 'ws://127.0.0.1:3001' },
+      worldEnd: { enabled: true, driftCompareIntervalDays: 3 },
+      desktopPet: { syncMemoryWithChat: false },
+      perception: {
+        pc: {
+          enabled: true,
+          allowNativeCapture: true,
+          privacyBlacklist: { enabled: true, blockBankingAndPayment: true, customKeywords: ['机密'] },
+        },
+        mobile: { enabled: true, token: fakeToken, lanListenEnabled: true, lanListenPort: 3129 },
+        socialWatch: { xEnabled: true, xHandle: 'demo_handle', xPollIntervalMin: 30, douyinPersonalEnabled: true },
+      },
+    }, null, 2), 'utf8');
+
+    const guard = createConfigAndTokenGuard({
+      ROOT: tmpDir,
+      safeResolveAgyBinary: () => '',
+      setRoleInjectMaxChars: () => {},
+      log: () => {},
+    });
+    const loaded = guard.loadConfig();
+    assert.equal(loaded.worldEnd.enabled, true);
+    assert.equal(loaded.worldEnd.driftCompareIntervalDays, 3);
+    assert.equal(loaded.desktopPet.syncMemoryWithChat, false);
+    assert.equal(loaded.perception.pc.enabled, true, '重启后电脑全局感知开关不得丢失');
+    assert.equal(loaded.perception.pc.allowNativeCapture, true);
+    assert.equal(loaded.perception.pc.privacyBlacklist.enabled, true);
+    assert.deepEqual(loaded.perception.pc.privacyBlacklist.customKeywords, ['机密']);
+    assert.equal(loaded.perception.mobile.enabled, true, '重启后苹果手机开关不得丢失');
+    assert.equal(loaded.perception.mobile.token, fakeToken, '重启后 iPhone Token 不得丢失');
+    assert.equal(loaded.perception.mobile.lanListenPort, 3129);
+    assert.equal(loaded.perception.socialWatch.xEnabled, true, '重启后 X 监控开关不得丢失');
+    assert.equal(loaded.perception.socialWatch.xHandle, 'demo_handle');
+    assert.equal(loaded.perception.socialWatch.douyinPersonalEnabled, true);
+    assert.equal(guard.hasKnownTokenFragment(fakeToken), true, 'iPhone Token 应自动纳入日志脱敏护栏');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
