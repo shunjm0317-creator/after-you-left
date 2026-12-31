@@ -175,7 +175,7 @@ export function startConsoleServerRuntime(deps) {
       if (sc.backend === 'openai-compatible' && !String(sc.openaiBaseUrl || '').trim()) {
         return Promise.resolve(null);
       }
-      return semanticAux.chatJson({ systemPrompt, userPrompt, timeoutMs });
+      return semanticAux.chatJson({ systemPrompt, userPrompt, timeoutMs, usageModule: 'slang_and_style' });
     },
     isOnebotConnected: () => Boolean(onebotHealthSnapshot()?.connected),
     getDefaultModel: () => {

@@ -957,6 +957,7 @@ export function createMediaAndVoiceActions(deps) {
             systemPrompt: '你是群聊黑话研究员。结合语境与联网摘要给出简洁准确的网络用法释义，严禁编造，严格输出 JSON 对象。',
             userPrompt,
             timeoutMs: 30000,
+            usageModule: 'slang_and_style',
           });
           const arr = Array.isArray(parsed?.results) ? parsed.results : (Array.isArray(parsed) ? parsed : []);
           results = parseResearchJson(JSON.stringify(arr));

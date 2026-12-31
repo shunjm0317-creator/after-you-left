@@ -114,7 +114,7 @@ export function createMuxAndNoticeRuntime({
     if (!(prob > 0)) return false;
     if (cfg?.socialV2?.voice?.enabled === false || cfg?.socialV2?.voice?.tts?.enabled !== true) return false;
     const customBv = loadCustomPatchesConfig()?.breezeVoice;
-    if (cfg?.socialV2?.voice?.tts?.engine === 'breeze' && customBv?.enabled !== false && customBv?.forceJapanese !== false) {
+    if (customBv?.enabled !== false && customBv?.forceJapanese !== false) {
       return false;
     }
     if (typeof speakVoiceV2 !== 'function') return false;

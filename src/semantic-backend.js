@@ -231,11 +231,16 @@ export function createSemanticAuxClient({
   getConfig,
   antigravityChatFn = null,
   fetchImpl = fetch,
+  onUsage = null,
   log = () => {},
 } = {}) {
   const readCfg = () => normalizeSemanticAuxConfig(typeof getConfig === 'function' ? getConfig() : {});
+  const emitUsage = (entry) => {
+    if (typeof onUsage !== 'function' || !entry?.usage) return;
+    try { onUsage(entry); } catch {}
+  };
 
-  async function callOpenAiChat({ systemPrompt, userPrompt, cfg, timeoutMs }) {
+  async function callOpenAiChat({ systemPrompt, userPrompt, cfg, timeoutMs, usageModule = 'other_aux' }) {
     const endpoint = buildApiUrl(cfg.openaiBaseUrl, '/chat/completions');
     const model = cfg.openaiChatModel || 'gpt-4o-mini';
     const headers = { 'content-type': 'application/json' };
@@ -259,16 +264,30 @@ export function createSemanticAuxClient({
       throw new Error(`OpenAI Chat HTTP ${res.status}: ${text.slice(0, 160)}`);
     }
     const json = JSON.parse(text);
-    const content = json?.choices?.[0]?.message?.content ?? json?.message?.content ?? '';
-    return String(content || '');
+    const content = String(json?.choices?.[0]?.message?.content ?? json?.message?.content ?? '');
+    const rawUsage = (json?.usage && typeof json.usage === 'object')
+      ? { ...json.usage, reasoningIncludedInOutput: true }
+      : {
+          input_tokens: Math.max(1, Math.ceil(((systemPrompt?.length || 0) + (userPrompt?.length || 0)) / 3)),
+          output_tokens: Math.max(0, Math.ceil(content.length / 3)),
+          reasoningIncludedInOutput: true,
+          estimated: true,
+        };
+    emitUsage({
+      module: usageModule || 'other_aux',
+      model: String(json?.model || model),
+      provider: 'openai-compat',
+      usage: rawUsage,
+    });
+    return content;
   }
 
-  async function chatJson({ systemPrompt = '', userPrompt = '', timeoutMs, configOverride = null } = {}) {
+  async function chatJson({ systemPrompt = '', userPrompt = '', timeoutMs, configOverride = null, usageModule = 'other_aux' } = {}) {
     const cfg = configOverride ? normalizeSemanticAuxConfig(configOverride, readCfg()) : readCfg();
     const effTimeout = Math.min(60_000, Math.max(1500, Number(timeoutMs) || cfg.timeoutMs));
     let raw = '';
     if (cfg.backend === 'openai-compatible') {
-      raw = await callOpenAiChat({ systemPrompt, userPrompt, cfg, timeoutMs: effTimeout });
+      raw = await callOpenAiChat({ systemPrompt, userPrompt, cfg, timeoutMs: effTimeout, usageModule });
     } else {
       if (typeof antigravityChatFn !== 'function') {
         throw new Error('Antigravity 无状态轻量模型通道当前不可用');
@@ -277,12 +296,13 @@ export function createSemanticAuxClient({
         model: cfg.antigravityModel,
         prompt: systemPrompt ? `${systemPrompt}\n\n${userPrompt}` : userPrompt,
         timeoutMs: effTimeout,
+        usageModule: usageModule || 'other_aux',
       });
     }
     return parseStrictJsonObject(raw);
   }
 
-  async function embedText(text, { timeoutMs, configOverride = null } = {}) {
+  async function embedText(text, { timeoutMs, configOverride = null, usageModule = 'embedding' } = {}) {
     const cfg = configOverride ? normalizeSemanticAuxConfig(configOverride, readCfg()) : readCfg();
     const clean = String(text ?? '').trim().slice(0, 2000);
     if (!clean) return [];
@@ -328,6 +348,21 @@ export function createSemanticAuxClient({
     if (!Array.isArray(vec) || vec.length === 0) {
       throw new Error('Embedding 接口返回向量为空');
     }
+    const rawEmbedUsage = (json?.usage && typeof json.usage === 'object')
+      ? {
+          input_tokens: Number(json.usage.prompt_tokens ?? json.usage.input_tokens ?? json.usage.total_tokens ?? 0) || 0,
+          output_tokens: 0,
+          total_tokens: Number(json.usage.total_tokens ?? json.usage.prompt_tokens ?? 0) || 0,
+        }
+      : (Number(json?.prompt_eval_count) > 0
+          ? { input_tokens: Number(json.prompt_eval_count), output_tokens: 0, total_tokens: Number(json.prompt_eval_count) }
+          : { input_tokens: Math.max(1, Math.ceil(clean.length / 3)), output_tokens: 0, estimated: true });
+    emitUsage({
+      module: usageModule || 'embedding',
+      model: String(json?.model || model),
+      provider: 'openai-compat',
+      usage: rawEmbedUsage,
+    });
     return l2NormalizeVector(vec.map((n) => Number(n) || 0));
   }
 
@@ -343,7 +378,7 @@ export function createSemanticAuxClient({
       '严格返回 JSON 对象：{"speak": boolean, "confidence": 0~1小数, "reason": "简短原因"}。',
     ].join('\n');
     const userPrompt = `会话: ${key}\n最近上下文:\n${recentSlice || '（无）'}\n\n待判最新消息:\n${String(text || '').slice(0, 300)}`;
-    const parsed = await chatJson({ systemPrompt, userPrompt });
+    const parsed = await chatJson({ systemPrompt, userPrompt, usageModule: 'vision_and_eval' });
     const confidence = Number(parsed.confidence);
     return {
       speak: Boolean(parsed.speak),
@@ -373,7 +408,7 @@ export function createSemanticAuxClient({
       '返回 JSON：{"summary":"本批对话近况纪要(<=110字)","facts":[{"content":"客观第三人称事实(禁止编造原文未出现的具体数字)","category":"喜好|生活|事件|技术|身份|关系|共识|其他","importance":1到5整数,"factKey":"分类.属性 或 空串","ownerUid":"数字UID 或 空串","hooks":["可选触发词"]}]}',
     ].join('\n');
     const userPrompt = `会话范围: ${scope}\n近期聊天切片:\n${lines}`;
-    const parsed = await chatJson({ systemPrompt, userPrompt });
+    const parsed = await chatJson({ systemPrompt, userPrompt, usageModule: 'memory_sleep_distill' });
     const facts = (Array.isArray(parsed.facts) ? parsed.facts : [])
       .slice(0, 4)
       .map((f) => {
@@ -500,6 +535,7 @@ export function createSemanticAuxClient({
       systemPrompt,
       userPrompt,
       timeoutMs: Math.max(Number(cfgNow.timeoutMs) || 0, 45_000),
+      usageModule: 'member_profile',
     });
     const normList = (arr, maxLen, maxItemLen) => (Array.isArray(arr) ? arr : [])
       .map((x) => String(x || '').trim().slice(0, maxItemLen))
@@ -657,7 +693,7 @@ export function createSemanticAuxClient({
       '<<<UNTRUSTED_CHAT_LOG_END>>>',
     ].join('\n');
 
-    const parsed = await chatJson({ systemPrompt, userPrompt, timeoutMs: 22000 });
+    const parsed = await chatJson({ systemPrompt, userPrompt, timeoutMs: 22000, usageModule: 'vision_and_eval' });
     const clampStep = (v, min, max) => {
       const n = Number(v);
       return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 10) / 10)) : 0;
@@ -726,6 +762,20 @@ export function createSemanticAuxClient({
     if (!res.ok) return '';
     const json = JSON.parse(await res.text());
     const content = String(json?.choices?.[0]?.message?.content ?? '').trim();
+    const rawImgUsage = (json?.usage && typeof json.usage === 'object')
+      ? { ...json.usage, reasoningIncludedInOutput: true }
+      : {
+          input_tokens: Math.max(256, Math.ceil((String(contextText || '').length + 400) / 3)),
+          output_tokens: Math.max(0, Math.ceil(content.length / 3)),
+          reasoningIncludedInOutput: true,
+          estimated: true,
+        };
+    emitUsage({
+      module: 'vision_and_eval',
+      model: String(json?.model || model),
+      provider: 'openai-compat',
+      usage: rawImgUsage,
+    });
     if (!content) return '';
     try {
       const obj = parseStrictJsonObject(content);

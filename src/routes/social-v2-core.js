@@ -738,11 +738,10 @@ export function createSocialV2CoreRoutes(ctx) {
         let autoVoiceResult = null;
         if (isPlainObj(ctx.cfg.socialV2?.smartChime)) {
           const customBv = loadCustomPatchesConfig()?.breezeVoice;
-          const isBreezeForceJa = ctx.cfg.socialV2?.voice?.tts?.engine === 'breeze'
-            && customBv?.enabled !== false
+          const isForceJaVoiceMode = customBv?.enabled !== false
             && customBv?.forceJapanese !== false;
           const canAutoSpeak = platform === 'qq'
-            && !isBreezeForceJa
+            && !isForceJaVoiceMode
             && ctx.cfg.socialV2?.voice?.enabled !== false
             && ctx.cfg.socialV2?.voice?.tts?.enabled === true
             && typeof ctx.speakVoiceV2 === 'function'

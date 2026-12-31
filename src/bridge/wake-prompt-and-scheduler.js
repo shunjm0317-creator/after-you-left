@@ -375,6 +375,7 @@ export function createWakePromptAndScheduler(deps) {
         systemPrompt: promptSpec.systemPrompt,
         userPrompt: promptSpec.userPrompt,
         timeoutMs: 4000,
+        usageModule: 'context_compress',
       });
       const packed = serializeHandoffPayload(res);
       return packed ? truncateText(packed, 680) : '';
@@ -759,15 +760,21 @@ export function createWakePromptAndScheduler(deps) {
     const bananaLine = bananaStatus.exists && bananaStatus.content
       ? `【香蕉锁脸提示】如需走香蕉通道生成本人照片/自拍时请严格遵循锁脸设定：\n${bananaStatus.content.slice(0, 2400)}\n\n`
       : '';
-    const isBreezeJaVoiceMode = bvWake.enabled !== false && bvWake.forceJapanese !== false && cfg.socialV2?.voice?.tts?.engine === 'breeze';
-    const speakEmotionHint = isBreezeJaVoiceMode
+    const ttsEngineNow = String(cfg.socialV2?.voice?.tts?.engine || '').trim();
+    const isGlobalJaVoiceMode = bvWake.enabled !== false && bvWake.forceJapanese !== false;
+    const isBreezeTagEngine = isGlobalJaVoiceMode && ttsEngineNow === 'breeze';
+    const speakEmotionHint = isBreezeTagEngine
       ? 'emotion 用简短具体的日语描述整体语气、语速与距离感（禁只写 gentle/calm 或千篇一律套话；严禁在 emotion 里写 いたずらっぽく / 悪戯っぽく / ニヤニヤ / けたけた / からかうように笑う / 甲高い笑い 等夸张戏谑笑词）；若想在语音里自然加入笑声、叹气或细微呼吸动作，请直接把 Breeze 官方日语标签写在日语正文对应位置（每句最多 1 处，按情绪自然选用，常用：[含み笑い]轻笑、[くすくす笑い]窃笑、[笑い]笑、[ため息]叹气、[ささやき]耳语、[あくび]哈欠、[どもる]结巴、[間]停顿、[息をのむ]吸气、[息を吐く]呼气、[鼻歌]哼歌、[咳払い]清嗓、[鼻を鳴らす]轻哼、[鼻をすする]抽鼻子、[すすり泣く]啜泣、[舌打ち]轻啧）；日语正文少用省略号「……」'
-      : 'emotion 禁只写 gentle/calm 单词，按当下场景与人设写出具体的发声状态、情绪与语速起伏；正文少用省略号「……」';
+      : (isGlobalJaVoiceMode
+        ? 'emotion 用2~4字中文写当下语气；日语语音正文按日文轻小说/漫画台本写法精准演绎（不受中文无标点限制，但 zh 仍无标点；严禁写 [笑い] 等方括号标签或圆括号动作）：①按情绪自然带真实日语口语起手词定调（轻笑ふふっ、甜笑えへへ、俏皮ふふん、撒娇もー/んー/やだー、娇嗔もうっ/べつにっ、惊喜慌乱えっ/あっ-、安抚ううん/よしよし/ふぅ…、亲昵んっ…）；②多用促音「っ」做急收娇嗔与轻笑、用长音「ー」和波浪号「〜」做慵懒撒娇拖腔；③整句最多 0~1 个「、」防频繁换气，害羞轻语用 2~3 处「…」（勿孤立单放 1 处「…」），急转用半角「-」，勿连写「！？」'
+        : 'emotion 禁只写 gentle/calm 单词，按当下场景与人设写出具体的发声状态、情绪与语速起伏；正文少用省略号「……」');
     const ttsLine = (mustVoiceThisTurn || (intentSniff.needsVoice && cfg.socialV2?.voice?.tts?.enabled === true && v2ToolEnabled('sendVoice')))
       ? (mustVoiceThisTurn
-        ? `【本轮必发语音条 · 单轮极速直出】本轮已触发每 N 轮必语音节奏：请直接输出单轮标签 \`<cat-speak seq="最新seq" emotion="具体真人语气演绎" zh="无标点中文翻译">自然日语假名口语</cat-speak>\` 即可一步发出日语语音+中译字幕并标已读（无需调 qq_speak 工具，彻底省去二次思考；正文必须写连贯自然的日语口语、切勿填中文；${speakEmotionHint}）。\n\n`
-        : (isBreezeJaVoiceMode
-          ? `【语音条回复 · 单轮极速直出】想发语音条时请直接输出 \`<cat-speak seq="最新seq" emotion="具体真人语气演绎" zh="无标点中文翻译">自然日语假名口语</cat-speak>\` 一步发出日语语音+中译字幕并收尾（无需调 qq_speak 工具；适合撒娇、晚安、玩梗或对方要求发语音时偶尔使用；正文必须写连贯自然的日语口语、切勿填中文，每次 10~45 字，勿写圆括号动作与表情符号；${speakEmotionHint}）。\n\n`
+        ? (isGlobalJaVoiceMode
+          ? `【本轮必发语音条 · 单轮极速直出】本轮已触发每 N 轮必语音节奏：请直接输出单轮标签 \`<cat-speak seq="最新seq" emotion="简短语气" zh="无标点中文翻译">自然日语假名口语</cat-speak>\` 即可一步发出日语语音+中译字幕并标已读（无需调 qq_speak 工具，彻底省去二次思考；正文必须写连贯自然的日语口语、切勿填中文；${speakEmotionHint}）。\n\n`
+          : `【本轮必发语音条 · 单轮极速直出】本轮已触发每 N 轮必语音节奏：请直接输出单轮标签 \`<cat-speak seq="最新seq" emotion="具体真人语气演绎">口语短句</cat-speak>\` 即可一步发出语音条并标已读（无需调 qq_speak 工具；每次 10~45 字连贯口语，勿写括号动作与表情符号；${speakEmotionHint}）。\n\n`)
+        : (isGlobalJaVoiceMode
+          ? `【语音条回复 · 单轮极速直出】想发语音条时请直接输出 \`<cat-speak seq="最新seq" emotion="简短语气" zh="无标点中文翻译">自然日语假名口语</cat-speak>\` 一步发出日语语音+中译字幕并收尾（无需调 qq_speak 工具；适合撒娇、晚安、玩梗或对方要求发语音时偶尔使用；正文必须写连贯自然的日语口语、切勿填中文，每次 10~45 字，勿写圆括号动作与表情符号；${speakEmotionHint}）。\n\n`
           : `【语音条回复 · 单轮极速直出】想发语音条时请直接输出 \`<cat-speak seq="最新seq" emotion="具体真人语气演绎">口语短句</cat-speak>\` 一步合成发出并收尾（无需调 qq_speak 工具；每次 10~45 字连贯口语，勿写括号动作与表情符号；${speakEmotionHint}）。\n\n`))
       : '';
     const reminderLine = (intentSniff.needsReminder && v2ToolEnabled('reminders'))
@@ -1300,14 +1307,18 @@ export function createWakePromptAndScheduler(deps) {
     if (auditSections && typeof auditSections === 'object') {
       const effIdentityLine = useDiet ? '' : identityLine;
       const effAntiAiLine = useDiet ? '' : antiAiLine;
+      const effChineseThinkingLine = useDiet ? '' : chineseThinkingLine;
       const effProactiveLine = useDiet ? '' : proactiveLine;
       const tailLen = Math.max(0, resultPrompt.length - effBase.length);
-      const guideParts = effIdentityLine + effectiveTokenLine + initialPromptLine + effAntiAiLine + effProactiveLine + imageGenLine + effReplyLine + statusLine + effWakeLine + participationLine + effPreSleepLine + timeSenseLine + resultPrompt.slice(resultPrompt.length - tailLen);
+      const guideParts = effIdentityLine + sendStyleLine + effAntiAiLine + effChineseThinkingLine + effProactiveLine + effectiveTokenLine + effAffectionGuideLine + ownerProactiveGuideLine + initialPromptLine + effReplyLine + statusLine + effWakeLine + participationLine + effPreSleepLine + timeSenseLine + resultPrompt.slice(resultPrompt.length - tailLen);
       auditSections.role = roleLine;
-      auditSections.sqliteMemory = effSqliteMemLine + episodeLine;
+      auditSections.sqliteMemory = zoneAMemLine + effSqliteMemLine + episodeLine;
+      auditSections.worldEnd = effCompanionLine + effScheduleLine;
       auditSections.sharedMemory = effSharedMemLine;
-      auditSections.legacyMemory = memoryLine + crossGroupLine + carryoverLine;
-      auditSections.stickers = stickerLine + collectStickerHintLine;
+      auditSections.legacyMemory = memoryLine + effCrossGroupLine + carryoverLine;
+      auditSections.loreAndStyle = loreLine + effGroupStyleLine;
+      auditSections.stickers = stickerLine + kaomojiLine + collectStickerHintLine;
+      auditSections.toolsAndMedia = imageGenLine + refImageLine + ttsLine + reminderLine + musicLine + biliLine + composerLine + effLazyToolHintLine + effRememberHintLine;
       auditSections.systemGuide = guideParts;
     }
     return resultPrompt;

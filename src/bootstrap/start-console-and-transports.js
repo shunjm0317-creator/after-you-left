@@ -10,6 +10,7 @@ import http from 'node:http';
 import { spawn as spawnDetached } from 'node:child_process';
 import { OneBotClient } from '../onebot-client.js';
 import { createOneBotLauncher, createOneBotPortWatchdog } from '../onebot-launcher.js';
+import { createLocalTtsManager } from '../local-tts-launcher.js';
 import { loadCustomPatchesConfig } from '../custom-patches.js';
 import { unwrap } from '../turn-collector.js';
 import { BiliAuthError, normalizeBiliConfig, parseRoamShareTargets } from '../bili-client.js';
@@ -162,6 +163,16 @@ export function startConsoleAndTransports(ctx) {
     try { onebotPortWatchdog.stop(); } catch {}
     return onebotLauncher.stop();
   }, { priority: 20 });
+
+  const localTtsManager = createLocalTtsManager({
+    getLauncherConfig: () => loadCustomPatchesConfig(ROOT)?.localTtsLauncher,
+    getTtsConfig: () => cfg?.socialV2?.voice?.tts,
+    log,
+  });
+  void localTtsManager.sync({ reason: 'startup' }).catch((err) => {
+    log(`[local-tts] 启动同步失败: ${err?.message ?? err}`);
+  });
+  lifecycle.register('local-tts-launcher', () => localTtsManager.stop(), { priority: 20 });
 
   const bot = new OneBotClient({
     ...cfg.onebot,
@@ -333,7 +344,7 @@ export function startConsoleAndTransports(ctx) {
       promptAudit, runtimeMetrics, eventBus, configStore, lifecycle, services, activeLiveSseStreams,
       transportHub, sessionStore, transientSlots, conversationStore, outboundGuards, promptRegistry, promptAssembler,
       petBridge: petSessionBridge, petTactile: petTactileEngine, petScreen: petScreenWatch,
-      onebotLauncher, onebotPortWatchdog, autonomyV3, autonomyKernel,
+      onebotLauncher, onebotPortWatchdog, localTtsManager, autonomyV3, autonomyKernel,
       priceTable: tokenAndMode.priceTable, extensionManager, trpgStore, factCheckStore,
       reminderStore, musicClient, ncmTogether: companionAndSlow.ncmTogether,
       autoHealWatchdog: companionAndSlow.autoHealWatchdog,

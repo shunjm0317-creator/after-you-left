@@ -89,6 +89,7 @@ export function createGameAiSessionBridge({
   getSocialV2 = () => null,
   getOwnerQQ = () => '',
   getPetBridge = () => null,
+  recordDirectUsage = null,
   postAgentChatToDeskPark = async () => false,
   onMatchHistoryRecord = () => {},
   nowFn = () => Date.now(),
@@ -349,6 +350,16 @@ export function createGameAiSessionBridge({
           log: () => {},
         });
         const finalCid = res?.conversationId || rec?.conversationId || '';
+        if (res?.usage) {
+          try {
+            recordDirectUsage?.({
+              module: 'game_center',
+              model: res.model || getAgyModel() || 'gemini-4-neon-medium',
+              provider: 'antigravity',
+              usage: res.usage,
+            });
+          } catch {}
+        }
         if (finalCid) {
           roomConversations.set(codeKey, {
             conversationId: finalCid,
@@ -367,6 +378,7 @@ export function createGameAiSessionBridge({
         userPrompt,
         timeoutMs,
         configOverride: { backend: 'antigravity', enabled: true },
+        usageModule: 'game_center',
       });
     } catch (err) {
       try { await turnState.cancelClientLs?.(); } catch {}

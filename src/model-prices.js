@@ -233,6 +233,36 @@ export const DEFAULT_PRICE_TABLE = {
       label: 'GPT-OSS 120B (折算 CNY)',
       noPeak: true,
       off: { cacheHit: 0.54, cacheMiss: 1.09, cacheWrite: 1.09, output: 4.35 }
+    },
+    'text-embedding-3-small': {
+      label: 'OpenAI text-embedding-3-small (折算 CNY)',
+      noPeak: true,
+      off: { cacheHit: 0.145, cacheMiss: 0.145, cacheWrite: 0.145, output: 0 }
+    },
+    'text-embedding-3-large': {
+      label: 'OpenAI text-embedding-3-large (折算 CNY)',
+      noPeak: true,
+      off: { cacheHit: 0.94, cacheMiss: 0.94, cacheWrite: 0.94, output: 0 }
+    },
+    'text-embedding-ada-002': {
+      label: 'OpenAI text-embedding-ada-002 (折算 CNY)',
+      noPeak: true,
+      off: { cacheHit: 0.73, cacheMiss: 0.73, cacheWrite: 0.73, output: 0 }
+    },
+    'text-embedding-004': {
+      label: 'Google text-embedding-004 (折算 CNY)',
+      noPeak: true,
+      off: { cacheHit: 1.09, cacheMiss: 1.09, cacheWrite: 1.09, output: 0 }
+    },
+    'gemini-embedding-001': {
+      label: 'Google gemini-embedding-001 (折算 CNY)',
+      noPeak: true,
+      off: { cacheHit: 1.09, cacheMiss: 1.09, cacheWrite: 1.09, output: 0 }
+    },
+    'bge-m3': {
+      label: 'BGE-M3 Embedding (折算 CNY)',
+      noPeak: true,
+      off: { cacheHit: 0.07, cacheMiss: 0.07, cacheWrite: 0.07, output: 0 }
     }
   },
   // 未知模型的兜底价：按 flash 计，并在返回值里标 estimated=true，控制台会提示。
@@ -351,6 +381,30 @@ export const GOOGLE_OFFICIAL_PRICE_TABLE = {
     'claude-sonnet-4-5': {
       label: 'Claude Sonnet 4.5 (兼容 API)',
       off: { cacheHit: 0.3, cacheMiss: 3, cacheWrite: 3.75, output: 15 }
+    },
+    'text-embedding-3-small': {
+      label: 'OpenAI text-embedding-3-small',
+      off: { cacheHit: 0.02, cacheMiss: 0.02, cacheWrite: 0.02, output: 0 }
+    },
+    'text-embedding-3-large': {
+      label: 'OpenAI text-embedding-3-large',
+      off: { cacheHit: 0.13, cacheMiss: 0.13, cacheWrite: 0.13, output: 0 }
+    },
+    'text-embedding-ada-002': {
+      label: 'OpenAI text-embedding-ada-002',
+      off: { cacheHit: 0.1, cacheMiss: 0.1, cacheWrite: 0.1, output: 0 }
+    },
+    'text-embedding-004': {
+      label: 'Google text-embedding-004',
+      off: { cacheHit: 0.15, cacheMiss: 0.15, cacheWrite: 0.15, output: 0 }
+    },
+    'gemini-embedding-001': {
+      label: 'Google gemini-embedding-001',
+      off: { cacheHit: 0.15, cacheMiss: 0.15, cacheWrite: 0.15, output: 0 }
+    },
+    'bge-m3': {
+      label: 'BGE-M3 Embedding',
+      off: { cacheHit: 0.01, cacheMiss: 0.01, cacheWrite: 0.01, output: 0 }
     }
   },
   fallbackModel: 'gemini-4-neon'
@@ -535,13 +589,21 @@ export function normalizeUsage(usage) {
   if (!usage || typeof usage !== 'object') {
     return { cacheMiss: 0, cacheHit: 0, cacheWrite: 0, output: 0, reasoning: 0 };
   }
+  const reasoning = pick(usage, 'reasoning', 'reasoningTokens', 'thinking_tokens', 'thinkingTokens');
+  const rawOutput = pick(usage, 'output', 'outputTokens', 'output_tokens');
+  // 仅当上游明确标示思考 token 与正文输出分开上报（如 Google Gemini API 的 thoughtsTokenCount
+  // 或拆报 thinking_tokens 的 agy-cli）时，将思考 token 计入可计费输出桶（官方输出单价含思考 token），
+  // 避免 OpenAI（completion_tokens 已含 reasoning_tokens）或落盘重载时重复计费。
+  const billableOutput = (usage.reasoningIncludedInOutput === false && reasoning > 0)
+    ? rawOutput + reasoning
+    : rawOutput;
   return {
     // DSH 的 inputTokens 是「未命中」部分，不是总输入。
     cacheMiss: pick(usage, 'cacheMiss', 'uncachedInputTokens', 'inputTokens'),
     cacheHit: pick(usage, 'cacheHit', 'cacheReadTokens'),
     cacheWrite: pick(usage, 'cacheWrite', 'cacheWriteTokens'),
-    output: pick(usage, 'output', 'outputTokens'),
-    reasoning: pick(usage, 'reasoning', 'reasoningTokens')
+    output: billableOutput,
+    reasoning
   };
 }
 

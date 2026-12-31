@@ -20,7 +20,7 @@ import { maskTtsConfig, normalizeTtsConfig } from '../tts-engine.js';
 import { clearConsoleTemplateCache } from '../console-template-assembler.js';
 
 export function createCustomPatchesRoutes(ctx) {
-  const { ROOT, onebotPortWatchdog, log = () => {} } = ctx;
+  const { ROOT, onebotPortWatchdog, localTtsManager, log = () => {} } = ctx;
 
   const isPatchesPath = (p) => (
     p === '/api/custom-patches'
@@ -71,6 +71,7 @@ export function createCustomPatchesRoutes(ctx) {
         banana: { exists: banana.exists, length: banana.length, path: banana.path },
         refImages,
         watchdog: watchdogStatus,
+        localTts: localTtsManager?.getStatus?.() || null,
       });
       return true;
     }
@@ -92,6 +93,7 @@ export function createCustomPatchesRoutes(ctx) {
           enabled: nextConfig.portWatchdog.enabled,
           intervalMs: nextConfig.portWatchdog.intervalMs,
         });
+        await localTtsManager?.sync?.({ reason: 'custom_patches_saved' }).catch(() => {});
         log('[after-you] 已更新「离开之后的你」私有定制配置');
         sendJson({
           ok: true,
@@ -99,6 +101,7 @@ export function createCustomPatchesRoutes(ctx) {
           config: maskConfigForUi(nextConfig),
           nai: nextNai,
           watchdog: onebotPortWatchdog?.getStatus?.() || null,
+          localTts: localTtsManager?.getStatus?.() || null,
         });
       } catch (err) {
         sendJson({ ok: false, error: err?.message ?? String(err) }, 400);

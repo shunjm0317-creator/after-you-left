@@ -518,22 +518,64 @@ export function sanitizeForLive(value, depth = 0) {
 
 export function normalizeAgyUsage(raw, model) {
   if (!raw || typeof raw !== 'object') return undefined;
-  const inputRaw = Number(raw.input_tokens ?? raw.inputTokens ?? 0) || 0;
-  const cacheRead = Number(raw.cache_read_tokens ?? raw.cacheReadTokens ?? 0) || 0;
-  const cacheWrite = Number(raw.cache_write_tokens ?? raw.cache_creation_tokens ?? raw.cacheWriteTokens ?? 0) || 0;
-  const output = Number(raw.output_tokens ?? raw.outputTokens ?? 0) || 0;
-  const thinking = Number(raw.thinking_tokens ?? raw.reasoning_tokens ?? raw.reasoningTokens ?? 0) || 0;
-  const total = Number(raw.total_tokens ?? raw.totalTokens ?? 0) || 0;
+  const inputRaw = Number(raw.input_tokens ?? raw.inputTokens ?? raw.prompt_tokens ?? raw.promptTokenCount ?? 0) || 0;
+  const cacheRead = Number(
+    raw.cache_read_tokens
+    ?? raw.cacheReadTokens
+    ?? raw.cached_tokens
+    ?? raw.prompt_tokens_details?.cached_tokens
+    ?? raw.prompt_cache_hit_tokens
+    ?? raw.cachedContentTokenCount
+    ?? 0,
+  ) || 0;
+  const cacheWrite = Number(
+    raw.cache_write_tokens
+    ?? raw.cache_creation_tokens
+    ?? raw.cacheWriteTokens
+    ?? raw.cache_creation_input_tokens
+    ?? 0,
+  ) || 0;
+  const output = Number(raw.output_tokens ?? raw.outputTokens ?? raw.completion_tokens ?? raw.candidatesTokenCount ?? 0) || 0;
+  const thinking = Number(
+    raw.thinking_tokens
+    ?? raw.reasoning_tokens
+    ?? raw.reasoningTokens
+    ?? raw.completion_tokens_details?.reasoning_tokens
+    ?? raw.thoughtsTokenCount
+    ?? 0,
+  ) || 0;
+  const total = Number(raw.total_tokens ?? raw.totalTokens ?? raw.totalTokenCount ?? 0) || 0;
 
   let uncachedInput = inputRaw;
-  if (cacheRead > 0 && inputRaw >= cacheRead && total > 0) {
-    const diffInclusive = Math.abs((inputRaw + output + thinking) - total);
-    const diffExclusive = Math.abs((inputRaw + cacheRead + output + thinking) - total);
-    if (diffInclusive <= diffExclusive) {
+  if (cacheRead > 0 && inputRaw >= cacheRead) {
+    if (total > 0) {
+      const diffInclusive = Math.abs((inputRaw + output + thinking) - total);
+      const diffExclusive = Math.abs((inputRaw + cacheRead + output + thinking) - total);
+      const diffIncNoThink = Math.abs((inputRaw + output) - total);
+      const diffExcNoThink = Math.abs((inputRaw + cacheRead + output) - total);
+      if (Math.min(diffInclusive, diffIncNoThink) <= Math.min(diffExclusive, diffExcNoThink)) {
+        uncachedInput = Math.max(0, inputRaw - cacheRead);
+      }
+    } else if (raw.prompt_tokens !== undefined || raw.promptTokenCount !== undefined) {
       uncachedInput = Math.max(0, inputRaw - cacheRead);
     }
   }
 
+  let reasoningIncludedInOutput = true;
+  if (raw.reasoningIncludedInOutput !== undefined) {
+    reasoningIncludedInOutput = Boolean(raw.reasoningIncludedInOutput);
+  } else if (raw.thoughtsTokenCount !== undefined && thinking > 0) {
+    reasoningIncludedInOutput = false;
+  } else if (thinking > 0 && total > 0) {
+    const inSum = uncachedInput + cacheRead + cacheWrite;
+    const diffWithThinking = Math.abs((inSum + output + thinking) - total);
+    const diffWithoutThinking = Math.abs((inSum + output) - total);
+    if (diffWithThinking < diffWithoutThinking) {
+      reasoningIncludedInOutput = false;
+    }
+  }
+
+  const computedTotal = uncachedInput + cacheRead + cacheWrite + output + (reasoningIncludedInOutput ? 0 : thinking);
   return {
     model: model || undefined,
     inputTokens: Math.max(0, Math.round(uncachedInput)),
@@ -541,12 +583,13 @@ export function normalizeAgyUsage(raw, model) {
     cacheWriteTokens: Math.max(0, Math.round(cacheWrite)),
     outputTokens: Math.max(0, Math.round(output)),
     reasoningTokens: Math.max(0, Math.round(thinking)),
+    reasoningIncludedInOutput,
     // Keep snake_case mirrors for live viewer convenience
     input_tokens: Math.max(0, Math.round(inputRaw)),
     cache_read_tokens: Math.max(0, Math.round(cacheRead)),
     output_tokens: Math.max(0, Math.round(output)),
     thinking_tokens: Math.max(0, Math.round(thinking)),
-    total_tokens: Math.max(0, Math.round(total || (uncachedInput + cacheRead + cacheWrite + output))),
+    total_tokens: Math.max(0, Math.round(total || computedTotal)),
   };
 }
 

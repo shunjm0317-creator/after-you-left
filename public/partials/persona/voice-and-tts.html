@@ -352,30 +352,33 @@
 <section id="section-after-you-voice" data-page="persona" data-persona-panel="voice" class="card span-all ts-bento-card">
         <div class="ts-bento-head">
           <div>
-            <h2 class="ts-bento-title">BreezeBlue 日语语音增强</h2>
-            <p class="ts-bento-sub">原生直连优先避开代理 TLS 断连、固定日语参数、中译字幕与每 N 轮必语音节奏（<code>guidance_scale</code> 已统一合并至上方「声线与语音」面板）。</p>
+            <h2 class="ts-bento-title">全局日语语音增强 &amp; 本地语音静默托管</h2>
+            <p class="ts-bento-sub">统一全引擎日语口语 + <code>zhText</code> 无标点中译字幕与每 N 轮必语音节奏（切到本地 BertVITS2pp 时自动隐藏 Breeze 专属标签），并支持随 AGY 无黑窗静默启停本地语音服务。</p>
           </div>
-          <span class="pill g" id="ayVoiceStatusPill">已启用</span>
+          <div class="ts-bento-head-actions">
+            <span class="pill" id="ayLocalTtsStatusPill">本地托管未启用</span>
+            <span class="pill g" id="ayVoiceStatusPill">已启用</span>
+          </div>
         </div>
         <div class="ts-inset-list">
           <label class="ts-inset-row u-pointer" for="ayBvEnabled">
             <div class="ts-inset-row-meta">
-              <strong>启用 BreezeBlue 定制增强</strong>
-              <span>总开关，关闭后 BreezeBlue 恢复原厂默认行为。</span>
+              <strong>启用全局日语语音与中译增强</strong>
+              <span>总开关，开启后云端与本地语音统一走同一套日语 + 中译字幕提示词。</span>
             </div>
             <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayBvEnabled" checked></div>
           </label>
           <label class="ts-inset-row u-pointer" for="ayBvForceJa">
             <div class="ts-inset-row-meta">
-              <strong>强制日语合成 (<code>language_code: "ja"</code>)</strong>
-              <span>向 BreezeBlue API 显式指定日语语言码，避免发音漂移。</span>
+              <strong>全局强制日语口语 + 中译模式 (<code>forceJapanese</code>)</strong>
+              <span>对 BreezeBlue、本地 BertVITS2pp（OpenAI 兼容）等所有引擎统一生效，避免中文文本误送日语模型。</span>
             </div>
             <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayBvForceJa" checked></div>
           </label>
           <label class="ts-inset-row u-pointer" for="ayBvDirectFetch">
             <div class="ts-inset-row-meta">
-              <strong>优先原生直连（防代理 TLS 断连降级）</strong>
-              <span>优先直连 <code>api.breeze.blue</code>，仅在直连失败时回退系统代理。</span>
+              <strong>BreezeBlue 优先原生直连（防代理 TLS 断连降级）</strong>
+              <span>使用 BreezeBlue 云端时优先直连 <code>api.breeze.blue</code>，仅在直连失败时回退系统代理。</span>
             </div>
             <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayBvDirectFetch" checked></div>
           </label>
@@ -395,7 +398,42 @@
               <input type="number" class="u-w-90" id="ayBvEveryN" min="0" max="20" step="1" value="3">
             </div>
           </div>
+          <label class="ts-inset-row u-pointer" for="ayLocalTtsEnabled">
+            <div class="ts-inset-row-meta">
+              <strong>随 AGY 静默启停本地语音服务（无黑窗）</strong>
+              <span>开启后在 AGY 启动时后台自动拉起本地 BertVITS2pp / GPT-SoVITS 接口；退出 AGY 或切回云端引擎时自动关闭并释放显存。</span>
+            </div>
+            <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="ayLocalTtsEnabled"></div>
+          </label>
         </div>
+        <details class="ts-details-bento u-mt-8" id="ayLocalTtsDetails">
+          <summary class="u-summary-title"><span class="ts-details-summary-main">本地语音托管启动参数（BertVITS2pp / GPT-SoVITS）</span></summary>
+          <div class="ts-details-body">
+            <div class="row">
+              <label class="u-flex-1">可执行文件路径</label>
+              <input class="u-flex-2" type="text" id="ayLocalTtsExec" placeholder="例如 <你的目录>/BertVITS2pp/.venv/Scripts/python.exe">
+            </div>
+            <div class="row">
+              <label class="u-flex-1">启动参数</label>
+              <input class="u-flex-2" type="text" id="ayLocalTtsArgs" placeholder="-m wrappers serve --checkpoint-path outputs/voice.pt --language japanese --host 127.0.0.1 --port 7860">
+            </div>
+            <div class="row">
+              <label class="u-flex-1">工作目录</label>
+              <input class="u-flex-2" type="text" id="ayLocalTtsCwd" placeholder="例如 <你的目录>/BertVITS2pp">
+            </div>
+            <div class="row">
+              <label class="u-flex-1">本地探测端口</label>
+              <input class="u-w-90" type="number" id="ayLocalTtsPort" min="1024" max="65535" step="1" value="7860">
+              <label class="u-inline-flex u-items-center u-gap-8 u-m-0 u-cursor-pointer u-text-125">
+                <span>仅本地引擎时自动拉起（切云端自动释显存）</span>
+                <input class="u-w-auto" type="checkbox" role="switch" id="ayLocalTtsOnlyLocal" checked>
+              </label>
+            </div>
+            <div class="row u-justify-end u-mt-6">
+              <button type="button" class="small primary" id="ayLocalTtsSaveBtn">保存并同步本地语音托管</button>
+            </div>
+          </div>
+        </details>
       </section>
 
 <section id="section-after-you-breeze-accounts" data-page="persona" data-persona-panel="voice" class="card span-all ts-bento-card">

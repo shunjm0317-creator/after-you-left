@@ -367,6 +367,7 @@ export async function runSleepLlmDistillation({
           systemPrompt: SLEEP_DISTILL_SYSTEM_PROMPT,
           userPrompt: formatEventsForPrompt(fw.events, chunk, loadExistingTitles()),
           timeoutMs: LLM_TIMEOUT_MS,
+          usageModule: 'memory_sleep_distill',
         });
 
       const facts = Array.isArray(llmOut?.facts) ? llmOut.facts.slice(0, MAX_FACTS_PER_CHUNK) : [];
@@ -650,6 +651,7 @@ export async function consolidateMemberProfileWithLlm({
     systemPrompt: PROFILE_SYSTEM_PROMPT,
     userPrompt,
     timeoutMs: LLM_TIMEOUT_MS,
+    usageModule: 'member_profile',
   });
 
   const summary = sanitizeForDisk(parsed?.summary || '')

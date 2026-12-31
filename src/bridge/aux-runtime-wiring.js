@@ -82,6 +82,7 @@ export function createSemanticAndRolloverRuntime({
   slowWorkerPool,
   proxyAwareFetch,
   compressPrivateSessionSummaryV2,
+  recordDirectUsage = null,
   sanitizeUntrustedText,
   truncateText,
   log,
@@ -97,7 +98,10 @@ export function createSemanticAndRolloverRuntime({
       const rawExt = api?.getExternalApiConfig?.({ maskSecret: false }) || cfg?.agy?.externalApi;
       return resolveEffectiveSemanticAuxConfig(cfg, rawExt);
     },
-    antigravityChatFn: async ({ model, prompt, timeoutMs }) => {
+    onUsage: (entry) => {
+      try { recordDirectUsage?.(entry); } catch {}
+    },
+    antigravityChatFn: async ({ model, prompt, timeoutMs, usageModule = 'other_aux' }) => {
       const cfg = getCfg();
       const api = getApi();
       activeSemanticAuxTurns += 1;
@@ -105,7 +109,20 @@ export function createSemanticAndRolloverRuntime({
         const targetModel = model || cfg.agy?.model || DEFAULT_AGY_MODEL;
         const backendMode = String(cfg.agy?.backendMode || 'auto').toLowerCase();
         const cliBin = resolveAgyBinary(cfg.agy?.binaryPath || '', { dataDir: ROOT });
-        const runCliFallback = () => executeAgyCliPrintTurn({
+        const captureUsage = (res, fallbackModel, provider) => {
+          if (res?.usage) {
+            try {
+              recordDirectUsage?.({
+                module: usageModule || 'other_aux',
+                model: res.model || fallbackModel,
+                provider,
+                usage: res.usage,
+              });
+            } catch {}
+          }
+          return res?.response || '';
+        };
+        const runCliFallback = async () => captureUsage(await executeAgyCliPrintTurn({
           binaryPath: cliBin,
           dataDir: ROOT,
           workspaceDir: SEMANTIC_AUX_WS_DIR,
@@ -114,7 +131,7 @@ export function createSemanticAndRolloverRuntime({
           effort: cfg.agy?.effort || 'low',
           promptText: prompt,
           timeoutMs: timeoutMs || 45_000,
-        });
+        }), targetModel, 'antigravity');
         const runClientLs = async () => {
           let convId = '';
           try {
@@ -130,7 +147,7 @@ export function createSemanticAndRolloverRuntime({
               onConversationId: (id) => { convId = id; },
             });
             convId = res?.conversationId || convId;
-            return res?.response || '';
+            return captureUsage(res, targetModel, 'antigravity');
           } finally {
             if (convId) {
               void archiveClientConversationQuietly(convId, { tags: ['qq-cat', 'semantic-aux'] }).catch(() => {});
@@ -138,7 +155,7 @@ export function createSemanticAndRolloverRuntime({
           }
         };
 
-        const runExt = (prov, isFb = false) => executeExternalChatTurn({
+        const runExt = async (prov, isFb = false) => captureUsage(await executeExternalChatTurn({
           provider: prov,
           extCfg: api.getExternalApiConfig({ maskSecret: false }),
           isQuotaFallback: isFb,
@@ -147,10 +164,10 @@ export function createSemanticAndRolloverRuntime({
           stateDir: STATE_DIR,
           timeoutMs: timeoutMs || 45_000,
           fetchImpl: proxyAwareFetch,
-        });
+        }), targetModel, prov);
         try { fs.mkdirSync(SEMANTIC_AUX_WS_DIR, { recursive: true }); } catch {}
-        if (isExternalChatBackendMode(backendMode)) return (await runExt(backendMode, false))?.response || '';
-        if (backendMode === 'agy-cli') return (await runCliFallback())?.response || '';
+        if (isExternalChatBackendMode(backendMode)) return await runExt(backendMode, false);
+        if (backendMode === 'agy-cli') return await runCliFallback();
         if (backendMode === 'client-ls') return await runClientLs();
         try {
           return await runClientLs();
@@ -158,10 +175,10 @@ export function createSemanticAndRolloverRuntime({
           const cliBinExists = Boolean(cliBin) && (!path.isAbsolute(cliBin) || fs.existsSync(cliBin));
           if (cliBinExists) {
             log(`[semantic-aux] 客户端 LS 不可用 (${lsErr?.message ?? lsErr})，自动回退 agy --print 单轮执行`);
-            return (await runCliFallback())?.response || '';
+            return await runCliFallback();
           }
           const fbExt = api.getFallbackExternalBackend?.();
-          if (fbExt) return (await runExt(fbExt, true))?.response || '';
+          if (fbExt) return await runExt(fbExt, true);
           throw lsErr;
         }
       } finally {
@@ -193,6 +210,7 @@ export function createSemanticAndRolloverRuntime({
         systemPrompt: '你是群聊/私聊高密度接力摘要助手。请将下方对话浓缩为 220 字以内的中文接力摘要，输出 JSON：{"summary":"重点保留当前未完结话题、活跃发言人、双方约定与猫猫刚才的态度"}。严禁编造事实。',
         userPrompt: `会话: ${targetKey}\n近期对话:\n${lines.join('\n')}`,
         timeoutMs: 3500,
+        usageModule: 'context_compress',
       });
       return String(res?.summary || '').trim();
     },

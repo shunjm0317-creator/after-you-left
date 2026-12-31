@@ -697,6 +697,7 @@ export function createSocialV2MediaRoutes(ctx) {
         const prev = normFn(ctx.cfg?.socialV2?.voice?.tts ?? {});
         const nextTts = normFn(incoming, prev);
         ensureConfigStore(ctx).patchSection('socialV2.voice.tts', nextTts, { reason: 'route_social_v2_tts' });
+        void ctx.localTtsManager?.sync?.({ reason: 'tts_config_saved' })?.catch?.(() => {});
         ctx.log?.(`控制台：已保存 TTS 语音配置 (enabled=${nextTts.enabled}, engine=${nextTts.engine}, voice=${nextTts.voice})`);
         sendJson({
           ok: true,

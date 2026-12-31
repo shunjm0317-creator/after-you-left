@@ -295,6 +295,7 @@ export function createOutboxPlanner({
               systemPrompt: '你是未完话头闭环判定器，仅输出严格 JSON。',
               userPrompt: prompt,
               timeoutMs: 8000,
+              usageModule: 'autonomy',
             });
           } else if (typeof semanticAux.completeText === 'function' && (typeof semanticAux.isChatEnabled !== 'function' || semanticAux.isChatEnabled())) {
             const raw = await semanticAux.completeText({ prompt, timeoutMs: 8000 });

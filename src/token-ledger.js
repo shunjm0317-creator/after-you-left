@@ -37,6 +37,28 @@ import {
   totalTokensOf
 } from './model-prices.js';
 
+/** 后台蒸馏 / 辅助模块标签映射（与主账本合并归属 internal:后台蒸馏与辅助，同时保留模块拆解供图 1 展示）。 */
+export const BACKGROUND_MODULE_LABELS = Object.freeze({
+  world_end_distill: '世界的尽头蒸馏',
+  memory_sleep_distill: '记忆 V3 睡眠蒸馏',
+  member_profile: '成员画像归纳',
+  autonomy: '自驱夜思与复核',
+  slang_and_style: '黑话与画风学习',
+  context_compress: '上下文瘦身压缩',
+  vision_and_eval: '旁路视觉与评估',
+  embedding: '远程向量 Embedding',
+  social_aux: '抖音与空间辅助',
+  game_center: '小游戏 AI 陪玩',
+  remote_task: '远程派活 (/agy)',
+  other_aux: '其他后台辅助',
+});
+
+export function normalizeBackgroundModuleId(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  return Object.prototype.hasOwnProperty.call(BACKGROUND_MODULE_LABELS, s) ? s : 'other_aux';
+}
+
 /** 采样键：同一回合同一步骤同一次重试只保留一条（后到覆盖先到）。 */
 function sampleKeyOf(sessionId, turn, step, retry) {
   return `${sessionId}|${turn}|${step}|${retry}`;
@@ -156,6 +178,20 @@ export function createTokenLedger({
     if (record.k === 'evict') {
       const prevEvicted = evicted.get(sid);
       if (prevEvicted && prevEvicted.dropped >= (Number(record.dropped) || 0)) return false;
+      const bgMap = {};
+      if (record.bgMap && typeof record.bgMap === 'object' && !Array.isArray(record.bgMap)) {
+        for (const [modId, mv] of Object.entries(record.bgMap)) {
+          if (!mv || typeof mv !== 'object') continue;
+          const normId = normalizeBackgroundModuleId(modId);
+          if (!normId) continue;
+          bgMap[normId] = {
+            calls: Math.max(0, Number(mv.calls) || 0),
+            buckets: normalizeUsage(mv.b),
+            cost: Math.max(0, Number(mv.cost) || 0),
+            lastAt: Math.max(0, Number(mv.lastAt) || 0),
+          };
+        }
+      }
       evicted.set(sid, {
         sessionId: sid,
         key: record.key,
@@ -167,7 +203,9 @@ export function createTokenLedger({
         },
         estimated: record.estimated === true,
         dropped: Number(record.dropped) || 0,
-        maxSeq: Number.isFinite(Number(record.maxSeq)) ? Number(record.maxSeq) : -1
+        maxSeq: Number.isFinite(Number(record.maxSeq)) ? Number(record.maxSeq) : -1,
+        maxTurn: Number.isFinite(Number(record.maxTurn)) ? Number(record.maxTurn) : 0,
+        bgMap
       });
       if (t > (sessionSeen.get(sid) ?? 0)) sessionSeen.set(sid, t);
       return true;
@@ -200,6 +238,7 @@ export function createTokenLedger({
       // 相等 seq 只可能是同一条事件的重放（重连时 snapshot 会重发），
       // 若放行「相等 seq 覆盖」，旧快照就能把新数据改小 —— 花费会凭空缩水。
       if (prev && seq >= 0 && prev.seq >= seq) return false;
+      const bg = record.bg ? normalizeBackgroundModuleId(record.bg) : '';
       samples.set(sk, {
         sessionId: sid,
         key: record.key,
@@ -210,6 +249,7 @@ export function createTokenLedger({
         retry,
         model: record.model,
         provider: record.provider,
+        ...(bg ? { bg } : {}),
         buckets
       });
       const axis = retryAxis.get(sid);
@@ -282,14 +322,34 @@ export function createTokenLedger({
       out.push({
         k: 'turn', t: s.t, sid: s.sessionId, key: s.key, seq: s.seq,
         turn: s.turn, step: s.step, retry: s.retry,
-        model: s.model, provider: s.provider, b: s.buckets
+        model: s.model, provider: s.provider,
+        ...(s.bg ? { bg: s.bg } : {}),
+        b: s.buckets
       });
     }
     for (const e of evicted.values()) {
+      let serializedBgMap;
+      if (e.bgMap && typeof e.bgMap === 'object') {
+        const entries = Object.entries(e.bgMap);
+        if (entries.length > 0) {
+          serializedBgMap = {};
+          for (const [modId, mv] of entries) {
+            serializedBgMap[modId] = {
+              calls: mv.calls || 0,
+              b: mv.buckets,
+              cost: mv.cost || 0,
+              lastAt: mv.lastAt || 0,
+            };
+          }
+        }
+      }
       out.push({
         k: 'evict', t: sessionSeen.get(e.sessionId) ?? 0, sid: e.sessionId, key: e.key,
         b: e.buckets, cost: e.cost, peak: e.byTier.peak, off: e.byTier.off,
-        estimated: e.estimated, dropped: e.dropped, maxSeq: Number(e.maxSeq) >= 0 ? Number(e.maxSeq) : -1
+        estimated: e.estimated, dropped: e.dropped,
+        maxSeq: Number(e.maxSeq) >= 0 ? Number(e.maxSeq) : -1,
+        ...(Number(e.maxTurn) > 0 ? { maxTurn: Number(e.maxTurn) } : {}),
+        ...(serializedBgMap ? { bgMap: serializedBgMap } : {}),
       });
     }
     const tmp = `${file}.${process.pid}.${Math.random().toString(16).slice(2, 10)}.tmp`;
@@ -341,18 +401,38 @@ export function createTokenLedger({
         dropped: 0,
         // 被淘汰采样里最大的 seq：一旦更新的投影基线覆盖到它，这些桶就已经包含在
         // 基线里了，再相加就是重复计费（见 evictionCovered()）。
-        maxSeq: -1
+        maxSeq: -1,
+        maxTurn: 0,
+        bgMap: {}
       };
       acc.buckets = addBuckets(acc.buckets, sample.buckets);
       const sampleSeq = Number(sample.seq);
       if (Number.isFinite(sampleSeq) && sampleSeq >= 0) {
         acc.maxSeq = Math.max(Number(acc.maxSeq) >= 0 ? Number(acc.maxSeq) : -1, sampleSeq);
       }
+      const sampleTurn = Number(sample.turn);
+      if (Number.isFinite(sampleTurn) && sampleTurn > 0) {
+        acc.maxTurn = Math.max(Number(acc.maxTurn) || 0, sampleTurn);
+      }
       const p = priceUsage(sample.buckets, { model: sample.model, at: sample.t || now(), table: priceTable });
       acc.cost += p.cost.total;
       acc.byTier[p.rates.tier] += p.cost.total;
       acc.estimated ||= p.rates.estimated;
       acc.dropped += 1;
+      if (sample.bg) {
+        if (!acc.bgMap || typeof acc.bgMap !== 'object') acc.bgMap = {};
+        const modAcc = acc.bgMap[sample.bg] ?? {
+          calls: 0,
+          buckets: { ...ZERO_BUCKETS },
+          cost: 0,
+          lastAt: 0,
+        };
+        modAcc.calls += 1;
+        modAcc.buckets = addBuckets(modAcc.buckets, sample.buckets);
+        modAcc.cost += p.cost.total;
+        if ((sample.t || 0) > modAcc.lastAt) modAcc.lastAt = sample.t || 0;
+        acc.bgMap[sample.bg] = modAcc;
+      }
       if (sample.key) acc.key = sample.key;
       evicted.set(sample.sessionId, acc);
       evictedDirty = true;
@@ -433,16 +513,20 @@ export function createTokenLedger({
     const prev = samples.get(sk);
     if (prev && seq >= 0 && prev.seq >= seq) return false;
 
+    const bg = event.data?.bgModule ? normalizeBackgroundModuleId(event.data.bgModule) : '';
     const record = {
       k: 'turn', t, sid: sessionId, key, seq,
       turn, step, retry,
       model: eventModel ?? prev?.model,
       provider: eventProvider ?? prev?.provider,
+      ...(bg ? { bg } : {}),
       b: buckets
     };
     samples.set(sk, {
       sessionId, key, seq, t, turn, step, retry,
-      model: record.model, provider: record.provider, buckets
+      model: record.model, provider: record.provider,
+      ...(bg ? { bg } : {}),
+      buckets
     });
     if (t > (sessionSeen.get(sessionId) ?? 0)) sessionSeen.set(sessionId, t);
     lastIngestAt = now();
@@ -949,10 +1033,138 @@ export function createTokenLedger({
 
   load();
 
+  function getSessionCursor(sessionId) {
+    let maxSeq = 0;
+    let maxTurn = 0;
+    const ev = evicted.get(sessionId);
+    if (ev) {
+      if (Number(ev.maxSeq) > maxSeq) maxSeq = Number(ev.maxSeq);
+      if (Number(ev.maxTurn) > maxTurn) maxTurn = Number(ev.maxTurn);
+      else if (Number(ev.dropped) > maxTurn) maxTurn = Number(ev.dropped);
+    }
+    const base = baselines.get(sessionId);
+    if (base && Number(base.seq) > maxSeq) maxSeq = Number(base.seq);
+    for (const s of samples.values()) {
+      if (s.sessionId !== sessionId) continue;
+      if (Number(s.seq) > maxSeq) maxSeq = Number(s.seq);
+      if (Number(s.turn) > maxTurn) maxTurn = Number(s.turn);
+    }
+    return { maxSeq, maxTurn };
+  }
+
+  /**
+   * 后台模块真实消耗拆解（对应 internal:后台蒸馏与辅助 内的蒸馏 / 小游戏 / 远程派活等分项）。
+   */
+  function backgroundBreakdown() {
+    const byMod = new Map();
+    const ensureMod = (id) => {
+      const normId = normalizeBackgroundModuleId(id) || 'other_aux';
+      let item = byMod.get(normId);
+      if (!item) {
+        item = {
+          id: normId,
+          label: BACKGROUND_MODULE_LABELS[normId] || normId,
+          calls: 0,
+          buckets: { ...ZERO_BUCKETS },
+          cost: 0,
+          lastAt: 0,
+        };
+        byMod.set(normId, item);
+      }
+      return item;
+    };
+
+    let allCost = 0;
+    let allBuckets = { ...ZERO_BUCKETS };
+
+    for (const e of evicted.values()) {
+      if (evictionCovered(e)) continue;
+      allCost += Number(e.cost) || 0;
+      allBuckets = addBuckets(allBuckets, e.buckets);
+      if (e.bgMap && typeof e.bgMap === 'object') {
+        for (const [modId, mv] of Object.entries(e.bgMap)) {
+          if (!mv) continue;
+          const acc = ensureMod(modId);
+          acc.calls += Math.max(0, Number(mv.calls) || 0);
+          acc.buckets = addBuckets(acc.buckets, mv.buckets);
+          acc.cost += Math.max(0, Number(mv.cost) || 0);
+          if ((Number(mv.lastAt) || 0) > acc.lastAt) acc.lastAt = Number(mv.lastAt) || 0;
+        }
+      }
+    }
+
+    for (const base of baselines.values()) {
+      allCost += priceUsage(base.buckets, { model: base.model, at: base.t || now(), table: priceTable }).cost.total;
+      allBuckets = addBuckets(allBuckets, base.buckets);
+    }
+
+    for (const s of samples.values()) {
+      const p = priceUsage(s.buckets, { model: s.model, at: s.t || now(), table: priceTable });
+      const base = baselines.get(s.sessionId);
+      const isLive = !base || s.seq > base.seq;
+      if (isLive) {
+        allCost += p.cost.total;
+        allBuckets = addBuckets(allBuckets, s.buckets);
+      }
+      if (s.bg && isLive) {
+        const acc = ensureMod(s.bg);
+        acc.calls += 1;
+        acc.buckets = addBuckets(acc.buckets, s.buckets);
+        acc.cost += p.cost.total;
+        if ((s.t || 0) > acc.lastAt) acc.lastAt = s.t || 0;
+      }
+    }
+
+    let bgTotalTokens = 0;
+    let bgTotalCost = 0;
+    let bgTotalCalls = 0;
+    const rawList = [];
+    for (const m of byMod.values()) {
+      const tokens = totalTokensOf(m.buckets);
+      if (m.calls <= 0 && tokens <= 0) continue;
+      bgTotalTokens += tokens;
+      bgTotalCost += m.cost;
+      bgTotalCalls += m.calls;
+      rawList.push({
+        id: m.id,
+        label: m.label,
+        calls: m.calls,
+        tokens,
+        inputTokens: (m.buckets.cacheMiss || 0) + (m.buckets.cacheHit || 0) + (m.buckets.cacheWrite || 0),
+        cacheHitTokens: m.buckets.cacheHit || 0,
+        outputTokens: m.buckets.output || 0,
+        cost: m.cost,
+        lastAt: m.lastAt,
+      });
+    }
+    rawList.sort((a, b) => b.tokens - a.tokens || b.cost - a.cost || b.calls - a.calls);
+
+    const modules = rawList.map((m) => ({
+      ...m,
+      tokenPct: bgTotalTokens > 0 ? Math.round((m.tokens / bgTotalTokens) * 1000) / 10 : 0,
+      costPct: bgTotalCost > 0 ? Math.round((m.cost / bgTotalCost) * 1000) / 10 : 0,
+    }));
+    const allTokens = totalTokensOf(allBuckets);
+    return {
+      totalTokens: bgTotalTokens,
+      totalCost: bgTotalCost,
+      totalCalls: bgTotalCalls,
+      allLedgerTokens: allTokens,
+      allLedgerCost: allCost,
+      shareOfAllTokens: allTokens > 0 ? Math.round((bgTotalTokens / allTokens) * 1000) / 10 : 0,
+      shareOfAllCost: allCost > 0 ? Math.round((bgTotalCost / allCost) * 1000) / 10 : 0,
+      currency: priceTable.currency,
+      symbol: priceTable.symbol,
+      modules,
+    };
+  }
+
   return {
     ingestEvent,
     ingestBaseline,
     ingestSnapshotRecords,
+    getSessionCursor,
+    backgroundBreakdown,
     summary,
     conversation,
     series,

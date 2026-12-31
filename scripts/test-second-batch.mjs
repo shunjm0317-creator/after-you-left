@@ -34,7 +34,7 @@ import { createMemoryV2Routes } from '../src/routes/memory-v2.js';
 import { createAgyDailySchedule, getBeijingParts } from '../src/agy-daily-schedule.js';
 import { createSharedMemoryAndGenericRoutes } from '../src/routes/shared-memory.js';
 import { computePercentile, createRuntimeMetrics } from '../src/runtime-metrics.js';
-import { createPromptAuditStore, estimatePromptTokens, estimatePreToggleSavings } from '../src/prompt-audit.js';
+import { createPromptAuditStore, estimatePromptTokens, estimatePreToggleSavings, PROMPT_AUDIT_LABELS } from '../src/prompt-audit.js';
 import { createBridgeRouter } from '../src/routes/index.js';
 import { createSocialV2CoreRoutes } from '../src/routes/social-v2-core.js';
 import { createUsageAndSystemRoutes } from '../src/routes/usage-and-system.js';
@@ -594,7 +594,7 @@ test('prompt-audit: 中英混合 Token 估算、分块构成占比剖析与环�
   assert.equal(all.count, 3, '超过 maxEntries 时应裁剪最旧记录');
   assert.equal(all.latest.topSection?.id, 'role');
   assert.ok(all.latest.totalTokens > 0);
-  assert.ok(all.averageBreakdown.length === 8);
+  assert.equal(all.averageBreakdown.length, Object.keys(PROMPT_AUDIT_LABELS).length);
   assert.equal(all.averageBreakdown[0].id, 'role');
 
   const onlyGroup = audit.getReport({ key: 'group:100' });

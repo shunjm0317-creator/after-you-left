@@ -1016,7 +1016,7 @@ export function createIncomingCommandAndChatHandler({
           groupStyleManager.maybeAutoLearnFromIncoming({
             scope: key,
             messages: Array.isArray(stNow?.recentMessages) ? stNow.recentMessages.slice(-40) : [],
-            chatJsonFn: canChatJson ? ((opts) => semanticAux.chatJson(opts)) : null,
+            chatJsonFn: canChatJson ? ((opts) => semanticAux.chatJson({ ...opts, usageModule: 'slang_and_style' })) : null,
             roleName: typeof resolveSessionRole === 'function' ? resolveSessionRole(key) : '哈基米',
             worldEndEnabled: cfg.worldEnd?.enabled === true,
           });

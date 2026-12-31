@@ -887,6 +887,8 @@ export async function executeAgyCliPrintTurn({
     let stderrText = '';
     const plainLines = [];
     const stepTextByIndex = new Map();
+    const seenStepUsageIdx = new Set();
+    let stepUsageSum = null;
     let finalResult = null;
     let conversationId = '';
     let lastNotifiedConvId = '';
@@ -957,6 +959,19 @@ export async function executeAgyCliPrintTurn({
             try { onTextDelta(su.text_delta, nextStep, fullText); } catch {}
           }
         }
+        if (su.step_type === 'agent_response' && su.state === 'DONE' && su.usage && typeof su.usage === 'object' && !seenStepUsageIdx.has(idx)) {
+          seenStepUsageIdx.add(idx);
+          const u = su.usage;
+          const prev = stepUsageSum || { input_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, output_tokens: 0, thinking_tokens: 0, total_tokens: 0 };
+          stepUsageSum = {
+            input_tokens: prev.input_tokens + (Number(u.input_tokens ?? u.inputTokens ?? 0) || 0),
+            cache_read_tokens: prev.cache_read_tokens + (Number(u.cache_read_tokens ?? u.cacheReadTokens ?? 0) || 0),
+            cache_write_tokens: prev.cache_write_tokens + (Number(u.cache_write_tokens ?? u.cacheWriteTokens ?? 0) || 0),
+            output_tokens: prev.output_tokens + (Number(u.output_tokens ?? u.outputTokens ?? 0) || 0),
+            thinking_tokens: prev.thinking_tokens + (Number(u.thinking_tokens ?? u.thinkingTokens ?? 0) || 0),
+            total_tokens: prev.total_tokens + (Number(u.total_tokens ?? u.totalTokens ?? 0) || 0),
+          };
+        }
       } else if (msg.event === 'result' && msg.result && typeof msg.result === 'object') {
         finalResult = msg.result;
         if (finalResult.conversation_id) notifyConvId(finalResult.conversation_id);
@@ -1016,7 +1031,18 @@ export async function executeAgyCliPrintTurn({
         reject(new Error((stderrText || `agy CLI 退出码 ${code}`).trim().slice(0, 200)));
         return;
       }
-      resolve({ response, conversationId, aborted: false, timings: { totalMs: Date.now() - startedAt, backend: 'agy-cli' } });
+      const resolvedUsage = (finalResult?.usage && typeof finalResult.usage === 'object')
+        ? finalResult.usage
+        : (stepUsageSum || undefined);
+      const resolvedModel = String(finalResult?.model || turnModel || '').trim() || turnModel;
+      resolve({
+        response,
+        conversationId,
+        model: resolvedModel,
+        ...(resolvedUsage ? { usage: resolvedUsage } : {}),
+        aborted: false,
+        timings: { totalMs: Date.now() - startedAt, backend: 'agy-cli' },
+      });
     });
   });
 }

@@ -265,6 +265,7 @@ export async function judgeProactiveDraft({
         systemPrompt: '你是陪伴角色主动消息品控复核器，仅返回严格 JSON 对象（仅允许 pass 或 drop，禁止改写台词）。',
         userPrompt: prompt,
         timeoutMs: 12_000,
+        usageModule: 'autonomy',
       });
     } else {
       const resp = await semanticAux.completeText({ prompt, timeoutMs: 12_000 });
@@ -359,6 +360,7 @@ export async function summarizeSurfHighlight({ platform = 'douyin', items = [], 
           systemPrompt: '提炼客观短视频高光，仅输出严格 JSON。',
           userPrompt: prompt,
           timeoutMs: 8000,
+          usageModule: 'autonomy',
         });
       } else {
         const resp = await semanticAux.completeText({ prompt, timeoutMs: 8000 });

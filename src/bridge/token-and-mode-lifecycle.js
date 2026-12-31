@@ -2,9 +2,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { unwrap, createTurnCollector } from '../turn-collector.js';
 import { DEFAULT_AGY_MODEL } from '../agy-client.js';
-import { GOOGLE_OFFICIAL_PRICE_TABLE, normalizeUsage, priceUsage, resolvePriceTable } from '../model-prices.js';
-import { createTokenLedger } from '../token-ledger.js';
+import { normalizeAgyUsage } from '../agy/prompt-budget-and-preview.js';
+import { GOOGLE_OFFICIAL_PRICE_TABLE, normalizeUsage, priceUsage, resolvePriceTable, totalTokensOf } from '../model-prices.js';
+import { createTokenLedger, normalizeBackgroundModuleId } from '../token-ledger.js';
 import { parsePlatformKey, resolveLegacyBareKey } from '../platform-key.js';
+
+export const BACKGROUND_BILLING_SESSION_KEY = 'internal:后台蒸馏与辅助';
+const BACKGROUND_POOL_SESSION_ID = 'bg:aux-pool';
 
 export function createTokenAndModeLifecycle({
   STATE_DIR,
@@ -86,17 +90,32 @@ export function createTokenAndModeLifecycle({
 }) {
   const cfgInit = getCfg();
   const priceTable = resolvePriceTable(cfgInit.pricing, getIsAgyBackend() ? GOOGLE_OFFICIAL_PRICE_TABLE : undefined);
+
+  const resolveLedgerSessionKey = (sessionId) => {
+    const sid = String(sessionId || '');
+    if (!sid) return undefined;
+    if (sid === BACKGROUND_POOL_SESSION_ID || sid.startsWith('bg:')) {
+      return BACKGROUND_BILLING_SESSION_KEY;
+    }
+    const mapped = reverse.get(sid);
+    if (mapped) return mapped;
+    if (sid.startsWith('bili-') || sid.startsWith('ext:')) return sid;
+    if (learnerSessions.has(sid) || (getSlangLearnerSessionId() && sid === getSlangLearnerSessionId())) {
+      return 'internal:黑话学习';
+    }
+    return undefined;
+  };
+
   const tokenLedger = createTokenLedger({
     file: TOKEN_USAGE_FILE,
     log: (...args) => log(...args),
     priceTable,
-    resolveKey: (sessionId) => reverse.get(sessionId)
-      ?? (String(sessionId || '').startsWith('bili-') || String(sessionId || '').startsWith('ext:')
-        ? String(sessionId)
-        : (learnerSessions.has(sessionId) || (getSlangLearnerSessionId() && sessionId === getSlangLearnerSessionId())
-            ? 'internal:黑话学习'
-            : undefined)),
+    resolveKey: resolveLedgerSessionKey,
   });
+
+  const bgCursor = tokenLedger.getSessionCursor(BACKGROUND_POOL_SESSION_ID);
+  let directSeq = Number(bgCursor?.maxSeq) || 0;
+  let directTurn = Number(bgCursor?.maxTurn) || 0;
 
   const sessionModels = new Map();
   const nominalModel = () => {
@@ -141,13 +160,13 @@ export function createTokenAndModeLifecycle({
       if (event?.type === 'model/selection') rememberModel(sessionId, event.data);
       const known = sessionModels.get(sessionId);
       const effectiveModel = event?.data?.usage?.model ?? known?.model;
-      tokenLedger.ingestEvent({
+      const ingested = tokenLedger.ingestEvent({
         sessionId,
         event,
         model: effectiveModel,
         provider: event?.data?.provider ?? known?.provider,
       });
-      if (event?.type === 'assistant/message' && event?.data?.usage && runtimeDb) {
+      if (ingested && event?.type === 'assistant/message' && event?.data?.usage && runtimeDb) {
         const u = event.data.usage;
         const buckets = normalizeUsage({
           inputTokens: Number(u.inputTokens ?? u.input_tokens ?? 0) || 0,
@@ -155,12 +174,13 @@ export function createTokenAndModeLifecycle({
           cacheWriteTokens: Number(u.cacheWriteTokens ?? u.cache_write_tokens ?? 0) || 0,
           outputTokens: Number(u.outputTokens ?? u.output_tokens ?? 0) || 0,
           reasoningTokens: Number(u.reasoningTokens ?? u.thinking_tokens ?? 0) || 0,
+          ...(u.reasoningIncludedInOutput !== undefined ? { reasoningIncludedInOutput: u.reasoningIncludedInOutput } : {}),
         });
         if (buckets.cacheMiss || buckets.cacheHit || buckets.cacheWrite || buckets.output || buckets.reasoning) {
-          const resolvedKey = reverse.get(sessionId) || String(sessionId || 'unknown');
+          const resolvedKey = resolveLedgerSessionKey(sessionId) || String(sessionId || 'unknown');
           const modLabel = String(effectiveModel || nominalModel() || 'unknown');
-          const nowAt = Date.now();
-          const priced = priceUsage(buckets, { model: modLabel, at: nowAt, table: priceTable });
+          const eventAt = Number.isFinite(Number(event.time)) ? Number(event.time) : Date.now();
+          const priced = priceUsage(buckets, { model: modLabel, at: eventAt, table: priceTable });
           runtimeDb.recordTokenTurn({
             sessionKey: resolvedKey,
             model: modLabel,
@@ -171,12 +191,86 @@ export function createTokenAndModeLifecycle({
             outputTokens: buckets.output,
             reasoningTokens: buckets.reasoning,
             estimatedCost: Number(priced?.cost?.total) || 0,
-            at: nowAt,
+            at: eventAt,
           });
         }
       }
     } catch (error) {
       log('token 账本：摄入事件失败', error?.message ?? error);
+    }
+  }
+
+  /**
+   * 统一本地记账入口：供 semanticAux 副模型、小游戏 AI 陪玩、远程派活等直连调用使用。
+   * 100% 纯本地写盘与算价（0 额外网络请求），统一合并归账至 `internal:后台蒸馏与辅助`，
+   * 同时保留 `bgModule` 分项标签供控制台「模块组成」展示。
+   */
+  function recordDirectUsage({
+    module = 'other_aux',
+    model = '',
+    provider = 'antigravity',
+    usage = null,
+    at = Date.now(),
+  } = {}) {
+    try {
+      if (!usage || typeof usage !== 'object') return false;
+      const effectiveModel = String(model || usage.model || nominalModel() || 'unknown').trim() || 'unknown';
+      const normUsage = normalizeAgyUsage(usage, effectiveModel);
+      if (!normUsage) return false;
+      const buckets = normalizeUsage(normUsage);
+      if (totalTokensOf(buckets) === 0 && buckets.reasoning === 0) return false;
+
+      const bgModule = normalizeBackgroundModuleId(module) || 'other_aux';
+      const eventAt = Number.isFinite(Number(at)) ? Number(at) : Date.now();
+      const latestCur = tokenLedger.getSessionCursor(BACKGROUND_POOL_SESSION_ID);
+      if (latestCur.maxSeq === 0 && latestCur.maxTurn === 0 && !tokenLedger.hasSession(BACKGROUND_POOL_SESSION_ID)) {
+        directSeq = 0;
+        directTurn = 0;
+      } else {
+        if (latestCur.maxSeq > directSeq) directSeq = latestCur.maxSeq;
+        if (latestCur.maxTurn > directTurn) directTurn = latestCur.maxTurn;
+      }
+      directSeq += 1;
+      directTurn += 1;
+
+      const ingested = tokenLedger.ingestEvent({
+        sessionId: BACKGROUND_POOL_SESSION_ID,
+        at: eventAt,
+        model: effectiveModel,
+        provider: String(provider || 'antigravity'),
+        event: {
+          seq: directSeq,
+          time: eventAt,
+          type: 'assistant/message',
+          data: {
+            turn: directTurn,
+            step: 1,
+            model: effectiveModel,
+            provider: String(provider || 'antigravity'),
+            bgModule,
+            usage: normUsage,
+          },
+        },
+      });
+      if (ingested && runtimeDb) {
+        const priced = priceUsage(buckets, { model: effectiveModel, at: eventAt, table: priceTable });
+        runtimeDb.recordTokenTurn({
+          sessionKey: BACKGROUND_BILLING_SESSION_KEY,
+          model: effectiveModel,
+          turns: 1,
+          inputTokens: buckets.cacheMiss,
+          cacheReadTokens: buckets.cacheHit,
+          cacheWriteTokens: buckets.cacheWrite,
+          outputTokens: buckets.output,
+          reasoningTokens: buckets.reasoning,
+          estimatedCost: Number(priced?.cost?.total) || 0,
+          at: eventAt,
+        });
+      }
+      return ingested;
+    } catch (error) {
+      log('token 账本：直连用量记账失败', error?.message ?? error);
+      return false;
     }
   }
 
@@ -702,6 +796,7 @@ export function createTokenAndModeLifecycle({
     nominalModel,
     rememberModel,
     recordSessionUsage,
+    recordDirectUsage,
     recordSessionSnapshot,
     rebuildInFlightCollector,
     armPendingWakeLease,

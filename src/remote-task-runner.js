@@ -255,6 +255,7 @@ export function createRemoteTaskRunner({
   createStandbyCascadeFn = createStandbyClientLsCascade,
   executeAgyCliTurnFn = executeAgyCliPrintTurn,
   resolveAgyBinaryFn = resolveAgyBinary,
+  recordDirectUsage = null,
   redactSensitiveText = (s) => String(s ?? ''),
   appendActivity = () => {},
   log = () => {},
@@ -1162,6 +1163,17 @@ export function createRemoteTaskRunner({
             throw lsErr;
           }
         }
+      }
+
+      if (res?.usage) {
+        try {
+          recordDirectUsage?.({
+            module: 'remote_task',
+            model: res.model || model,
+            provider: 'antigravity',
+            usage: res.usage,
+          });
+        } catch {}
       }
 
       if (task.turnState.aborted || res?.aborted) {

@@ -10,10 +10,13 @@ import { DEFAULT_PRICE_TABLE, ratesAt } from './model-prices.js';
 export const PROMPT_AUDIT_LABELS = Object.freeze({
   role: '角色卡',
   sqliteMemory: 'SQLite 长期记忆',
+  worldEnd: '世界的尽头与伴侣档案',
   sharedMemory: '跨端共享记忆',
   legacyMemory: '前情 / 轻记忆',
-  stickers: '表情包策略',
+  loreAndStyle: '世界书与分群画风',
+  stickers: '表情包与颜文字',
   slang: '群黑话词表',
+  toolsAndMedia: '语音与媒体工具指南',
   snapshot: '未读消息快照',
   systemGuide: '系统引导与规则',
 });

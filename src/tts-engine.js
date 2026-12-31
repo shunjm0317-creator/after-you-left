@@ -1632,6 +1632,12 @@ export async function synthesizeOpenAiTts(text, cfg, fetchImpl = proxyAwareFetch
   const endpoint = /\/audio\/speech$/i.test(base)
     ? base
     : (/\/v\d+$/i.test(base) ? `${base}/audio/speech` : `${base}/v1/audio/speech`);
+  let isLoopback = false;
+  try {
+    const h = new URL(endpoint).hostname.toLowerCase();
+    isLoopback = h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
+  } catch {}
+  const responseFormat = isLoopback ? 'wav' : 'mp3';
   const res = await fetchImpl(endpoint, {
     method: 'POST',
     headers: {
@@ -1642,7 +1648,7 @@ export async function synthesizeOpenAiTts(text, cfg, fetchImpl = proxyAwareFetch
       model: String(cfg?.openaiModel || 'tts-1').trim(),
       voice: String(cfg?.openaiVoice || 'alloy').trim(),
       input: text,
-      response_format: 'mp3',
+      response_format: responseFormat,
     }),
     signal: AbortSignal.timeout(45_000),
   });

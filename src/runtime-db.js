@@ -283,30 +283,36 @@ export function createRuntimeDb({
              SUM(turns) AS turns,
              SUM(input_tokens) AS inputTokens,
              SUM(cache_read_tokens) AS cacheReadTokens,
+             SUM(cache_write_tokens) AS cacheWriteTokens,
              SUM(output_tokens) AS outputTokens,
              SUM(reasoning_tokens) AS reasoningTokens,
              ROUND(SUM(estimated_cost), 6) AS estimatedCost
       FROM token_daily_rollups
       WHERE day >= ?
       GROUP BY session_key
-      ORDER BY (SUM(input_tokens) + SUM(cache_read_tokens) + SUM(output_tokens)) DESC
+      ORDER BY (SUM(input_tokens) + SUM(cache_read_tokens) + SUM(cache_write_tokens) + SUM(output_tokens)) DESC
       LIMIT 100
     `).all(minDay);
 
     let totalTurns = 0;
     let totalInput = 0;
     let totalCacheRead = 0;
+    let totalCacheWrite = 0;
     let totalOutput = 0;
+    let totalReasoning = 0;
     let totalCost = 0;
     for (const r of byDay) {
       totalTurns += Number(r.turns) || 0;
       totalInput += Number(r.inputTokens) || 0;
       totalCacheRead += Number(r.cacheReadTokens) || 0;
+      totalCacheWrite += Number(r.cacheWriteTokens) || 0;
       totalOutput += Number(r.outputTokens) || 0;
+      totalReasoning += Number(r.reasoningTokens) || 0;
       totalCost += Number(r.estimatedCost) || 0;
     }
-    const cacheHitRate = (totalInput + totalCacheRead) > 0
-      ? Math.round((totalCacheRead / (totalInput + totalCacheRead)) * 1000) / 10
+    const totalAllInput = totalInput + totalCacheRead + totalCacheWrite;
+    const cacheHitRate = totalAllInput > 0
+      ? Math.round((totalCacheRead / totalAllInput) * 1000) / 10
       : 0;
 
     return {
@@ -317,7 +323,9 @@ export function createRuntimeDb({
         turns: totalTurns,
         inputTokens: totalInput,
         cacheReadTokens: totalCacheRead,
+        cacheWriteTokens: totalCacheWrite,
         outputTokens: totalOutput,
+        reasoningTokens: totalReasoning,
         cacheHitRatePct: cacheHitRate,
         estimatedCost: Math.round(totalCost * 1e6) / 1e6,
       },

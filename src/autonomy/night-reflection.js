@@ -281,6 +281,7 @@ export function createNightReflectionRunner({
         ].join('\n'),
         userPrompt: `今天是 ${bj.dateStr}。\n\n${contextText}`,
         timeoutMs: STEP_TIMEOUT_MS,
+        usageModule: 'autonomy',
       });
       const stage1 = parseJsonLoose(stage1Raw) || {};
       const draftThought = sanitizeForDisk(String(stage1.draft_thought || '')).trim().slice(0, 500);
@@ -322,6 +323,7 @@ export function createNightReflectionRunner({
           recalledSnippet ? `【你顺手翻出的旧记忆（关键词：${lookupQuery}）】\n${recalledSnippet}` : '',
         ].filter(Boolean).join('\n\n'),
         timeoutMs: STEP_TIMEOUT_MS,
+        usageModule: 'autonomy',
       });
       const stage2 = parseJsonLoose(stage2Raw) || {};
 

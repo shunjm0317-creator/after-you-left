@@ -7,6 +7,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { resolveNaiConfigPath } from './nai-imagegen.js';
+import {
+  DEFAULT_LOCAL_TTS_LAUNCHER_CONFIG,
+  normalizeLocalTtsLauncherConfig,
+} from './local-tts-launcher.js';
 
 export const DEFAULT_BREEZE_CLAIM_URL = 'https://breezeblue.ai/zh/app/home';
 
@@ -38,6 +42,7 @@ export const DEFAULT_CUSTOM_PATCHES = Object.freeze({
     enabled: true,
     intervalMs: 5000,
   },
+  localTtsLauncher: { ...DEFAULT_LOCAL_TTS_LAUNCHER_CONFIG },
 });
 
 export function getLocalDateStamp(now = new Date()) {
@@ -167,6 +172,7 @@ export function normalizeCustomPatchesConfig(raw = {}) {
       enabled: pw.enabled !== false,
       intervalMs: Number.isFinite(intervalNum) ? Math.min(60_000, Math.max(2000, Math.round(intervalNum))) : 5000,
     },
+    localTtsLauncher: normalizeLocalTtsLauncherConfig(src.localTtsLauncher),
   };
 }
 
@@ -217,6 +223,7 @@ export function saveCustomPatchesConfig(dataDir = '', patch = {}) {
     ownerImageGuard: { ...current.ownerImageGuard, ...(patch?.ownerImageGuard && typeof patch.ownerImageGuard === 'object' ? patch.ownerImageGuard : {}) },
     readOnlyPolicyBypass: { ...current.readOnlyPolicyBypass, ...(patch?.readOnlyPolicyBypass && typeof patch.readOnlyPolicyBypass === 'object' ? patch.readOnlyPolicyBypass : {}) },
     portWatchdog: { ...current.portWatchdog, ...(patch?.portWatchdog && typeof patch.portWatchdog === 'object' ? patch.portWatchdog : {}) },
+    localTtsLauncher: normalizeLocalTtsLauncherConfig(patch?.localTtsLauncher, current.localTtsLauncher),
   });
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.${process.pid}.tmp`;

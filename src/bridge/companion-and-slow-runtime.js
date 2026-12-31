@@ -357,7 +357,7 @@ export function createCompanionAndSlowRuntime({
       if (sc.backend === 'openai-compatible' && !String(sc.openaiBaseUrl || '').trim()) {
         return Promise.resolve(null);
       }
-      return sem.chatJson({ systemPrompt, userPrompt, timeoutMs });
+      return sem.chatJson({ systemPrompt, userPrompt, timeoutMs, usageModule: 'world_end_distill' });
     },
     getActiveRoleName: () => String(readRoleState?.()?.role || '').trim(),
     log,
@@ -568,7 +568,7 @@ export function createCompanionAndSlowRuntime({
         '严格返回 JSON：{"action":"next","query":"","topic":"","signal":"neutral","comment":"","worthSharing":false}',
       ].join('\n');
       const usr = `已有兴趣=${topTopics}\n标题=${dyState.title || ''}\n作者=${dyState.author || ''}\n弹幕=${(dyState.danmaku || []).join(' / ') || '无'}`;
-      return semanticAux.chatJson({ systemPrompt: sys, userPrompt: usr, timeoutMs: 25000 });
+      return semanticAux.chatJson({ systemPrompt: sys, userPrompt: usr, timeoutMs: 25000, usageModule: 'social_aux' });
     },
     onShareToMemory: async (summary, recorded) => {
       try {
@@ -619,7 +619,7 @@ export function createCompanionAndSlowRuntime({
           '严格返回 JSON：{"reply":"..."}',
         ].filter(Boolean).join('\n');
         const usr = [`会话：${sceneLabel}`, sharedVideoCtx, `最近消息：\n${historyText}`].filter(Boolean).join('\n');
-        const parsed = await semanticAux.chatJson({ systemPrompt: sys, userPrompt: usr, timeoutMs: 25000 }).catch(() => null);
+        const parsed = await semanticAux.chatJson({ systemPrompt: sys, userPrompt: usr, timeoutMs: 25000, usageModule: 'social_aux' }).catch(() => null);
         const rawReply = String(parsed?.reply || '').replace(/\s+/g, ' ').trim().slice(0, 120);
         if (!rawReply || /\[SILENT\]/i.test(rawReply) || SENSITIVE_RE.test(rawReply) || hasKnownTokenFragment(rawReply)) {
           return;
@@ -713,7 +713,7 @@ export function createCompanionAndSlowRuntime({
       const usr = [
         safeFacts.length ? `公开日常见闻：${safeFacts.map((f) => f.content).join('；')}` : '',
       ].filter(Boolean).join('\n');
-      const res = await semanticAux.chatJson({ systemPrompt: sys, userPrompt: usr, timeoutMs: 25_000 }).catch(() => null);
+      const res = await semanticAux.chatJson({ systemPrompt: sys, userPrompt: usr, timeoutMs: 25_000, usageModule: 'social_aux' }).catch(() => null);
       content = String(res?.content || '').trim();
     }
     if (!content && force) {

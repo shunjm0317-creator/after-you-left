@@ -273,6 +273,29 @@
     return res;
   }
 
+  function renderLocalTtsState(st) {
+    const pill = document.getElementById('ayLocalTtsStatusPill');
+    if (!pill) return;
+    if (!st || !st.enabled) {
+      pill.textContent = '本地托管未启用';
+      pill.className = 'pill';
+      return;
+    }
+    if (st.managedRunning) {
+      pill.textContent = `静默托管运行中 · :${st.port || 7860}`;
+      pill.className = 'pill g';
+    } else if (st.externalRunning) {
+      pill.textContent = `复用外部端口 · :${st.port || 7860}`;
+      pill.className = 'pill g';
+    } else if (st.lastError) {
+      pill.textContent = '本地托管异常';
+      pill.className = 'pill';
+    } else {
+      pill.textContent = st.onlyWhenLocalEngine ? '待机（切本地自动拉起）' : '已启用（待启动）';
+      pill.className = 'pill';
+    }
+  }
+
   function collectPatchPayload({ includeAccounts = false } = {}) {
     const unifiedGuidance = Number(getVal('v2TtsBreezeGuidanceScale', 4));
     const payload = {
@@ -297,6 +320,14 @@
       portWatchdog: {
         enabled: getVal('ayWdEnabled', true),
         intervalMs: Math.max(2000, Math.round(Number(getVal('ayWdInterval', 5000)) || 5000)),
+      },
+      localTtsLauncher: {
+        enabled: getVal('ayLocalTtsEnabled', false),
+        onlyWhenLocalEngine: getVal('ayLocalTtsOnlyLocal', true),
+        executablePath: String(getVal('ayLocalTtsExec', '')).trim(),
+        args: String(getVal('ayLocalTtsArgs', '')).trim(),
+        cwd: String(getVal('ayLocalTtsCwd', '')).trim(),
+        port: Math.min(65535, Math.max(1024, Math.round(Number(getVal('ayLocalTtsPort', 7860)) || 7860))),
       },
     };
     if (includeAccounts) {
@@ -334,6 +365,7 @@
         renderBreezeAccountsList();
       }
       if (res.watchdog) renderWatchdogState(res.watchdog);
+      if (res.localTts) renderLocalTtsState(res.localTts);
       const voicePill = document.getElementById('ayVoiceStatusPill');
       if (voicePill) {
         const on = res.config?.breezeVoice?.enabled !== false;
@@ -424,6 +456,13 @@
       setVal('ayWdEnabled', c.portWatchdog?.enabled !== false);
       setVal('ayWdInterval', c.portWatchdog?.intervalMs || 5000);
       renderWatchdogState(res.watchdog);
+      setVal('ayLocalTtsEnabled', Boolean(c.localTtsLauncher?.enabled));
+      setVal('ayLocalTtsOnlyLocal', c.localTtsLauncher?.onlyWhenLocalEngine !== false);
+      setVal('ayLocalTtsExec', c.localTtsLauncher?.executablePath || '');
+      setVal('ayLocalTtsArgs', c.localTtsLauncher?.args || '');
+      setVal('ayLocalTtsCwd', c.localTtsLauncher?.cwd || '');
+      setVal('ayLocalTtsPort', c.localTtsLauncher?.port || 7860);
+      renderLocalTtsState(res.localTts);
       if (typeof window.loadAfterYouLifePanel === 'function') {
         void window.loadAfterYouLifePanel();
       }
@@ -454,6 +493,7 @@
     const switchIds = [
       'ayNaiEnabled', 'ayBvEnabled', 'ayBvForceJa', 'ayBvDirectFetch',
       'ayBvStripSub', 'ayOwnerOnlyImg', 'ayBananaLock', 'ayReadOnlyBypass', 'ayWdEnabled',
+      'ayLocalTtsEnabled', 'ayLocalTtsOnlyLocal',
     ];
     for (const id of switchIds) {
       document.getElementById(id)?.addEventListener('change', () => {
@@ -465,6 +505,9 @@
         void saveAfterYouConfig({ includeNai: false, toastMsg: '参数已热生效' });
       });
     }
+    document.getElementById('ayLocalTtsSaveBtn')?.addEventListener('click', () => {
+      void saveAfterYouConfig({ includeNai: false, toastMsg: '本地语音托管配置已保存并同步' });
+    });
     document.getElementById('aySaveAllBtn')?.addEventListener('click', () => {
       void saveAfterYouConfig({ includeNai: true, includeAccounts: true, toastMsg: '已保存全部定制与 NAI 参数' });
     });

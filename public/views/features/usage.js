@@ -1102,82 +1102,111 @@ async function refreshUsageRecent() {
   }
 }
 
+function buildAuditCapSegments(items, palette) {
+  const sorted = items.filter((r) => r.pct > 0).sort((a, b) => b.pct - a.pct);
+  const segs = [];
+  if (sorted.length <= 4) {
+    sorted.forEach((r, idx) => segs.push({ label: r.label, pct: r.pct, ...palette[idx % palette.length] }));
+  } else {
+    for (let i = 0; i < 3; i += 1) segs.push({ label: sorted[i].label, pct: sorted[i].pct, ...palette[i] });
+    const restPct = sorted.slice(3).reduce((acc, r) => acc + r.pct, 0);
+    if (restPct > 0) segs.push({ label: `其他 ${sorted.length - 3} 项`, pct: Number(restPct.toFixed(1)), ...palette[3] });
+  }
+  return segs;
+}
+
+function renderAuditCapVisual(segs, headLeftHtml, headRightHtml, ariaLabel) {
+  const segSum = segs.reduce((acc, s) => acc + s.pct, 0) || 100;
+  return `<div class="ts-prompt-audit-visual">`
+    + `<div class="ts-prompt-audit-head">${headLeftHtml}${headRightHtml}</div>`
+    + `<div class="ts-cap-bar ts-prompt-cap-bar" role="img" aria-label="${esc(ariaLabel)}">`
+    + segs.map((s) => `<div class="ts-cap-seg ${s.tone}" style="flex:${Math.max(2, (s.pct / segSum) * 100).toFixed(2)} 1 0;background:${s.color}" title="${esc(s.label)} ${esc(s.pct)}%"></div>`).join('')
+    + `</div><div class="ts-cap-legend">`
+    + segs.map((s) => `<span class="ts-cap-legend-item"><span class="ts-cap-dot" style="background:${s.color}"></span><span>${esc(s.label)}</span><strong class="mono">${esc(s.pct)}%</strong></span>`).join('')
+    + `</div></div>`;
+}
+
 function renderPromptAudit(data) {
   const box = document.getElementById('usagePromptAudit');
   if (!box) return;
   const count = Number(data?.count) || 0;
   const avg = Array.isArray(data?.averageBreakdown) ? data.averageBreakdown : [];
   const latest = data?.latest || null;
-  if (!count || !latest) {
-    patchHtmlIfChanged(box, renderAppleEmptyState({ icon: 'chart', title: '尚无唤醒 Prompt 采样', hint: '下次群聊或私聊唤醒后自动拆解各模块 Token 占比' }));
-    return;
-  }
-  const latestById = new Map((latest.breakdown || []).map((b) => [b.id, b]));
-  const topText = latest.topSection
-    ? `最大头：<b>${esc(latest.topSection.label)}</b>（${esc(latest.topSection.pct)}%，约 ${usageNum(latest.topSection.tokens)} tokens）`
-    : '';
-
-  // Blueprint 14px 4-color capsule progress bar + legend (Top 3 + merged "其他模块" when > 4)
+  const bg = data?.backgroundBreakdown || null;
+  const bgMods = Array.isArray(bg?.modules) ? bg.modules : [];
   const palette = [
     { tone: 'is-blue', color: 'var(--tone-blue, #3B82F6)' },
     { tone: 'is-purple', color: 'var(--tone-purple, #8B5CF6)' },
     { tone: 'is-green', color: 'var(--tone-green, #22C55E)' },
     { tone: 'is-amber', color: 'var(--tone-amber, #F59E0B)' },
   ];
-  const sortedAvg = [...avg]
-    .map((r) => ({ ...r, pct: Math.max(0, Number(r.avgPct) || 0) }))
-    .filter((r) => r.pct > 0)
-    .sort((a, b) => b.pct - a.pct);
-  const segs = [];
-  if (sortedAvg.length <= 4) {
-    sortedAvg.forEach((r, idx) => {
-      segs.push({ label: r.label, pct: r.pct, ...palette[idx % palette.length] });
-    });
-  } else {
-    for (let i = 0; i < 3; i += 1) {
-      segs.push({ label: sortedAvg[i].label, pct: sortedAvg[i].pct, ...palette[i] });
-    }
-    const restPct = sortedAvg.slice(3).reduce((acc, r) => acc + r.pct, 0);
-    if (restPct > 0) {
-      segs.push({ label: `其他 ${sortedAvg.length - 3} 项`, pct: Number(restPct.toFixed(1)), ...palette[3] });
-    }
-  }
-  const segSum = segs.reduce((acc, s) => acc + s.pct, 0) || 100;
-  const capBarHtml = segs.length
-    ? `<div class="ts-prompt-audit-visual">`
-      + `<div class="ts-prompt-audit-head">`
-      + `<span class="meta">已统计最近 <b>${count}</b> 轮唤醒 · 最新（<code>${esc(latest.key || '-')}</code> / ${esc(latest.reason || '-')}）${topText ? ' · ' + topText : ''}</span>`
-      + `<span class="ts-pill is-neutral mono">估算 ${usageNum(latest.totalTokens)} tokens / 轮</span>`
-      + `</div>`
-      + `<div class="ts-cap-bar ts-prompt-cap-bar" role="img" aria-label="单轮 Prompt Token 4 色构成条">`
-      + segs.map((s) => {
-        const wPct = Math.max(2, (s.pct / segSum) * 100);
-        return `<div class="ts-cap-seg ${s.tone}" style="flex:${wPct.toFixed(2)} 1 0;background:${s.color}" title="${esc(s.label)} ${esc(s.pct)}%"></div>`;
-      }).join('')
-      + `</div>`
-      + `<div class="ts-cap-legend">`
-      + segs.map((s) => (
-        `<span class="ts-cap-legend-item"><span class="ts-cap-dot" style="background:${s.color}"></span><span>${esc(s.label)}</span><strong class="mono">${esc(s.pct)}%</strong></span>`
-      )).join('')
-      + `</div>`
-      + `</div>`
-    : `<div class="meta" style="margin-bottom:8px">已统计最近 <b>${count}</b> 轮唤醒 · 最新一轮（<code>${esc(latest.key || '-')}</code> / ${esc(latest.reason || '-')}）估算总计 <b>${usageNum(latest.totalTokens)}</b> tokens（${usageNum(latest.totalChars)} 字符）${topText ? ' · ' + topText : ''}</div>`;
 
-  let html = capBarHtml;
-  html += '<table><tr><th>模块组成</th><th class="num">最近一轮估算</th><th class="num">字符数</th><th class="num">多轮平均占比</th></tr>';
-  for (let i = 0; i < avg.length; i += 1) {
-    const row = avg[i];
-    const cur = latestById.get(row.id) || { tokens: 0, chars: 0, pct: 0 };
-    const pct = Math.max(0, Math.min(100, Number(row.avgPct) || 0));
-    const fillColor = palette[i % palette.length].color;
-    html += '<tr>'
-      + `<td><b>${esc(row.label)}</b></td>`
-      + `<td class="num">${usageNum(cur.tokens)} <span class="meta">(${esc(cur.pct)}%)</span></td>`
-      + `<td class="num">${usageNum(cur.chars)}</td>`
-      + `<td class="num"><div class="usage-bar-wrap"><span class="usage-bar-track"><span class="usage-bar-fill" style="width:${pct}%;background:${fillColor}"></span></span><span>${esc(pct)}%</span></div></td>`
-      + '</tr>';
+  if (!count && !latest && bgMods.length === 0) {
+    patchHtmlIfChanged(box, renderAppleEmptyState({ icon: 'chart', title: '尚无唤醒 Prompt 与后台模块采样', hint: '产生对话唤醒或后台蒸馏 / 小游戏 / 远程派活后自动拆解各模块 Token 占比' }));
+    return;
   }
-  patchHtmlIfChanged(box, html + '</table>');
+
+  let html = '';
+  if (count > 0 && latest) {
+    const latestById = new Map((latest.breakdown || []).map((b) => [b.id, b]));
+    const topText = latest.topSection
+      ? `最大头：<b>${esc(latest.topSection.label)}</b>（${esc(latest.topSection.pct)}%，约 ${usageNum(latest.topSection.tokens)} tokens）`
+      : '';
+    const segs = buildAuditCapSegments(avg.map((r) => ({ label: r.label, pct: Math.max(0, Number(r.avgPct) || 0) })), palette);
+    const headLeft = `<span class="meta">已统计最近 <b>${count}</b> 轮唤醒 · 最新（<code>${esc(latest.key || '-')}</code> / ${esc(latest.reason || '-')}）${topText ? ' · ' + topText : ''}</span>`;
+    const headRight = `<span class="ts-pill is-neutral mono">估算 ${usageNum(latest.totalTokens)} tokens / 轮</span>`;
+    html += segs.length
+      ? renderAuditCapVisual(segs, headLeft, headRight, '单轮 Prompt Token 4 色构成条')
+      : `<div class="meta" style="margin-bottom:8px">${headLeft} · 总计 <b>${usageNum(latest.totalTokens)}</b> tokens（${usageNum(latest.totalChars)} 字符）</div>`;
+
+    html += '<table><tr><th>模块组成</th><th class="num">最近一轮估算</th><th class="num">字符数</th><th class="num">多轮平均占比</th></tr>';
+    for (let i = 0; i < avg.length; i += 1) {
+      const row = avg[i];
+      const cur = latestById.get(row.id) || { tokens: 0, chars: 0, pct: 0 };
+      const pct = Math.max(0, Math.min(100, Number(row.avgPct) || 0));
+      const fillColor = palette[i % palette.length].color;
+      html += '<tr>'
+        + `<td><b>${esc(row.label)}</b></td>`
+        + `<td class="num">${usageNum(cur.tokens)} <span class="meta">(${esc(cur.pct)}%)</span></td>`
+        + `<td class="num">${usageNum(cur.chars)}</td>`
+        + `<td class="num"><div class="usage-bar-wrap"><span class="usage-bar-track"><span class="usage-bar-fill" style="width:${pct}%;background:${fillColor}"></span></span><span>${esc(pct)}%</span></div></td>`
+        + '</tr>';
+    }
+    html += '</table>';
+  }
+
+  // 后台蒸馏 / 小游戏 / 远程派活真实消耗模块拆解（均合并入 internal:后台蒸馏与辅助 并计入总账本）
+  const bgSym = bg?.symbol || '¥';
+  const bgHeadLeft = `<span class="meta"><b>后台消耗模块组成</b>（蒸馏 / 小游戏 / 远程派活，合并入 <code>internal:后台蒸馏与辅助</code>）${bgMods.length ? ` · 占全账本 <b>${esc(bg.shareOfAllCost ?? 0)}%</b> 花费 / <b>${esc(bg.shareOfAllTokens ?? 0)}%</b> Token` : ''}</span>`;
+  const bgHeadRight = bgMods.length
+    ? `<span class="ts-pill is-neutral mono">${usageNum(bg.totalCalls)} 次 · ${usageNum(bg.totalTokens)} tokens · ${usageMoney(bg.totalCost, bgSym)}</span>`
+    : `<span class="ts-pill is-neutral mono">暂无后台调用</span>`;
+  html += `<div style="margin-top:${html ? '14px;padding-top:12px;border-top:1px solid var(--border, rgba(148,163,184,.18))' : '0'}">`;
+  if (bgMods.length > 0) {
+    const bgSegs = buildAuditCapSegments(bgMods.map((m) => ({ label: m.label, pct: Math.max(0, Number(m.tokenPct) || 0) })), palette);
+    html += bgSegs.length
+      ? renderAuditCapVisual(bgSegs, bgHeadLeft, bgHeadRight, '后台消耗模块 4 色构成条')
+      : `<div class="ts-prompt-audit-head">${bgHeadLeft}${bgHeadRight}</div>`;
+    html += '<table><tr><th>后台模块组成</th><th class="num">调用次数</th><th class="num">累计 Token</th><th class="num">预估花费</th><th class="num">后台占比</th></tr>';
+    for (let i = 0; i < bgMods.length; i += 1) {
+      const m = bgMods[i];
+      const pct = Math.max(0, Math.min(100, Number(m.tokenPct) || 0));
+      const fillColor = palette[i % palette.length].color;
+      html += '<tr>'
+        + `<td><b>${esc(m.label)}</b></td>`
+        + `<td class="num">${usageNum(m.calls)}</td>`
+        + `<td class="num">${usageNum(m.tokens)} <span class="meta">(入 ${usageNum(m.inputTokens)} / 出 ${usageNum(m.outputTokens)})</span></td>`
+        + `<td class="num">${usageMoney(m.cost, bgSym)}</td>`
+        + `<td class="num"><div class="usage-bar-wrap"><span class="usage-bar-track"><span class="usage-bar-fill" style="width:${pct}%;background:${fillColor}"></span></span><span>${esc(pct)}%</span></div></td>`
+        + '</tr>';
+    }
+    html += '</table>';
+  } else {
+    html += `<div class="ts-prompt-audit-head" style="margin-bottom:0">${bgHeadLeft}${bgHeadRight}</div>`;
+  }
+  html += '</div>';
+
+  patchHtmlIfChanged(box, html);
 }
 
 function renderSavingsEstimate(est) {

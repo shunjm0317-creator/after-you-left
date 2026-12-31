@@ -766,6 +766,7 @@ function normalizeOpenAiUsagePayload(usage, promptChars = 0, outputChars = 0) {
     output_tokens: Math.max(0, completionTokens),
     thinking_tokens: Math.max(0, reasoningTokens),
     total_tokens: Math.max(0, totalTokens),
+    reasoningIncludedInOutput: true,
     cacheKnown: cachedTokens > 0 || usage.prompt_tokens_details?.cached_tokens !== undefined || usage.prompt_cache_hit_tokens !== undefined,
   };
 }
@@ -780,6 +781,7 @@ function normalizeGeminiUsagePayload(usageMeta, promptChars = 0, outputChars = 0
       output_tokens: estOut,
       thinking_tokens: 0,
       total_tokens: estIn + estOut,
+      reasoningIncludedInOutput: false,
       estimated: true,
     };
   }
@@ -794,6 +796,7 @@ function normalizeGeminiUsagePayload(usageMeta, promptChars = 0, outputChars = 0
     output_tokens: Math.max(0, outputTokens),
     thinking_tokens: Math.max(0, thoughtTokens),
     total_tokens: Math.max(0, totalTokens),
+    reasoningIncludedInOutput: false,
     cacheKnown: cachedTokens > 0 || usageMeta.cachedContentTokenCount !== undefined,
   };
 }
@@ -801,12 +804,16 @@ function normalizeGeminiUsagePayload(usageMeta, promptChars = 0, outputChars = 0
 function mergeNormalizedUsage(acc, next) {
   if (!acc) return { ...next };
   if (!next) return { ...acc };
+  const reasoningIncluded = (acc.reasoningIncludedInOutput === false || next.reasoningIncludedInOutput === false)
+    ? false
+    : true;
   return {
     input_tokens: (Number(acc.input_tokens) || 0) + (Number(next.input_tokens) || 0),
     cache_read_tokens: (Number(acc.cache_read_tokens) || 0) + (Number(next.cache_read_tokens) || 0),
     output_tokens: (Number(acc.output_tokens) || 0) + (Number(next.output_tokens) || 0),
     thinking_tokens: (Number(acc.thinking_tokens) || 0) + (Number(next.thinking_tokens) || 0),
     total_tokens: (Number(acc.total_tokens) || 0) + (Number(next.total_tokens) || 0),
+    reasoningIncludedInOutput: reasoningIncluded,
     cacheKnown: Boolean(acc.cacheKnown || next.cacheKnown),
     ...(acc.estimated && next.estimated ? { estimated: true } : {}),
   };
@@ -1825,13 +1832,7 @@ export async function executeExternalChatTurn({
         if (timeline) timeline.completedAt = Date.now();
         const u1 = rawResult.usage || {};
         const u2 = hop2Raw.usage || {};
-        const mergedUsage = {
-          input_tokens: (Number(u1.input_tokens) || 0) + (Number(u2.input_tokens) || 0),
-          output_tokens: (Number(u1.output_tokens) || 0) + (Number(u2.output_tokens) || 0),
-          cached_tokens: (Number(u1.cached_tokens) || 0) + (Number(u2.cached_tokens) || 0),
-          total_tokens: (Number(u1.total_tokens) || 0) + (Number(u2.total_tokens) || 0),
-          cacheKnown: Boolean(u1.cacheKnown || u2.cacheKnown),
-        };
+        const mergedUsage = mergeNormalizedUsage(u1, u2);
         finalRawResult = {
           ...hop2Raw,
           usage: mergedUsage,

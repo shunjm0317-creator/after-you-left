@@ -346,6 +346,7 @@ export async function assembleCoreMessaging(ctx) {
     slowWorkerPool,
     proxyAwareFetch,
     compressPrivateSessionSummaryV2: (...a) => services.get('social.scheduler').compressPrivateSessionSummaryV2(...a),
+    recordDirectUsage: (entry) => services.optional('tokenAndMode')?.recordDirectUsage?.(entry),
     sanitizeUntrustedText,
     truncateText,
     log,

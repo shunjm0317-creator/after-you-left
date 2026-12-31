@@ -27,7 +27,12 @@ import {
   resolvePriceTable,
   totalTokensOf
 } from '../src/model-prices.js';
-import { createTokenLedger, usageOfEvent, usageFromStream } from '../src/token-ledger.js';
+import { createTokenLedger, usageOfEvent, usageFromStream, BACKGROUND_MODULE_LABELS } from '../src/token-ledger.js';
+import { normalizeAgyUsage } from '../src/agy/prompt-budget-and-preview.js';
+import { createRuntimeDb } from '../src/runtime-db.js';
+import { createTokenAndModeLifecycle, BACKGROUND_BILLING_SESSION_KEY } from '../src/bridge/token-and-mode-lifecycle.js';
+import { createSemanticAuxClient } from '../src/semantic-backend.js';
+import { createPromptAuditStore, PROMPT_AUDIT_LABELS } from '../src/prompt-audit.js';
 
 let failed = 0;
 function assert(cond, label) {
@@ -356,6 +361,240 @@ const gSum = gLedger.summary();
 assert(gSum.symbol === '$' && gSum.priceTable.currency === 'USD' && gSum.priceTable.fallbackModel === 'gemini-4-neon',
   '账本 summary() 正确透传 Google USD 价目表与 fallbackModel');
 assert(near(gSum.totals.cost, 18.15, 1e-12), `Google 账本累计花费 = $18.15（实得 $${gSum.totals.cost}）`);
+
+// ── 12. Embedding 价目表 + 独立思考 Token 计价 + 防重复计费 ────────────────
+const gEmb = ratesAt('text-embedding-3-small', mon('10:00'), gTable);
+assert(gEmb.estimated === false && near(gEmb.cacheMiss, 0.02) && gEmb.output === 0, 'Embedding 模型 text-embedding-3-small 精确命中 USD 价目表');
+const cEmb = ratesAt('gemini-embedding-001', mon('10:00'), DEFAULT_PRICE_TABLE);
+assert(cEmb.estimated === false && near(cEmb.cacheMiss, 1.09) && cEmb.output === 0, 'Embedding 模型 gemini-embedding-001 精确命中 CNY 价目表（不按高峰翻倍）');
+
+// Gemini / agy-cli 拆报 thinking_tokens：outputTokens 保持原值，但计费输出桶合并思考 token
+const agyDisjoint = normalizeAgyUsage({
+  input_tokens: 1200,
+  cache_read_tokens: 800,
+  output_tokens: 45,
+  thinking_tokens: 30,
+  total_tokens: 1275,
+}, 'gemini-4-neon-high');
+assert(agyDisjoint.outputTokens === 45 && agyDisjoint.reasoningTokens === 30 && agyDisjoint.reasoningIncludedInOutput === false,
+  'agy-cli 拆报 thinking_tokens 时保留展示字段并标定 reasoningIncludedInOutput=false');
+const agyDisjointBuckets = normalizeUsage(agyDisjoint);
+assert(agyDisjointBuckets.cacheMiss === 400 && agyDisjointBuckets.cacheHit === 800 && agyDisjointBuckets.output === 75 && agyDisjointBuckets.reasoning === 30,
+  'normalizeUsage 将独立思考 token 并入计费输出桶（45+30=75）且保留 reasoning=30');
+assert(totalTokensOf(agyDisjointBuckets) === 1275, '含独立思考 token 的 totalTokensOf 精确等于 1275');
+
+// OpenAI completion_tokens 已含 reasoning_tokens：绝不重复计费
+const oaInclusive = normalizeAgyUsage({
+  prompt_tokens: 180,
+  completion_tokens: 24,
+  prompt_tokens_details: { cached_tokens: 100 },
+  completion_tokens_details: { reasoning_tokens: 10 },
+  total_tokens: 204,
+  reasoningIncludedInOutput: true,
+}, 'gpt-4o');
+const oaBuckets = normalizeUsage(oaInclusive);
+assert(oaBuckets.cacheMiss === 80 && oaBuckets.cacheHit === 100 && oaBuckets.output === 24 && oaBuckets.reasoning === 10,
+  'OpenAI 已含 reasoning_tokens 的输出不重复叠加（output 保持 24）');
+
+// 落盘重载不二次累加思考 token
+const thinkLedgerFile = path.join(tmpDir, 'think-ledger.jsonl');
+const thinkLedger = createTokenLedger({ file: thinkLedgerFile, priceTable: gTable, resolveKey: () => 'private:1' });
+thinkLedger.ingestEvent({
+  sessionId: 'st1',
+  at: mon('10:00'),
+  model: 'gemini-2.5-pro',
+  event: { seq: 1, time: mon('10:00'), type: 'assistant/message', data: { turn: 1, step: 1, usage: agyDisjoint } },
+});
+const thinkLedgerReloaded = createTokenLedger({ file: thinkLedgerFile, priceTable: gTable, resolveKey: () => 'private:1' });
+assert(thinkLedgerReloaded.summary().totals.buckets.output === 75, '含思考 token 落盘重载后保持 75（不重复叠加）');
+
+// ── 13. 后台直连记账（semanticAux / 小游戏 / 远程派活）统一归并 + 模块拆解 + 淘汰保留 ──
+const bgDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qq-bg-billing-'));
+const bgRuntimeDb = createRuntimeDb({ stateDir: bgDir });
+const bgLedgerFile = path.join(bgDir, 'token-usage.jsonl');
+const lifecycle = createTokenAndModeLifecycle({
+  STATE_DIR: bgDir,
+  TOKEN_USAGE_FILE: bgLedgerFile,
+  TURN_BUSY_LEASE_MS: 60000,
+  RESTORED_TURN_GRACE_MS: 5000,
+  DSH_CONTROL_TIMEOUT_MS: 5000,
+  getCfg: () => ({ agy: { model: 'gemini-4-neon-medium' }, dsh: { model: 'deepseek-flash' } }),
+  getState: () => ({ sessions: {}, sessionPolicies: {} }),
+  getApi: () => ({ getLiveStatus: () => ({ defaultModel: 'gemini-4-neon-medium' }) }),
+  getIsAgyBackend: () => true,
+  reverse: new Map([['sess-main', 'qq:private:10001']]),
+  learnerSessions: new Set(),
+  getSlangLearnerSessionId: () => '',
+  runtimeDb: bgRuntimeDb,
+  collectors: new Map(),
+  v2TurnStartAt: new Map(),
+  turnLeaseNoted: new Map(),
+  toolCallNames: new Map(),
+  pendingWakeKeys: new Set(),
+  pendingWakeLeaseTimers: new Map(),
+  getModelAppliedSessions: () => new Set(),
+  sendToolSucceededSessions: new Set(),
+  pendingSendToolCalls: new Map(),
+  getLastSendFailed: () => new Map(),
+  activeWaits: new Map(),
+  slangSubmitTimes: new Map(),
+  feedbackTimes: new Map(),
+  turnNoticeTimes: new Map(),
+  wakeConfigMissCount: new Map(),
+  wakeConfigUpdatedKeys: new Set(),
+  markReadCalledKeys: new Set(),
+  getPending: () => new Map(),
+  slangWindows: new Map(),
+  getQqEntityIds: () => ({ groups: new Set(), friends: new Set() }),
+  getWechatEntityIds: () => ({ groups: new Set(), friends: new Set() }),
+  getSocial: () => ({}),
+  getSocialV2: () => ({ conversations: new Map() }),
+  getDshReady: () => true,
+  setDshReady: () => {},
+  getCurrentMode: () => 'reserved2',
+  setCurrentMode: () => {},
+  setModeKnown: () => {},
+  getClosedAgentPreset: () => '',
+  setClosedAgentPreset: () => {},
+  getDshPresetIds: () => [],
+  setDshPresetIds: () => {},
+  getDshDefaultPreset: () => '',
+  setDshDefaultPreset: () => {},
+  settingFromDshNamespace: () => undefined,
+  normalizeModeInput: () => null,
+  normalizeOwnerQQ: (v) => v,
+  isOwnerQqSessionKey: () => false,
+  allowed: () => true,
+  readJsonSafe: () => null,
+  withTimeout: (p) => p,
+  forgetDeliveryCursor: () => {},
+  cancelPendingEntry: async () => {},
+  clearSocialV2Timers: () => {},
+  cancelSocialTimers: () => {},
+  rememberAgentToken: () => {},
+  saveState: () => {},
+  saveSocialV2State: () => {},
+  sendToQQ: async () => {},
+  deliverPrompt: async () => ({ ok: true }),
+  setupSleepTimerV2: () => {},
+  syncProactiveTimersV2: () => {},
+  triggerOwnerStartupProactiveCheckV2: () => {},
+  maybeQueueSlangExtraction: () => {},
+  cleanupSocialForModeChange: () => {},
+  clearAllSocialV2Timers: () => {},
+  drainAllPromptQueues: () => {},
+  replayDeferredDeliveries: async () => {},
+  onForgetConversation: () => {},
+  stopSessionWorkFn: async () => {},
+  log: () => {},
+});
+
+// 主会话 + 重复 seq 幂等验证（runtimeDb 不应重复累加）
+const tNow = Date.now();
+const mainEv = {
+  seq: 1,
+  time: tNow,
+  type: 'assistant/message',
+  data: {
+    turn: 1,
+    step: 1,
+    model: 'gemini-4-neon-medium',
+    usage: { inputTokens: 1000, cacheReadTokens: 4000, cacheWriteTokens: 500, outputTokens: 200 },
+  },
+};
+lifecycle.recordSessionUsage('sess-main', mainEv);
+lifecycle.recordSessionUsage('sess-main', mainEv); // 重复 seq 必须被幂等拦截
+
+// 3 条漏计链路统一通过 recordDirectUsage 入账
+lifecycle.recordDirectUsage({
+  module: 'world_end_distill',
+  model: 'gemini-4-neon-high',
+  provider: 'antigravity',
+  at: tNow,
+  usage: { input_tokens: 2000, cache_read_tokens: 0, output_tokens: 300, total_tokens: 2300 },
+});
+lifecycle.recordDirectUsage({
+  module: 'game_center',
+  model: 'gemini-4-neon-medium',
+  provider: 'antigravity',
+  at: tNow,
+  usage: { input_tokens: 1500, cache_read_tokens: 1000, output_tokens: 100, total_tokens: 2600 },
+});
+lifecycle.recordDirectUsage({
+  module: 'remote_task',
+  model: 'gemini-4-carbon-high',
+  provider: 'antigravity',
+  at: tNow,
+  usage: { input_tokens: 5000, cache_read_tokens: 2000, output_tokens: 800, total_tokens: 7800 },
+});
+
+const bgSum = lifecycle.tokenLedger.summary();
+const bgConv = bgSum.conversations.find((x) => x.key === BACKGROUND_BILLING_SESSION_KEY);
+const mainConv = bgSum.conversations.find((x) => x.key === 'qq:private:10001');
+assert(Boolean(bgConv) && bgConv.turns === 3, `三条后台链路合并为单一会话 ${BACKGROUND_BILLING_SESSION_KEY} 且计 3 轮（实得 ${bgConv?.turns}）`);
+assert(Boolean(mainConv) && mainConv.turns === 1, '主会话重复 seq 幂等过滤后仅计 1 轮');
+
+const bd = lifecycle.tokenLedger.backgroundBreakdown();
+assert(bd.totalCalls === 3 && bd.modules.length === 3, `后台模块拆解含 3 个独立模块（实得 ${bd.modules.length}）`);
+assert(bd.modules[0].id === 'remote_task' && bd.modules[0].label === BACKGROUND_MODULE_LABELS.remote_task, '后台模块拆解按 Token 倒序排列（remote_task 排第一）');
+assert(bd.shareOfAllTokens > 0 && bd.shareOfAllCost > 0, '后台模块拆解正确计算占全账本 Token/花费比例');
+
+const dailyBill = bgRuntimeDb.queryDailyBill({ days: 7 });
+assert(dailyBill.totals.turns === 4, `runtimeDb 按日账单总轮数 = 主 1 + 后台 3 = 4（重复事件未翻倍，实得 ${dailyBill.totals.turns}）`);
+assert(dailyBill.totals.cacheWriteTokens === 500, `runtimeDb 按日账单正确汇总 cacheWriteTokens=500（实得 ${dailyBill.totals.cacheWriteTokens}）`);
+assert(dailyBill.bySession.some((s) => s.sessionKey === BACKGROUND_BILLING_SESSION_KEY && s.turns === 3), 'runtimeDb bySession 含合并后的 internal:后台蒸馏与辅助');
+
+// semanticAux onUsage 回调实测（OpenAI chat + embedding + antigravityChatFn 透传 usageModule）
+const auxEvents = [];
+const auxClient = createSemanticAuxClient({
+  getConfig: () => ({
+    enabled: true,
+    backend: 'openai-compatible',
+    openaiBaseUrl: 'https://api.example.com/v1',
+    openaiApiKey: 'test-key',
+    openaiChatModel: 'gpt-4o-mini',
+    embeddingEnabled: true,
+    embeddingBackend: 'openai-compatible',
+    embeddingBaseUrl: 'https://api.example.com/v1',
+    embeddingModel: 'text-embedding-3-small',
+  }),
+  fetchImpl: async (url) => {
+    const isEmbed = String(url).includes('/embeddings');
+    const body = isEmbed
+      ? { model: 'text-embedding-3-small', data: [{ embedding: [0.5, 0.5] }], usage: { prompt_tokens: 42, total_tokens: 42 } }
+      : { model: 'gpt-4o-mini', choices: [{ message: { content: '{"ok":true}' } }], usage: { prompt_tokens: 300, completion_tokens: 50, total_tokens: 350 } };
+    return { ok: true, status: 200, text: async () => JSON.stringify(body) };
+  },
+  onUsage: (ev) => auxEvents.push(ev),
+});
+await auxClient.chatJson({ systemPrompt: 'sys', userPrompt: 'usr', usageModule: 'world_end_distill' });
+await auxClient.embedText('测试向量计费');
+assert(auxEvents.length === 2 && auxEvents[0].module === 'world_end_distill' && auxEvents[0].usage.prompt_tokens === 300, 'semanticAux.chatJson 精确触发 onUsage 并保留 module=world_end_distill');
+assert(auxEvents[1].module === 'embedding' && auxEvents[1].usage.input_tokens === 42, 'semanticAux.embedText 远程向量调用精确触发 onUsage');
+
+// PromptAudit 新增模块标签校验
+const pAudit = createPromptAuditStore();
+pAudit.record({
+  key: 'qq:private:10001',
+  reason: 'private',
+  sections: {
+    role: '角色设定',
+    sqliteMemory: '长期记忆',
+    worldEnd: '【世界的尽头】主人伴侣档案',
+    loreAndStyle: '【世界书】设定',
+    toolsAndMedia: '【语音指南】日语配置',
+    snapshot: '{"messages":[]}',
+    systemGuide: '规则',
+  },
+});
+const pRep = pAudit.getReport();
+assert(pRep.averageBreakdown.length === Object.keys(PROMPT_AUDIT_LABELS).length, 'prompt-audit 输出全部 11 个模块组成项');
+assert(pRep.averageBreakdown.some((x) => x.id === 'worldEnd' && x.avgTokens > 0), 'prompt-audit 已纳入「世界的尽头与伴侣档案」模块');
+assert(pRep.averageBreakdown.some((x) => x.id === 'loreAndStyle' && x.avgTokens > 0), 'prompt-audit 已纳入「世界书与分群画风」模块');
+assert(pRep.averageBreakdown.some((x) => x.id === 'toolsAndMedia' && x.avgTokens > 0), 'prompt-audit 已纳入「语音与媒体工具指南」模块');
+
+bgRuntimeDb.close();
+try { fs.rmSync(bgDir, { recursive: true, force: true }); } catch {}
 
 // ── 收尾 ────────────────────────────────────────────────────────────────
 try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}

@@ -130,7 +130,15 @@ export function createUsageAndSystemRoutes(ctx) {
       }
       const key = String(url.searchParams.get('key') ?? '').trim();
       const limit = Math.min(40, Math.max(1, Number(url.searchParams.get('limit')) || 20));
-      sendJson({ ok: true, ...promptAudit.getReport({ key, limit }), savingsEstimate: buildSavingsSnapshot(null) });
+      const backgroundBreakdown = typeof tokenLedger?.backgroundBreakdown === 'function'
+        ? tokenLedger.backgroundBreakdown()
+        : null;
+      sendJson({
+        ok: true,
+        ...promptAudit.getReport({ key, limit }),
+        backgroundBreakdown,
+        savingsEstimate: buildSavingsSnapshot(null),
+      });
       return true;
     }
 
