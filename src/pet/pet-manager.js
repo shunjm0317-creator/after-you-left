@@ -465,6 +465,7 @@ export function createPetManager({
   ROOT,
   CODE_ROOT,
   getConsoleToken = () => '',
+  isPerceptionHubRunning = () => false,
   log = () => {},
   proxyUrl = 'http://127.0.0.1:7892',
 } = {}) {
@@ -888,6 +889,7 @@ export function createPetManager({
       HAGEMI_DATA_DIR: ROOT,
       HAGEMI_PET_PATH: '/pet',
       ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
+      ...(isPerceptionHubRunning?.() ? { AYL_PERCEPTION_HUB_ACTIVE: '1' } : {}),
       ...(config.displayId ? { HAGEMI_DESKTOP_DISPLAY: String(config.displayId) } : {}),
     };
     delete env.ELECTRON_RUN_AS_NODE;

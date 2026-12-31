@@ -489,7 +489,7 @@
       { id: 'nav:live', group: '页面导航', label: '猫猫围观', tag: 'Live Telemetry', kbd: ['G', 'L'], run: () => globalScope.setConsolePage?.('live', { focus: true }) },
       { id: 'nav:social-v2', group: '页面导航', label: '聊天策略', tag: 'Social Engine', kbd: ['G', 'S'], run: () => globalScope.setConsolePage?.('social-v2', { focus: true }) },
       { id: 'nav:memory', group: '页面导航', label: '记忆中心', tag: 'Memory Starfield', kbd: ['G', 'M'], run: () => globalScope.setConsolePage?.('memory', { focus: true }) },
-      { id: 'nav:channels', group: '页面导航', label: '平台接入', tag: 'QQ / B站 / 抖音 / 网易云', kbd: ['G', 'C'], run: () => globalScope.setConsolePage?.('channels', { focus: true }) },
+      { id: 'nav:channels', group: '页面导航', label: '平台接入', tag: 'QQ / 微信 / B站 / 抖音 / 网易云 / 电脑 / iPhone / X', kbd: ['G', 'C'], run: () => globalScope.setConsolePage?.('channels', { focus: true }) },
       { id: 'nav:life', group: '页面导航', label: '生活与衣柜', tag: 'Schedule & Autonomy', kbd: ['G', 'A'], run: () => globalScope.setConsolePage?.('life', { focus: true }) },
       { id: 'nav:persona', group: '页面导航', label: '形象与声音', tag: 'Persona & TTS', kbd: ['G', 'P'], run: () => globalScope.setConsolePage?.('persona', { focus: true }) },
       { id: 'nav:interact', group: '页面导航', label: '互动桌面', tag: 'Live2D & Games', kbd: ['G', 'I'], run: () => globalScope.setConsolePage?.('interact', { focus: true }) },

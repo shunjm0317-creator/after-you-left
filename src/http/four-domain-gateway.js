@@ -35,6 +35,7 @@ import { createAfterYouLifeRoutes } from '../routes/after-you-life.js';
 import { createAutonomyRoutes } from '../routes/autonomy.js';
 import { createPetRoutes } from '../routes/pet.js';
 import { createGamesRoutes } from '../routes/games.js';
+import { createPerceptionRoutes } from '../routes/perception.js';
 
 export const HTTP_DOMAINS = Object.freeze([
   'console-admin',
@@ -67,6 +68,7 @@ export function classifyHttpDomain(pathname) {
     || p.startsWith('/api/qzone')
     || p.startsWith('/api/pet')
     || p.startsWith('/api/games')
+    || p.startsWith('/api/perception')
     || p.startsWith('/api/generic')
   ) {
     return 'channels-and-companion';
@@ -131,6 +133,7 @@ export function createFourDomainGateway(ctx) {
     { name: 'qzone', handler: createQzoneRoutes(ctx) },
     { name: 'pet', handler: createPetRoutes(ctx) },
     { name: 'games', handler: createGamesRoutes(ctx) },
+    { name: 'perception', handler: createPerceptionRoutes(ctx) },
   ], hitCounts);
 
   // 3) agent-v2 域

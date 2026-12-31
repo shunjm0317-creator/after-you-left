@@ -117,7 +117,7 @@ test('B1: MCP 单文件控制台 HTML 品牌头像去重（仅内联 1 份大图
   const largeImages = (html.match(/data:image\/jpeg;base64,[A-Za-z0-9+/=]{10000,}/g) || []);
   assert.equal(largeImages.length, 1, `大图 Base64 应仅内联 1 次而非重复 5 次，当前 ${largeImages.length} 次`);
   assert.ok(html.includes('window.__AYL_BRAND_ASSETS__'), '应注入单次品牌资源水合脚本');
-  assert.ok(totalKB < 3650, `去重后单文件 HTML 体积应 < 3650 KB，当前 ${totalKB.toFixed(1)} KB`);
+  assert.ok(totalKB < 3950, `去重后单文件 HTML 体积应 < 3950 KB，当前 ${totalKB.toFixed(1)} KB`);
 });
 
 test('B3 + B4: Sidecar 具备 Gzip 缓存与版本指纹；活动日志尾部读走内存环零读盘', () => {

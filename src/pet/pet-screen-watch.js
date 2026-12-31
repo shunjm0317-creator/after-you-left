@@ -158,6 +158,7 @@ export function createPetScreenWatch({
   getAutonomyV3 = () => null,
   getNcmTogether = () => null,
   getSemanticAux = () => null,
+  getPerceptionHub = () => null,
   getOwnerKey = () => '',
   getSocialV2State = () => null,
   wakeOwnerSession = null,
@@ -420,7 +421,10 @@ export function createPetScreenWatch({
     const idleSec = Number.isFinite(Number(input.idleSec)) ? Math.max(0, Math.round(Number(input.idleSec))) : fg.idleSec;
     const isLocked = Boolean(input.isLocked || /(?:lockapp|logonui|screensaver)/i.test(`${rawProc} ${rawTitle}`));
 
-    const check = evaluatePrivacyBlacklist({ process: rawProc, title: rawTitle }, config);
+    const hub = getPerceptionHub?.();
+    const check = hub?.evaluatePrivacyBlacklist
+      ? hub.evaluatePrivacyBlacklist({ process: rawProc, title: rawTitle })
+      : evaluatePrivacyBlacklist({ process: rawProc, title: rawTitle }, config);
     if (check.blocked) {
       fg = {
         blocked: true,
@@ -463,6 +467,11 @@ export function createPetScreenWatch({
   }
 
   function getForegroundStateForExpectation(ts = now()) {
+    const hub = getPerceptionHub?.();
+    const hubFg = hub?.getForegroundSnapshot?.(ts);
+    if (hubFg && hubFg.online && hubFg.source === 'perception_hub') {
+      return hubFg;
+    }
     return {
       online: Boolean(petManager?.isOnline?.() || (fg.updatedAt > 0 && (ts - fg.updatedAt) <= L0_STALE_MS)),
       process: fg.process,
@@ -625,11 +634,16 @@ export function createPetScreenWatch({
     nowMs = undefined,
   } = {}) {
     const ts = Number.isFinite(Number(nowMs)) ? Number(nowMs) : now();
-    if (fg.blocked) {
+    const hub = getPerceptionHub?.();
+    if (fg.blocked || hub?.getForegroundSnapshot?.(ts)?.privacyBlocked) {
       return { ok: false, blocked: true, reason: 'privacy_blacklist', matchedRule: fg.matchedRule };
     }
     const isManual = trigger === 'manual';
     const isSilentCache = trigger === 'silent_cache';
+    // 跨通道情绪氛围保护锁（Axiom 10）：QQ 发出情绪关怀后 8 分钟内静音桌宠随机 auto 吐槽，绝不拦截主人主动交互
+    if (!isManual && !isSilentCache && hub?.isPetAutoCommentMuted?.(ts)) {
+      return { ok: true, action: 'muted_by_emotional_guard' };
+    }
     const pm = getPlayModeStatus();
     if (!pm.effectiveWatchActive && !isManual && !isSilentCache) {
       return { ok: false, disabled: true };

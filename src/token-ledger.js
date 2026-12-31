@@ -40,6 +40,11 @@ import {
 /** 后台蒸馏 / 辅助模块标签映射（与主账本合并归属 internal:后台蒸馏与辅助，同时保留模块拆解供图 1 展示）。 */
 export const BACKGROUND_MODULE_LABELS = Object.freeze({
   world_end_distill: '世界的尽头蒸馏',
+  world_end_panorama: '世界的尽头·每日全景蒸馏',
+  world_end_anchor: '世界的尽头·一次性底色',
+  world_end_rolling: '世界的尽头·长期增量',
+  world_end_drift: '世界的尽头·定时底色对比',
+  scene_social_eval: '场景共鸣·动态情绪研判',
   memory_sleep_distill: '记忆 V3 睡眠蒸馏',
   member_profile: '成员画像归纳',
   autonomy: '自驱夜思与复核',

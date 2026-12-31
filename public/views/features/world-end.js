@@ -337,7 +337,7 @@
       const futureSlots = Array.isArray(d.futureSlots) ? d.futureSlots : [];
       const stats = d.stats || {};
       const prof = Array.isArray(d.ownerProfile) ? d.ownerProfile : [];
-      const pendingCnt = prof.filter((x) => x.status === 'pending').length;
+      const pendingCnt = prof.filter((x) => x.status === 'pending').length + (Number(stats.pendingDecoders) || 0);
       const confirmedProfCnt = prof.filter((x) => x.status === 'confirmed').length;
       const activeRole = String(d.activeRole || globalScope.lastKnownStatus?.role || '双子星猫');
 
@@ -350,36 +350,40 @@
       const dateEl = document.getElementById('weHeaderDate');
       if (dateEl) {
         const ds = new Date().toISOString().slice(0, 10);
-        dateEl.textContent = `DISTILL ${ds} · OWNER VAULT`;
+        dateEl.textContent = `DISTILL v3 · ${ds} · OWNER VAULT`;
       }
 
-      // Col 1: INPUT / CAPTURE (2 active + 4 future slots = 6 cards)
+      // Col 1: INPUT / CAPTURE (6 real source cards; clicking external sources jumps straight to 平台接入)
       const colIn = document.getElementById('weColInput');
       if (colIn) {
         const allInputs = [...sources.slice(0, 2), ...futureSlots.slice(0, 4)];
         colIn.innerHTML = allInputs.map((s, idx) => {
           const isSlot = s.status === 'planned' || s.slot === true;
-          const pct = isSlot ? 8 : Math.min(100, Math.max(22, Math.round((Number(s.recent7d) || 12) / 2)));
-          const jump = s.id === 'group_in' ? 'groups' : (isSlot ? '' : 'profile');
-          return `<div class="we-node-card${isSlot ? ' is-slot' : ''}" data-we-node="in-${idx}" data-we-jump="${jump}">`
+          const pct = isSlot ? 10 : Math.min(100, Math.max(22, Math.round((Number(s.recent7d) || 12) / 2)));
+          const jump = s.jumpTarget || (s.id === 'group_in' ? 'groups' : 'profile');
+          const rightLabel = s.jumpTarget
+            ? (isSlot ? '去接入 ↗' : '已接入')
+            : (isPoweredOn() ? '运行中' : '休眠');
+          return `<div class="we-node-card${isSlot ? ' is-slot' : ''}" data-we-node="in-${idx}" data-we-jump="${safeEsc(jump)}">`
             + `<div class="we-card-top"><span class="we-badge is-emerald">${safeEsc(s.label)}</span><span class="we-slug we-mono">${safeEsc(s.slug || s.id)}</span></div>`
             + `<div class="we-kv-row we-mono"><span>total <b>${safeEsc(s.total ?? 0)}</b></span><div class="we-mini-bar"><div class="we-mini-fill we-fill-emerald" style="width:${pct}%"></div></div><span>7d <b>${safeEsc(s.recent7d ?? 0)}</b></span></div>`
-            + `<div class="we-kv-row we-mono"><span>${safeEsc(isSlot ? '外部插槽' : ('last ' + (s.lastAt || '刚刚')))}</span><b>${safeEsc(isSlot ? '预告' : (isPoweredOn() ? '运行中' : '休眠'))}</b></div>`
+            + `<div class="we-kv-row we-mono"><span>${safeEsc(s.lastAt || (isSlot ? '平台接入' : '刚刚'))}</span><b>${safeEsc(rightLabel)}</b></div>`
             + `</div>`;
         }).join('');
       }
 
-      // Col 2: DISTILL / GATE (6 lanes)
+      // Col 2: DISTILL / GATE (6 lanes — v3.0 Dual-Track + 3d/7d Drift)
       const colGate = document.getElementById('weColGate');
       const on = isPoweredOn();
       const dotCls = on ? 'is-ok' : 'is-off';
       const runCls = on ? 'is-run' : 'is-off';
+      const driftDays = Number(d.config?.driftCompareIntervalDays) === 3 ? 3 : 7;
       if (colGate) {
         const lanes = [
-          { name: '0-Token 指纹', jump: 'profile', s1: '句长/标点/Emoji', t1: d.lastDistillTime || '15:02', s2: '活跃时段分布', t2: d.lastDistillTime || '15:02', d2: dotCls },
-          { name: '口癖与风格', jump: 'profile', s1: 'semanticAux 蒸馏', t1: d.lastDistillTime || '15:04', s2: `归并条目 ${confirmedProfCnt}`, t2: 'JSON', d2: runCls },
-          { name: '兴趣与作息', jump: 'profile', s1: '长期兴趣小事', t1: '0-LLM', s2: '昼夜节律拟合', t2: 'LOCAL', d2: dotCls },
-          { name: '视角盲区观察', jump: 'profile', s1: '善意盲点记录', t1: '待审', s2: `人格分寸(${activeRole})`, t2: '原生', d2: runCls },
+          { name: '0-Token 生命雷达', jump: 'profile', s1: 'Burst-Turn + L2 密码', t1: d.lastDistillTime || '0ms', s2: 'PC/手机双端轨迹', t2: '0-LLM', d2: dotCls },
+          { name: '每日全景联合蒸馏', jump: 'profile:rolling', s1: `待办 ${stats.openTodos ?? 0} · 心情 ${(d.moodJournal || []).length}天`, t1: 'PANORAMA', s2: 'QQ+微信+抖音+X+双端App', t2: 'AUTO', d2: runCls },
+          { name: '低频底色重铸', jump: 'profile:anchor', s1: '黄金切片 Map-Reduce', t1: d.anchorJob?.status || '待命', s2: `底色与密码 ${confirmedProfCnt}`, t2: 'ANCHOR', d2: dotCls },
+          { name: '定时底色对比', jump: 'profile:drift', s1: `周期 ${driftDays} 天自动接力`, t1: `${driftDays}D`, s2: `体检报告 ${(d.driftReports || []).length} 份`, t2: 'DIFF', d2: runCls },
           { name: '分群画风学习', jump: 'groups', s1: '白名单群采样', t1: '独立', s2: `自动学习 ${stats.groupAutoLearn ? 'ON' : 'OFF'}`, t2: 'GROUP', d2: dotCls },
           { name: '黑话与梗提取', jump: 'slang', s1: 'PMI 0-Token 预筛', t1: '0ms', s2: 'web-search 释义', t2: '原生', d2: dotCls },
         ];
@@ -396,13 +400,12 @@
       // Col 3: VAULT / PROFILE (7 cards with P-03 indigo hero)
       const colVault = document.getElementById('weColVault');
       if (colVault) {
-        const byCat = (c) => prof.filter((x) => (x.dimension || x.category) === c && x.status === 'confirmed').length;
         const vaults = [
-          { code: 'P01', name: 'P-01 生命体征仪', total: d.vitals?.effectiveTurns ?? d.fingerprint?.metricsCount ?? 6, d7: d.vitals?.circadianConfidence ?? 0, pct: 76, jump: 'profile' },
-          { code: 'P02', name: 'P-02 情绪与安抚', total: byCat('emotional_playbook'), d7: byCat('subtext_bid_decoder'), pct: 80, jump: 'profile' },
-          { code: 'P03', name: 'P-03 核心伴侣档案', total: confirmedProfCnt, d7: pendingCnt, pct: 92, jump: 'profile', hero: true },
-          { code: 'P04', name: 'P-04 专属默契', total: byCat('dyadic_resonance'), d7: byCat('attachment_anchors_boundaries'), pct: 72, jump: 'profile' },
-          { code: 'P05', name: 'P-05 视角与盲区', total: byCat('blindspot_mirror'), d7: stats.tombstones ?? 0, pct: 56, jump: 'profile' },
+          { code: 'P01', name: 'P-01 生命与双端', total: d.vitals?.effectiveTurns ?? 0, d7: (d.deviceUsageSummary?.pcTotalMin ?? 0) + (d.deviceUsageSummary?.mobileTotalMin ?? 0), pct: 76, jump: 'profile:anchor' },
+          { code: 'P02', name: 'P-02 L2 情绪密码', total: stats.verifiedDecoders ?? 0, d7: stats.pendingDecoders ?? 0, pct: 80, jump: 'profile:anchor' },
+          { code: 'P03', name: 'P-03 核心底色锚点', total: confirmedProfCnt, d7: pendingCnt, pct: 92, jump: 'profile:anchor', hero: true },
+          { code: 'P04', name: 'P-04 待办与心情流', total: stats.openTodos ?? 0, d7: (d.moodJournal || []).length, pct: 72, jump: 'profile:rolling' },
+          { code: 'P05', name: 'P-05 漂移体检报告', total: (d.driftReports || []).length, d7: stats.tombstones ?? 0, pct: 56, jump: 'profile:drift' },
           { code: 'G10', name: 'G-10 分群画风', total: stats.groupStylesApproved ?? 4, d7: stats.groupStylesPending ?? 1, pct: 64, jump: 'groups' },
           { code: 'S20', name: 'S-20 黑话词库', total: stats.slangConfirmed ?? 12, d7: stats.slangCandidate ?? 3, pct: 84, jump: 'slang' },
         ];
@@ -437,8 +440,22 @@
         card.addEventListener('mouseenter', () => canvasCtrl?.setHoveredCard(card.dataset.weNode));
         card.addEventListener('mouseleave', () => canvasCtrl?.setHoveredCard(null));
         card.addEventListener('click', () => {
-          const targetTab = card.dataset.weJump;
-          if (targetTab) setWorldEndTab(targetTab);
+          const targetTab = card.dataset.weJump || '';
+          if (!targetTab) return;
+          if (targetTab.startsWith('channels:')) {
+            const chTab = targetTab.slice('channels:'.length);
+            const sub = chTab === 'qq' ? 'section-perception-wechat-moect' : '';
+            globalScope.setConsolePage?.('channels', { focus: true });
+            globalScope.setBlueprintHubTab?.('channels', chTab, { subTarget: sub, animate: true, hydrate: true });
+            return;
+          }
+          if (targetTab.startsWith('profile:')) {
+            const track = targetTab.slice('profile:'.length);
+            setWorldEndTab('profile');
+            globalScope.WorldEndV3Panels?.setTrack?.(track);
+            return;
+          }
+          setWorldEndTab(targetTab);
         });
       });
 
@@ -574,6 +591,7 @@
         else if (st === 'tombstones') b.textContent = `墓碑防复学 (${tombstones.length})`;
       });
 
+      globalScope.WorldEndV3Panels?.render?.(d, { onRefresh: refreshWorldEnd });
       const listEl = document.getElementById('weProfileList');
       if (!listEl) return;
 
@@ -632,9 +650,13 @@
         const sigText = Array.isArray(it.surfaceSignals) && it.surfaceSignals.length
           ? `<div class="we-meta-row we-mono">触发线索：${safeEsc(it.surfaceSignals.join(' / '))}</div>`
           : '';
+        const trackTag = it.distillTrack === 'anchor'
+          ? `<span class="we-scope-pill we-mono">ANCHOR${it.crossSourceCnt > 1 ? ` · ×${it.crossSourceCnt}源` : ''}</span>`
+          : '';
         return `<div class="we-item-card${isPending ? ' is-pending' : (isHyp ? ' is-hypothesis' : '')}" data-we-prof-id="${safeEsc(it.id)}">`
           + `<div class="we-item-head">`
           + `<div class="we-item-title"><span class="we-badge ${cat.cls}">${safeEsc(cat.name)}</span>`
+          + trackTag
           + `<span class="we-scope-pill we-mono">${safeEsc(scopeTag)}</span>`
           + `<strong>${safeEsc(it.title || '未命名观察')}</strong>`
           + `<span class="we-mono we-muted">${safeEsc(progressMeta)}</span></div>`
@@ -872,14 +894,14 @@
         this.disabled = true;
         canvasCtrl?.triggerDistillSurge();
         try {
-          const r = await api('/api/world-end/distill', 'POST', { trigger: 'manual' });
+          const r = await api('/api/world-end/distill', 'POST', { trigger: 'manual', includeDriftIfDue: true });
           if (r && r.ok) {
             weState.counter += Number(r.deltaTicks) || 12;
-            pushRunLog('手动蒸馏', r.summary || '完成 0-Token 指纹扫描与轻量无状态归并', 'is-p');
-            toast('⚡ 手动蒸馏完成');
+            pushRunLog('全景蒸馏', r.summary || '完成今日多源全景联合蒸馏', 'is-p');
+            toast(r.llmCalled ? '⚡ 全景蒸馏完成' : '⚡ 已刷新 0-Token 生命体征仪');
             await refreshWorldEnd();
           } else {
-            toast('❌ ' + (r?.error || '蒸馏失败'));
+            toast('❌ ' + (r?.error || '全景蒸馏失败'));
           }
         } finally {
           this.disabled = !isPoweredOn();

@@ -11,7 +11,7 @@
  * 5. 3~5 轮微会话轨迹隐式反馈闭环（防误杀嘴硬/傲娇短回复，三重混淆因子优先弃权）。
  */
 import crypto from 'node:crypto';
-import { cleanStr, DIMENSION_META, TRAIT_STATES } from './schema.js';
+import { cleanStr, DIMENSION_META, extractCharBigrams, jaccardSimilarity, TRAIT_STATES } from './schema.js';
 import { computeBetaStats, sanitizeConstitutionText } from './funnel-and-distiller.js';
 
 const CONFOUNDER_BUSY_OR_BYE_RE = /(?:开会|在忙|忙着|吃饭|去吃|洗澡|外出|出门|工作|上课|刚看到|刚才在|晚安|去睡|睡了|先这样|明天聊|下了|拜拜|回头聊)/;
@@ -31,6 +31,9 @@ export function createPromptRouter({
   getCircadianStatus = () => null,
   getStatsEngine = () => null,
   getFunnel = () => null,
+  getAnchorDistiller = () => null,
+  getRollingAndDrift = () => null,
+  getSoftLiveContextForPrompt = () => '',
   now = () => Date.now(),
   rng = Math.random,
 } = {}) {
@@ -77,14 +80,17 @@ export function createPromptRouter({
     }
     for (const k of Object.keys(map)) map[k] = [...new Set(map[k])];
     getStatsEngine?.()?.setCompiledSignals?.(map);
+    const radar = getAnchorDistiller?.()?.compileApprovedDecodersForRadar?.();
+    if (radar) getStatsEngine?.()?.setCompiledDecoders?.(radar);
     return map;
   }
 
   /**
-   * Zone B：预渲染冻结慢变量核心 (Compact Slow Core, <= 220 tokens / ~320 汉字)
+   * Zone B：预渲染冻结慢变量核心 (Compact Slow Core, <= 260 tokens / ~380 汉字)
    * 0 时间戳、0 浮动均值、0 输出格式标点指令，按版本哈希缓存最大化 KV Prefix Cache 命中率。
+   * v3.0：优先来自已确认一次性底色锚点（L1 性格喜好 + L3 零衰减硬雷区/安全感 + 核心默契）。
    */
-  function buildCompactSlowCore({ isOwnerPrivate = false, isGroup = false, activeRoleName = '', maxChars = 320 } = {}) {
+  function buildCompactSlowCore({ isOwnerPrivate = false, isGroup = false, activeRoleName = '', maxChars = 380 } = {}) {
     // Fail-Closed 物理隐私隔离：非主人私聊绝不查询数据库
     if (isOwnerPrivate !== true || isGroup === true) {
       return { text: '', version: 0, hash: '' };
@@ -103,14 +109,18 @@ export function createPromptRouter({
       SELECT * FROM world_end_traits
       WHERE state = 'VERIFIED'
         AND (scope = 'owner_universal' OR persona_id = '' OR persona_id = ?)
-      ORDER BY CASE dimension
-        WHEN 'attachment_anchors_boundaries' THEN 1
-        WHEN 'emotional_playbook' THEN 2
-        WHEN 'dyadic_resonance' THEN 3
-        WHEN 'subtext_bid_decoder' THEN 4
-        ELSE 5
-      END, alpha_pos DESC
-      LIMIT 12
+      ORDER BY
+        CASE WHEN distill_track = 'anchor' THEN 0 ELSE 1 END,
+        CASE dimension
+          WHEN 'attachment_anchors_boundaries' THEN 1
+          WHEN 'emotional_playbook' THEN 2
+          WHEN 'dyadic_resonance' THEN 3
+          WHEN 'subtext_bid_decoder' THEN 4
+          ELSE 5
+        END,
+        cross_source_cnt DESC,
+        alpha_pos DESC
+      LIMIT 16
     `).all(roleName);
 
     if (!verified.length) {
@@ -118,24 +128,24 @@ export function createPromptRouter({
       return { text: '', version: ver, hash: '' };
     }
 
-    // 精选最高价值慢核：硬雷区/安全感锚点优先 + 最多 2 条高频默契 + 1~2 条核心安抚基调
+    // 精选最高价值慢核：硬雷区/安全感锚点优先 + 1~2 条 L1 性格底色/喜好 + 1~2 条核心安抚与默契
     const picked = [];
     let drCount = 0;
     for (const t of verified) {
       if (t.dimension === 'blindspot_mirror') continue; // 盲区绝不放常驻底座，仅在情绪平稳时由 Zone D 按需唤醒
-      if (t.dimension === 'dyadic_resonance') {
+      if (t.dimension === 'dyadic_resonance' && t.layer !== 'L1_IDENTITY') {
         if (drCount >= 2) continue;
         drCount += 1;
       }
       const line = sanitizeConstitutionText(t.summary_compact || t.body_text);
       if (!line) continue;
       picked.push(line);
-      if (picked.length >= 5) break;
+      if (picked.length >= 6) break;
     }
 
     if (!picked.length) return { text: '', version: ver, hash: '' };
 
-    const lim = Math.min(360, Math.max(160, Number(maxChars) || 320));
+    const lim = Math.min(420, Math.max(180, Number(maxChars) || 380));
     const header = `<owner_familiarity_core version="${ver}" note="仅作内心默契参考，绝不覆盖聊天策略里的发言与标点宪法，也不点破你在分析对方">`;
     const footer = '</owner_familiarity_core>';
     const bodyLines = ['你和对方相处很久了，心里自然清楚这几点分寸：'];
@@ -281,12 +291,59 @@ export function createPromptRouter({
       }
     }
 
+    // v3.0 四路瞬态动态信号融合（严守 <= 180 tokens，最多激活 2 条）：
+    // 1) L2 0-Token 私人文字微表情雷达命中
+    if (intuitionLines.length < 2) {
+      const decHits = statsEng?.matchEmotionDecoders?.(cleanMsg) || [];
+      if (decHits.length > 0) {
+        const top = decHits[0].decoder;
+        const soothe = sanitizeConstitutionText(top.effectiveSoothe || '').slice(0, 56);
+        const avoid = sanitizeConstitutionText(top.avoidActions || '').slice(0, 42);
+        const hint = [
+          `微表情直觉(${top.moodLabel})`,
+          soothe ? `宜：${soothe}` : '',
+          avoid ? `忌：${avoid}` : '',
+        ].filter(Boolean).join('；');
+        if (hint) intuitionLines.push(hint);
+      }
+    }
+
     if (fast.absenceAlert && fast.absenceDetail && intuitionLines.length < 2) {
       intuitionLines.push(`细微察觉：${fast.absenceDetail}，语气先轻柔接住，别直接审问`);
     } else if (fast.acuteState === 'ACUTE_TERSE_DROP' && intuitionLines.length < 2) {
       intuitionLines.push('细微察觉：对方这轮明显比平时短冷，先放柔语气接住情绪，别追着讲道理');
     } else if (fast.lengthState === 'TERSER_RECENTLY' && regime !== 'R1_CASUAL_BURST' && intuitionLines.length < 2) {
       intuitionLines.push('近期状态：对方近两天整体话比平时少，多一点温柔陪伴感');
+    }
+
+    // 2) B 级柔化生活背景（来自 perceptionHub，严禁精确分钟数/切窗次数）
+    if (intuitionLines.length < 2 && typeof getSoftLiveContextForPrompt === 'function') {
+      const softLive = sanitizeConstitutionText(getSoftLiveContextForPrompt(nowMs) || '').slice(0, 72);
+      if (softLive) intuitionLines.push(`当下氛围参考：${softLive}`);
+    }
+
+    // 3) 近期 3d/7d 底色对比偏移软提示（live_shift_hint，7天内有效）
+    const rolling = getRollingAndDrift?.();
+    if (intuitionLines.length < 2 && rolling) {
+      const latestDrift = rolling.getLatestDriftReport?.();
+      if (latestDrift && latestDrift.overallStatus !== 'aligned' && latestDrift.liveShiftHint && (nowMs - latestDrift.createdAt) <= 7 * 86_400_000) {
+        const cleanShift = sanitizeConstitutionText(latestDrift.liveShiftHint).slice(0, 76);
+        if (cleanShift) intuitionLines.push(`近况体感：${cleanShift}`);
+      }
+    }
+
+    // 4) 近期高优未完成待办（仅话题相关或 24h 内临近截止时自然浮现 1 条）
+    if (intuitionLines.length < 2 && rolling) {
+      const openTodos = rolling.listTodos?.({ status: 'open' }) || [];
+      const msgGrams = extractCharBigrams(cleanMsg);
+      const hitTodo = openTodos.find((td) => {
+        const dueSoon = td.dueAtMs > 0 && td.dueAtMs >= nowMs - 2 * 3_600_000 && td.dueAtMs <= nowMs + 24 * 3_600_000;
+        const topicHit = msgGrams.length >= 2 && jaccardSimilarity(msgGrams, extractCharBigrams(`${td.title} ${td.detail}`)) >= 0.22;
+        return dueSoon || topicHit;
+      });
+      if (hitTodo) {
+        intuitionLines.push(`对方近期挂念的事：${cleanStr(hitTodo.title, 36)}（仅在话头自然贴合时顺口关心）`);
+      }
     }
 
     if (!intuitionLines.length) {
@@ -309,7 +366,7 @@ export function createPromptRouter({
     }
 
     return {
-      text: block.slice(0, 320),
+      text: block.slice(0, 360),
       activatedTraits: picked.map((p) => p.trait),
       memoryAnchorKeywords: memoryAnchorKeywords.slice(0, 3),
       regime,

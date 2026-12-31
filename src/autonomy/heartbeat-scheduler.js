@@ -53,6 +53,7 @@ export function createHeartbeatScheduler({
   getDailyScheduleSlot = () => null,
   getSqliteMemory = () => null,
   getPetScreenWatch = () => null,
+  getPerceptionHub = () => null,
   semanticAux = null,
   nightReflection = null,
   pendingNcmEventByKey = null,
@@ -516,10 +517,14 @@ export function createHeartbeatScheduler({
         }
       }
 
-      // 评估场景期望与桌面查岗（独立 scene_expectation 车道，不受普通未回 3 条暂停阻断）
+      // 评估场景期望与桌面查岗（独立 scene_expectation 车道，彻底解耦 Live2D 桌宠依赖）
       if (targetKey && online && !isOwnerBusy() && getDshReady() && getCurrentMode() === 'reserved2' && !getSocialV2()?.paused) {
+        const hub = typeof getPerceptionHub === 'function' ? getPerceptionHub() : null;
         const sw = typeof getPetScreenWatch === 'function' ? getPetScreenWatch() : null;
-        const fgInfo = sw?.getForegroundStateForExpectation?.(nowMs) || null;
+        const fgInfo = hub?.getForegroundSnapshot?.(nowMs) || sw?.getForegroundStateForExpectation?.(nowMs) || null;
+        const captureFrameFn = hub?.captureDesktopFrame
+          ? (ms, opts) => hub.captureDesktopFrame(ms, opts)
+          : (sw?.captureFreshFrameForInput ? (ms, opts) => sw.captureFreshFrameForInput(ms, opts) : null);
         const activeLeasesNow = repo.listActiveLeases(nowMs);
         const deskRes = await expectationWatch.evaluateDesktopTick({
           nowMs,
@@ -527,7 +532,7 @@ export function createHeartbeatScheduler({
           driveState: ds,
           fgInfo,
           leases: activeLeasesNow,
-          captureFrame: sw?.captureFreshFrameForInput ? (ms, opts) => sw.captureFreshFrameForInput(ms, opts) : null,
+          captureFrame: captureFrameFn,
         });
         if (deskRes?.action === 'silent_note') {
           const ev = repo.appendAudit({

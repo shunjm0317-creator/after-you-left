@@ -12,6 +12,14 @@
 import { createDesktopPetSystem } from '../pet/index.js';
 import { createGameCenterSystem } from '../games/index.js';
 import { createAutonomySystemV3 } from '../autonomy/index.js';
+import {
+  createMobileWebhookHandler,
+  createPerceptionHub,
+  createSceneSocialHooksController,
+  normalizePerceptionConfig,
+} from '../perception/index.js';
+import { createXPersonalConnector, ingestXArchiveSource } from '../world-end/connectors/x-personal.js';
+import { createDouyinPersonalConnector } from '../world-end/connectors/douyin-personal.js';
 import { projectLegacyScheduleFromV3 } from '../autonomy/outbox-planner.js';
 import { createBiliPollRuntime } from '../bridge/bili-poll-runtime.js';
 import { createBiliAndReminderRuntime } from '../bridge/bili-and-reminder-scheduler.js';
@@ -142,6 +150,119 @@ export function assembleDomainPlugins(ctx) {
   services.register('bili', biliAndReminder);
   lifecycle.register('reminders', () => biliAndReminder.stopReminderWatch(), { priority: 15 });
 
+  // ── 全局感知与跨通道抓包仲裁中枢（零 Live2D 依赖，常驻主插件 Node 进程） ──
+  cfg.perception = normalizePerceptionConfig(cfg.perception);
+  const perceptionHub = createPerceptionHub({
+    ROOT,
+    CODE_ROOT,
+    getConfig: () => cfg.perception,
+    getCircadianStatus: (ts) => sqliteMemory?.circadian?.getStatus?.(ts || Date.now()) || null,
+    getPetManager: () => services.optional('pet.manager'),
+    getPetScreenWatch: () => services.optional('pet.screen'),
+    getNcmTogether: () => companionAndSlow.ncmTogether,
+    onUsageDelta: (delta) => companionAndSlow.worldEndManager?.rolling?.recordDeviceUsageHourly?.(delta),
+    onCircadianActivity: ({ nowMs }) => {
+      try { sqliteMemory?.circadian?.recordOwnerActivity?.(nowMs, { source: 'pc_perception' }); } catch {}
+    },
+    log,
+  });
+  services.register('perception.hub', perceptionHub);
+  perceptionHub.start();
+  lifecycle.register('perception-hub', () => perceptionHub.stop(), { priority: 14 });
+
+  const mobileWebhookHandler = createMobileWebhookHandler({
+    getConfig: () => normalizePerceptionConfig(cfg.perception).mobile,
+    perceptionHub,
+    onUsageDelta: (delta) => companionAndSlow.worldEndManager?.rolling?.recordDeviceUsageHourly?.(delta),
+    onCircadianSignal: ({ kind, nowMs }) => {
+      try {
+        if (kind === 'sleep_focus_on') services.optional('autonomy')?.enterSleepMode?.('iPhone 睡眠专注模式开启');
+        else if (kind === 'sleep_focus_off') services.optional('autonomy')?.cancelSleepMode?.('iPhone 睡眠专注模式关闭');
+        else sqliteMemory?.circadian?.recordOwnerActivity?.(nowMs, { source: 'mobile_webhook' });
+      } catch {}
+    },
+    onCrossChannelActivity: (opts) => services.optional('autonomy')?.reportOwnerCrossChannelActivity?.(opts),
+    log,
+  });
+  services.register('perception.mobile', mobileWebhookHandler);
+  void mobileWebhookHandler.syncLanServer?.().catch(() => {});
+  lifecycle.register('perception-mobile-lan', () => mobileWebhookHandler.stopLanServer?.(), { priority: 14 });
+
+  const sceneSocialHooks = createSceneSocialHooksController({
+    ROOT,
+    perceptionHub,
+    getConfig: () => normalizePerceptionConfig(cfg.perception),
+    getOwnerKey: () => (cfg.ownerQQ ? `qq:private:${String(cfg.ownerQQ).trim()}` : ''),
+    getSocialV2State: wakeAndRoleHelpers.getSocialV2State,
+    isOwnerChatActiveRecently: (key, windowMs, nowMs) => {
+      const st = wakeAndRoleHelpers.getSocialV2State(key);
+      return Boolean(st?.lastIncomingAt && (nowMs - Number(st.lastIncomingAt)) <= windowMs);
+    },
+    isOwnerSleepingOrBusy: (nowMs) => Boolean(services.optional('autonomy')?.isInUnifiedSleep?.(nowMs)),
+    wakeOwnerSession: (k, r) => wakePromptAndScheduler.sendWakePromptV2(k, r),
+    ensureWakeable: core.ensureWakeableV2,
+    log,
+  });
+  services.register('perception.socialHooks', sceneSocialHooks);
+  sceneSocialHooks.start();
+  lifecycle.register('perception-social-hooks', () => sceneSocialHooks.stop(), { priority: 14 });
+
+  const auxChatJsonForSocial = ({ systemPrompt, userPrompt, timeoutMs, usageModule }) => {
+    const sc = cfg.semanticAux || {};
+    const sem = semanticAndRollover.semanticAux;
+    if (!sem || typeof sem.chatJson !== 'function') return Promise.resolve(null);
+    if (sc.backend === 'openai-compatible' && !String(sc.openaiBaseUrl || '').trim()) return Promise.resolve(null);
+    return sem.chatJson({ systemPrompt, userPrompt, timeoutMs, usageModule: usageModule || 'scene_social_eval' });
+  };
+
+  const xPersonalConnector = createXPersonalConnector({
+    getConfig: () => normalizePerceptionConfig(cfg.perception),
+    worldEndManager: companionAndSlow.worldEndManager,
+    perceptionHub,
+    sceneSocialHooks,
+    fetchImpl: proxyAwareFetch,
+    chatJsonFn: auxChatJsonForSocial,
+    log,
+  });
+  services.register('perception.x', xPersonalConnector);
+  xPersonalConnector.start();
+  lifecycle.register('x-personal', () => xPersonalConnector.stop(), { priority: 14 });
+
+  const douyinPersonalConnector = createDouyinPersonalConnector({
+    runtimeDb: sqliteMemory?.runtimeDb || null,
+    getConfig: () => normalizePerceptionConfig(cfg.perception),
+    getDouyinCdp: () => companionAndSlow.douyinCdp,
+    worldEndManager: companionAndSlow.worldEndManager,
+    perceptionHub,
+    sceneSocialHooks,
+    getCircadianStatus: (ts) => sqliteMemory?.circadian?.getStatus?.(ts || Date.now()) || null,
+    chatJsonFn: auxChatJsonForSocial,
+    log,
+  });
+  services.register('perception.douyin', douyinPersonalConnector);
+  douyinPersonalConnector.start();
+  lifecycle.register('douyin-personal', () => douyinPersonalConnector.stop(), { priority: 14 });
+
+  // 反向挂载全局感知与外部源同步处理器到 World-End v3.0
+  if (companionAndSlow.worldEndManager) {
+    const weMgr = companionAndSlow.worldEndManager;
+    weMgr.setSoftLiveContextProvider?.((ts) => perceptionHub.getSoftLiveContextForPrompt(ts));
+    weMgr.setPerceptionSnapshotProvider?.(() => perceptionHub.getSnapshot());
+    weMgr.setSameDayDouyinProvider?.((ts) => douyinPersonalConnector.getRecentSameDayLikes?.(ts) || []);
+    weMgr.setDriftHookCallback?.(({ report }) => {
+      void sceneSocialHooks.triggerDriftOrTodoCare({ report }).catch(() => {});
+    });
+    const xSyncFn = ({ sourceRow, inlineTweets, nowMs }) => ingestXArchiveSource({
+      runtimeDb: sqliteMemory?.runtimeDb || weMgr._internals?.runtimeDb,
+      sourceRow,
+      inlineTweets,
+      getCircadianStatus: (ts) => sqliteMemory?.circadian?.getStatus?.(ts || Date.now()) || null,
+      nowMs,
+    });
+    weMgr.sources?.registerSyncHandler?.('x_archive', xSyncFn);
+    weMgr.sources?.registerSyncHandler?.('x_live', xSyncFn);
+  }
+
   // ── 桌面桌宠系统 ───────────────────────────────────────────────────────────
   const {
     petManager: desktopPetRuntime,
@@ -158,6 +279,7 @@ export function assembleDomainPlugins(ctx) {
     getAutonomyV3: () => services.optional('autonomy'),
     getNcmTogether: () => companionAndSlow.ncmTogether,
     getSemanticAux: () => semanticAndRollover.semanticAux,
+    getPerceptionHub: () => services.optional('perception.hub'),
     getOwnerKey: () => (cfg.ownerQQ ? `qq:private:${String(cfg.ownerQQ).trim()}` : ''),
     getSocialV2State: wakeAndRoleHelpers.getSocialV2State,
     isOwnerQqSessionKey: identity.isOwnerQqSessionKey,
@@ -235,6 +357,7 @@ export function assembleDomainPlugins(ctx) {
     getSqliteMemory: () => sqliteMemory,
     getRoleName: () => String(readRoleState()?.role || '').trim(),
     getPetScreenWatch: () => services.optional('pet.screen'),
+    getPerceptionHub: () => services.optional('perception.hub'),
     semanticAux: semanticAndRollover.semanticAux,
     pendingNcmEventByKey: sessionStore.pendingNcmEventByKey,
     transientSlots,
@@ -352,6 +475,11 @@ export function assembleDomainPlugins(ctx) {
   socialV2Persistence.loadInitialPrompts();
 
   Object.assign(ctx.plugins, {
+    perceptionHub,
+    mobileWebhookHandler,
+    sceneSocialHooks,
+    xPersonalConnector,
+    douyinPersonalConnector,
     biliRoamCover,
     biliPoll,
     biliAndReminder,

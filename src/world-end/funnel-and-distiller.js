@@ -46,6 +46,55 @@ export function sanitizeConstitutionText(raw = '') {
   return cleanStr(String(raw ?? '').replace(CONSTITUTION_FORBID_RE, '').replace(/\s{2,}/g, ' '), 240);
 }
 
+// 切分引号内原话与引号外叙述段（原话引号内一律保留原样，绝不篡改主人原话）
+const QUOTED_SEGMENT_SPLIT_RE = /(“[^”]{1,80}”|"[^"\n]{1,80}"|「[^」]{1,80}」|『[^』]{1,80}』|‘[^’]{1,80}’)/g;
+const UNQUOTED_FIRST_PERSON_RE = /(?<![自忘无真本超小大物敌你])(?:我们俩|咱们俩|我们|咱们|我自己|我本人|我的|我|俺|咱|本人)(?!方)/;
+
+function rewriteUnquotedThirdPerson(seg, mode) {
+  let s = seg;
+  s = s.replace(/我们俩|咱们俩/g, '双方');
+  s = s.replace(/我们|咱们/g, '双方');
+  s = s.replace(/(?<![自忘无真本超小大物敌你])(?:我自己|我本人)/g, '主人自己');
+  if (mode === 'playbook') {
+    // 行动建议字段（宜/忌）：先剥离“我要/我应该/我不能”等角色第一人称前缀为无主语动宾体，适配任意角色卡切换
+    s = s.replace(
+      /(?<![自忘无真本超小大物敌你])我(?:应该|应当|需要|需|要|可以|可|最好|应|得)(?=(?:先|多|少|轻|柔|直|给|哄|抱|接|安|听|陪|问|说|表|顺|避|别|不|把|用|让|陪|留|放))/g,
+      '',
+    );
+    s = s.replace(/(?<![自忘无真本超小大物敌你])我(?:不要|不能|不可|切忌|别|勿|忌)/g, '切忌');
+    s = s.replace(/(?<![自忘无真本超小大物敌你])我没生气/g, '没生气');
+  }
+  s = s.replace(/(?<![自忘无真本超小大物敌你])我的/g, '主人的');
+  s = s.replace(/(?<![自忘无真本超小大物敌你])(?:我|俺|咱|本人)(?!方)/g, '主人');
+  return s;
+}
+
+/**
+ * 确定性第三人称视角守卫：
+ * - 严禁蒸馏档案与安抚配方以第一人称（「我/我的/我们/本人」）落库，避免与角色卡自称串台或让机器人身份错位；
+ * - 完整保留引号内的主人原话（如 `说“我不是”时`）以及固定合成词（如 `自我消化`、`忘我`、`真我`）。
+ * - mode='observer'（默认）：客观第三人称观察体（主语统一为「主人」）；
+ * - mode='playbook'：安抚/忌讳配方体（无主语动宾建议体，兼容任意角色卡）。
+ */
+export function enforceThirdPersonPerspective(raw = '', { mode = 'observer' } = {}) {
+  const text = String(raw ?? '').trim();
+  if (!text) return '';
+  const parts = text.split(QUOTED_SEGMENT_SPLIT_RE);
+  const out = parts.map((seg, idx) => (idx % 2 === 1 ? seg : rewriteUnquotedThirdPerson(seg, mode))).join('');
+  return cleanStr(out.replace(/\s{2,}/g, ' '), 240);
+}
+
+/**
+ * 检测引号外是否残留裸露第一人称（供单测与门禁自检）。
+ */
+export function hasUnquotedFirstPerson(raw = '') {
+  const parts = String(raw ?? '').split(QUOTED_SEGMENT_SPLIT_RE);
+  for (let i = 0; i < parts.length; i += 2) {
+    if (UNQUOTED_FIRST_PERSON_RE.test(parts[i])) return true;
+  }
+  return false;
+}
+
 export function hasBarnumOrClinicalNoise(raw = '') {
   return BARNUM_CLINICAL_RE.test(String(raw ?? ''));
 }
@@ -699,8 +748,9 @@ export function createFunnelAndDistiller({
       '2. 严禁输出任何要求角色修改打字格式/标点/句长的指令（标点由聊天策略宪法独占）！',
       '3. 陌生人替换自检：如果一条观察换到随便一个陌生人身上也成立（如“内心细腻”“重视真诚”），严禁输出！禁止使用临床诊断标签（如“焦虑型依恋”）。',
       '4. 每条必须给出主人真实原话片段 evidence_quote（直接抄录自下方「主人:」行）。',
-      '5. 五大维度：emotional_playbook（情绪触发与安抚配方）| subtext_bid_decoder（潜台词与试探解码）| dyadic_resonance（专属默契/称呼/共同兴趣）| attachment_anchors_boundaries（安全感锚点与硬雷区）| blindspot_mirror（善意视角盲区）。',
-      '6. 五元操作 op：REINFORCE（印证已有槽位）| REFINE（补充细节）| SUPERSEDE（规律实质转向，替代旧槽）| CONTRADICT（与已有槽位明显相反）| NEW（全新规律）。',
+      '5. 第三人称档案体铁律：除 evidence_quote 与引号内原话外，title / summary / body 严禁使用第一人称（“我/我的/我们/本人”），主语统一写「主人」，建议句用无主语动宾短语（防切换角色卡时人称错位）。',
+      '6. 五大维度：emotional_playbook（情绪触发与安抚配方）| subtext_bid_decoder（潜台词与试探解码）| dyadic_resonance（专属默契/称呼/共同兴趣）| attachment_anchors_boundaries（安全感锚点与硬雷区）| blindspot_mirror（善意视角盲区）。',
+      '7. 五元操作 op：REINFORCE（印证已有槽位）| REFINE（补充细节）| SUPERSEDE（规律实质转向，替代旧槽）| CONTRADICT（与已有槽位明显相反）| NEW（全新规律）。',
       '请精简思考，直接输出严格 JSON 对象（勿附任何 Markdown 围栏或多余说明）：{"ops":[{"op":"NEW|REINFORCE|REFINE|SUPERSEDE|CONTRADICT","dimension":"五大维度之一","sub_type":"general|boundary_hard|anchor|pet_name|codeword|shared_topic|micro_habit","trait_key":"前缀.域.英文短名(如ep.tired.hug_first)","scope":"owner_universal|persona_bound","explicit_decl":false,"title":"<=16字简题","summary":"<=36字精炼要点","body":"<=90字具体触发与应对配方(纯白话)","surface_signals":["1~3个具体触发词或表现"],"memory_anchors":["可选0~2个关联共同记忆关键词"],"evidence_quote":"抄自上方主人原话<=40字"}]}',
     ].join('\n');
 
@@ -727,18 +777,61 @@ export function createFunnelAndDistiller({
     }
 
     const rawOps = Array.isArray(parsed?.ops) ? parsed.ops.slice(0, 5) : [];
+    const { addedCount, updatedCount, rejectedByGuard } = ingestStructuredOps(rawOps, {
+      episodes,
+      allHumanTexts,
+      replayMode,
+      nowMs,
+    });
+
+    // 事务安全推进水位线（仅在成功落盘后推进，实现 Exactly-Once 消费）
+    updateWatermark('owner_world_end', {
+      last_raw_msg_id: maxConsumedId,
+      last_distilled_ts_ms: nowMs,
+      consecutive_failures: 0,
+      next_retry_at_ms: 0,
+    });
+
+    const summaryText = `增量消费 ${ownerOnly.length} 条对话（${episodes.length} 段双人因果切片），新增观察 ${addedCount} 条、强化/演化 ${updatedCount} 条${rejectedByGuard ? `（门禁拦截 ${rejectedByGuard} 条低质项）` : ''}`;
+    pushAuditLog(trigger === 'auto' ? '智能蒸馏' : (replayMode ? '历史重塑' : '增量蒸馏'), summaryText, 'is-p');
+
+    return {
+      ok: true,
+      llmCalled: true,
+      deltaOwnerMsgs: ownerOnly.length,
+      episodesCount: episodes.length,
+      addedCount,
+      updatedCount,
+      rejectedByGuard,
+      lastRawMsgId: maxConsumedId,
+      summary: summaryText,
+    };
+  }
+
+  /**
+   * 统一四重确定性门禁入库器（供旧版回放与 v3.0 每日全景联合蒸馏共用，零重复逻辑）
+   */
+  function ingestStructuredOps(rawOps = [], {
+    episodes = [],
+    allHumanTexts = [],
+    replayMode = false,
+    allowUnquotedBehavioral = false,
+    nowMs = now(),
+  } = {}) {
+    const activeRole = cleanStr(getActiveRoleName?.() || '', 32);
+    const circ = getCircadianStatus?.(nowMs) || null;
     let addedCount = 0;
     let updatedCount = 0;
     let rejectedByGuard = 0;
 
-    for (const opObj of rawOps) {
+    for (const opObj of (Array.isArray(rawOps) ? rawOps.slice(0, 6) : [])) {
       if (!opObj || typeof opObj !== 'object') continue;
       const op = String(opObj.op || 'NEW').trim().toUpperCase();
       const dim = normalizeDimension(opObj.dimension);
       const subType = cleanStr(opObj.sub_type || 'general', 32).toLowerCase();
-      const title = sanitizeConstitutionText(opObj.title || '').slice(0, 40);
-      const body = sanitizeConstitutionText(opObj.body || opObj.summary || '').slice(0, 220);
-      const summary = sanitizeConstitutionText(opObj.summary || body).slice(0, 36);
+      const title = enforceThirdPersonPerspective(sanitizeConstitutionText(opObj.title || ''), { mode: 'observer' }).slice(0, 40);
+      const body = enforceThirdPersonPerspective(sanitizeConstitutionText(opObj.body || opObj.summary || ''), { mode: 'observer' }).slice(0, 220);
+      const summary = enforceThirdPersonPerspective(sanitizeConstitutionText(opObj.summary || body), { mode: 'observer' }).slice(0, 36);
       const quote = cleanStr(opObj.evidence_quote || '', 80);
 
       // 四重确定性门禁校验
@@ -747,12 +840,12 @@ export function createFunnelAndDistiller({
         rejectedByGuard += 1;
         continue;
       }
-      if (!verifyQuoteAgainstHumanLines(quote, allHumanTexts)) {
+      const isBehavioralHobby = allowUnquotedBehavioral && dim === 'dyadic_resonance' && subType === 'shared_topic';
+      if (!isBehavioralHobby && allHumanTexts.length > 0 && !verifyQuoteAgainstHumanLines(quote, allHumanTexts)) {
         rejectedByGuard += 1;
         continue;
       }
 
-      // 定位此 quote 所在的真实会话与生物日（支持跨多天历史一次性重放！）
       const hitEp = episodes.find((e) => verifyQuoteAgainstHumanLines(quote, e.ownerTexts)) || episodes[episodes.length - 1];
       const evTs = hitEp?.lastTs || nowMs;
       const bioDayKey = computeBioDayKey(evTs, circ);
@@ -797,7 +890,6 @@ export function createFunnelAndDistiller({
         continue;
       }
 
-      // NEW 或 SUPERSEDE（创建继任假说分支）
       const channelOrigin = isExplicit ? 'explicit_fast_track' : (replayMode ? 'legacy_replay' : 'implicit_funnel');
       const created = createTraitRecord({
         traitKey: existing && op === 'SUPERSEDE' ? existing.trait_key : traitKey,
@@ -820,7 +912,7 @@ export function createFunnelAndDistiller({
           traitId: created.trait.trait_id,
           source: evSource,
           polarity: 1,
-          rawWeight: isExplicit ? 1.0 : 0.95,
+          rawWeight: isExplicit ? 1.0 : (isBehavioralHobby ? 0.8 : 0.95),
           bioDayKey,
           sessionId,
           quote,
@@ -830,28 +922,7 @@ export function createFunnelAndDistiller({
       }
     }
 
-    // 事务安全推进水位线（仅在成功落盘后推进，实现 Exactly-Once 消费）
-    updateWatermark('owner_world_end', {
-      last_raw_msg_id: maxConsumedId,
-      last_distilled_ts_ms: nowMs,
-      consecutive_failures: 0,
-      next_retry_at_ms: 0,
-    });
-
-    const summaryText = `增量消费 ${ownerOnly.length} 条对话（${episodes.length} 段双人因果切片），新增观察 ${addedCount} 条、强化/演化 ${updatedCount} 条${rejectedByGuard ? `（门禁拦截 ${rejectedByGuard} 条低质项）` : ''}`;
-    pushAuditLog(trigger === 'auto' ? '智能蒸馏' : (replayMode ? '历史重塑' : '增量蒸馏'), summaryText, 'is-p');
-
-    return {
-      ok: true,
-      llmCalled: true,
-      deltaOwnerMsgs: ownerOnly.length,
-      episodesCount: episodes.length,
-      addedCount,
-      updatedCount,
-      rejectedByGuard,
-      lastRawMsgId: maxConsumedId,
-      summary: summaryText,
-    };
+    return { addedCount, updatedCount, rejectedByGuard };
   }
 
   /**
@@ -943,6 +1014,7 @@ export function createFunnelAndDistiller({
     deleteOrRejectToTombstone,
     removeTombstone,
     runIncrementalDistillation,
+    ingestStructuredOps,
     sweepDecayAll,
     projectOwnerToProfilesL3,
     isBlockedByTombstone,

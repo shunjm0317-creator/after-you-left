@@ -1106,6 +1106,8 @@
       previewRegionOverlay(cmd.region, cmd.durationMs || 3000);
     } else if (cmd.action === 'capture_screen_once') {
       void captureAndSubmitFrame(cmd.trigger || 'manual', String(cmd.note || ''));
+    } else if (cmd.action === 'stop_local_win_watch') {
+      try { window.hagemiDesktop?.stopWinWatch?.(); } catch {}
     } else if (cmd.action === 'probe_part_hit' && model) {
       let px;
       let py;

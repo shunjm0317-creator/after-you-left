@@ -24,6 +24,8 @@ import { createStatsEngine } from './stats-engine.js';
 import { computeBetaStats, createFunnelAndDistiller } from './funnel-and-distiller.js';
 import { createPromptRouter } from './prompt-router.js';
 import { createCircadianMaintenanceScheduler, normalizeDailyTimeHHMM } from './maintenance-scheduler.js';
+import { createAnchorDistiller } from './anchor-distiller.js';
+import { createRollingAndDriftEngine } from './rolling-and-drift.js';
 import { formatBeijingHHMM, formatBeijingHHMMSS } from './fingerprint.js';
 
 export const WORLD_END_CATEGORIES = WORLD_END_DIMENSIONS;
@@ -40,13 +42,17 @@ export const DEFAULT_WORLD_END_CONFIG = Object.freeze({
   autoDistill: false,
   distillIntervalHours: 24,
   dailyDistillTime: '', // 可选 HH:MM；留空自动对齐 circadian 真实睡眠谷底
+  driftCompareIntervalDays: 7, // 定时底色对比周期：3 天或 7 天（默认 7 天）
+  anchorSystemPreamble: '', // 可选：本机自定义一次性底色深潜前置口径/软锚点（默认留空）
+  anchorMaxBatchChars: 0, // 可选：手动覆盖一次性底色单批字数上限（0=自适应：AGY 50000 / 外部小模型 18000）
+  blockedPartnerNames: Object.freeze([]), // 可选：额外需屏蔽的前任/朋友真实姓名列表，蒸馏与触发词强制清零
 });
 
 export const WORLD_END_FUTURE_SLOTS = Object.freeze([
-  Object.freeze({ id: 'pc_slot', slug: 'pc_slot', label: '电脑进程/游戏', shortLabel: '电脑/游戏', total: 0, recent7d: 0, status: 'planned', slot: true }),
-  Object.freeze({ id: 'mail_slot', slug: 'mail_slot', label: 'QQ 邮箱', shortLabel: 'QQ 邮箱', total: 0, recent7d: 0, status: 'planned', slot: true }),
-  Object.freeze({ id: 'fs_slot', slug: 'fs_slot', label: '手机/只读文件', shortLabel: '手机/文件', total: 0, recent7d: 0, status: 'planned', slot: true }),
-  Object.freeze({ id: 'web_slot', slug: 'web_slot', label: '联网整理', shortLabel: '联网整理', total: 0, recent7d: 0, status: 'planned', slot: true }),
+  Object.freeze({ id: 'wechat_moect', slug: 'wechat_moect', label: '微信 Moect 流', shortLabel: '微信流', total: 0, recent7d: 0, status: 'planned', slot: true, jumpTarget: 'channels:qq' }),
+  Object.freeze({ id: 'pc_slot', slug: 'pc_slot', label: '电脑活动', shortLabel: '电脑感知', total: 0, recent7d: 0, status: 'planned', slot: true, jumpTarget: 'channels:pc' }),
+  Object.freeze({ id: 'mobile_slot', slug: 'mobile_slot', label: 'iPhone 快捷指令', shortLabel: '苹果手机', total: 0, recent7d: 0, status: 'planned', slot: true, jumpTarget: 'channels:mobile' }),
+  Object.freeze({ id: 'social_ext', slug: 'social_ext', label: 'X / 抖音动态', shortLabel: 'X / 抖音', total: 0, recent7d: 0, status: 'planned', slot: true, jumpTarget: 'channels:x' }),
 ]);
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -63,12 +69,31 @@ export function normalizeWorldEndConfig(raw = {}, prev = DEFAULT_WORLD_END_CONFI
   const dailyDistillTime = src.dailyDistillTime !== undefined
     ? normalizeDailyTimeHHMM(src.dailyDistillTime)
     : normalizeDailyTimeHHMM(base.dailyDistillTime || '');
+  const rawDriftDays = src.driftCompareIntervalDays !== undefined
+    ? Number(src.driftCompareIntervalDays)
+    : Number(base.driftCompareIntervalDays);
+  const driftCompareIntervalDays = rawDriftDays === 3 ? 3 : 7;
+  const anchorSystemPreamble = src.anchorSystemPreamble !== undefined
+    ? String(src.anchorSystemPreamble || '').trim().slice(0, 1200)
+    : String(base.anchorSystemPreamble || '').trim().slice(0, 1200);
+  const rawAnchorChars = src.anchorMaxBatchChars !== undefined ? Number(src.anchorMaxBatchChars) : Number(base.anchorMaxBatchChars);
+  const anchorMaxBatchChars = Number.isFinite(rawAnchorChars) && rawAnchorChars >= 4000
+    ? Math.min(80_000, Math.round(rawAnchorChars))
+    : 0;
+  const rawBlocked = src.blockedPartnerNames !== undefined ? src.blockedPartnerNames : base.blockedPartnerNames;
+  const blockedPartnerNames = Array.isArray(rawBlocked)
+    ? [...new Set(rawBlocked.map((x) => String(x || '').trim().slice(0, 24)).filter((x) => x.length >= 2))].slice(0, 40)
+    : [];
   return {
     enabled: src.enabled !== undefined ? src.enabled === true : base.enabled === true,
     blindspotObserve: src.blindspotObserve !== undefined ? src.blindspotObserve !== false : base.blindspotObserve !== false,
     autoDistill: src.autoDistill !== undefined ? src.autoDistill === true : base.autoDistill === true,
     distillIntervalHours,
     dailyDistillTime,
+    driftCompareIntervalDays,
+    anchorSystemPreamble,
+    anchorMaxBatchChars,
+    blockedPartnerNames,
   };
 }
 
@@ -95,7 +120,9 @@ function mapStateToUiStatus(state) {
 
 function formatTraitForApi(row) {
   let payload = {};
+  let evidenceSources = [];
   try { payload = JSON.parse(row.payload_json || '{}') || {}; } catch {}
+  try { evidenceSources = JSON.parse(row.evidence_sources || '[]') || []; } catch {}
   const beta = computeBetaStats(row.alpha_pos, row.beta_neg);
   return {
     id: row.trait_id,
@@ -110,6 +137,14 @@ function formatTraitForApi(row) {
     status: mapStateToUiStatus(row.state),
     tierGate: row.tier_gate,
     channelOrigin: row.channel_origin,
+    layer: row.layer || 'L3_INTERACTION_PLAYBOOK',
+    distillTrack: row.distill_track || 'rolling',
+    relationContext: row.relation_context || 'owner_partner',
+    temporalClass: row.temporal_class || 'slow_core',
+    crossSourceCnt: Number(row.cross_source_cnt) || 1,
+    evidenceSources: Array.isArray(evidenceSources) ? evidenceSources : [],
+    validPeriod: row.valid_period || '',
+    supersedesTraitId: row.supersedes_trait_id || '',
     title: row.title,
     summaryCompact: row.summary_compact,
     text: row.body_text,
@@ -146,6 +181,7 @@ export function createWorldEndManager({
   getWordGraphPairs = () => [],
   getPrivateSlangTerms = () => [],
   chatJsonFn = null,
+  getDefaultAnchorBatchChars = null,
   getActiveRoleName = () => '',
   now = () => Date.now(),
   log = () => {},
@@ -183,6 +219,10 @@ export function createWorldEndManager({
 
   let promptRouter = null;
   let funnel = null;
+  let softLiveContextProvider = () => '';
+  let perceptionSnapshotProvider = () => null;
+  let sameDayDouyinProvider = () => [];
+  let driftHookCallback = null;
   const statsEngine = createStatsEngine({ runtimeDb, getCircadianStatus, now });
 
   function onSlowCoreChanged(reason = '') {
@@ -195,7 +235,7 @@ export function createWorldEndManager({
     if (isEnabled()) {
       try { funnel.projectOwnerToProfilesL3({ nowMs: now() }); } catch {}
     }
-    log?.(`[world-end-v2] Slow Core 升级至 v${nextVer} (${reason})`);
+    log?.(`[world-end-v3] Slow Core 升级至 v${nextVer} (${reason})`);
   }
 
   funnel = createFunnelAndDistiller({
@@ -215,6 +255,35 @@ export function createWorldEndManager({
     log,
   });
 
+  const anchorDistiller = createAnchorDistiller({
+    runtimeDb,
+    getShadowDb,
+    getCircadianStatus,
+    getConfig: () => normalizeWorldEndConfig(getConfig()),
+    getDefaultBatchChars: typeof getDefaultAnchorBatchChars === 'function' ? getDefaultAnchorBatchChars : undefined,
+    getFunnel: () => funnel,
+    chatJsonFn,
+    onSlowCoreChanged,
+    pushAuditLog,
+    now,
+    log,
+  });
+
+  const rollingAndDrift = createRollingAndDriftEngine({
+    runtimeDb,
+    getShadowDb,
+    getCircadianStatus,
+    getStatsEngine: () => statsEngine,
+    getConfig: () => normalizeWorldEndConfig(getConfig()),
+    chatJsonFn,
+    onDriftHookCandidate: (payload) => {
+      try { driftHookCallback?.(payload); } catch {}
+    },
+    pushAuditLog,
+    now,
+    log,
+  });
+
   promptRouter = createPromptRouter({
     runtimeDb,
     getConfig: () => normalizeWorldEndConfig(getConfig()),
@@ -222,6 +291,11 @@ export function createWorldEndManager({
     getCircadianStatus,
     getStatsEngine: () => statsEngine,
     getFunnel: () => funnel,
+    getAnchorDistiller: () => anchorDistiller,
+    getRollingAndDrift: () => rollingAndDrift,
+    getSoftLiveContextForPrompt: (tsMs) => {
+      try { return softLiveContextProvider?.(tsMs) || ''; } catch { return ''; }
+    },
     now,
   });
 
@@ -317,7 +391,13 @@ export function createWorldEndManager({
    * - 若提供了 shadowDb 则按水位线增量消费双人因果切片，否则兼容使用 getOwnerMessages()（单测场景）；
    * - 新增不足门槛时不覆写长期基线、不重复调用副模型！
    */
-  async function runDistillation({ trigger = 'manual', forceBatch = false, replayMode = false } = {}) {
+  async function runDistillation({
+    trigger = 'manual',
+    forceBatch = false,
+    replayMode = false,
+    includeDriftIfDue = true,
+    forceDrift = false,
+  } = {}) {
     const cfg = normalizeWorldEndConfig(getConfig());
     if (!cfg.enabled) {
       return { ok: false, error: '总开关处于物理断电状态，请先通电开启' };
@@ -351,20 +431,34 @@ export function createWorldEndManager({
         }
       }
 
-      const distRes = await funnel.runIncrementalDistillation({
-        trigger,
-        explicitRows,
-        forceBatch: forceBatch || (!shadowDb && Boolean(explicitRows?.length)),
-        replayMode,
-        nowMs,
-      });
+      const distRes = replayMode
+        ? await funnel.runIncrementalDistillation({
+            trigger,
+            explicitRows,
+            forceBatch: forceBatch || (!shadowDb && Boolean(explicitRows?.length)),
+            replayMode: true,
+            nowMs,
+          })
+        : await rollingAndDrift.runDailyPanoramaDistillation({
+            trigger,
+            explicitRows,
+            forceBatch: forceBatch || (!shadowDb && Boolean(explicitRows?.length)),
+            includeDriftIfDue: Boolean(includeDriftIfDue),
+            forceDrift: Boolean(forceDrift),
+            funnel,
+            sameDayDouyinSamples: (() => { try { return sameDayDouyinProvider?.(nowMs) || []; } catch { return []; } })(),
+            weakSignals: getAutonomyWeakSignals?.() || [],
+            wgPairs: getWordGraphPairs?.() || [],
+            privSlang: getPrivateSlangTerms?.() || [],
+            nowMs,
+          });
 
       const circ = getCircadianStatus?.(nowMs) || null;
       const rec = getReceptivityProfile?.() || null;
       const traitStats = getTraitCounts();
       const vitalsSnap = statsEngine.getVitalSignsSnapshot({ circadian: circ, receptivity: rec, traitStats, nowMs });
 
-      const deltaTicks = Math.max(2, Math.min(36, (distRes.deltaOwnerMsgs || 0) + (distRes.addedCount || 0) * 6 + 2));
+      const deltaTicks = Math.max(2, Math.min(36, (distRes.deltaOwnerMsgs || 0) + (distRes.addedCount || 0) * 6 + (distRes.todosAdded || 0) * 4 + 2));
       telemetryTicks += deltaTicks;
       lastDistillTime = formatBeijingHHMM(nowMs);
       lastDistillAtMs = nowMs;
@@ -376,9 +470,15 @@ export function createWorldEndManager({
 
       return {
         ok: true,
+        mode: distRes.mode || 'panorama',
         deltaTicks,
         addedCount: distRes.addedCount || 0,
         updatedCount: distRes.updatedCount || 0,
+        todosAdded: distRes.todosAdded || 0,
+        todosCompleted: distRes.todosCompleted || 0,
+        journal: distRes.journal || null,
+        driftReport: distRes.driftReport || null,
+        sourcesIncluded: distRes.sourcesIncluded || [],
         llmCalled: Boolean(distRes.llmCalled),
         skippedByWatermark: Boolean(distRes.skippedByWatermark),
         summary: distRes.summary,
@@ -624,10 +724,82 @@ export function createWorldEndManager({
     }));
 
     const wm = funnel.getWatermark('owner_world_end');
+    const extSources = rollingAndDrift.listExternalSources();
+    const decoders = anchorDistiller.listDecoders();
+    const todos = rollingAndDrift.listTodos();
+    const moodJournal = rollingAndDrift.listMoodJournal({ limit: 30 });
+    const driftReports = rollingAndDrift.listDriftReports({ limit: 10 });
+    const anchorJob = anchorDistiller.getStatus();
+    const deviceUsageSummary = rollingAndDrift.getDeviceUsageSummary({ days: 7, nowMs });
+    const percSnap = (() => { try { return perceptionSnapshotProvider?.() || null; } catch { return null; } })();
+
+    const wxSources = extSources.filter((s) => s.provider === 'wechat_moect');
+    const wxTotal = wxSources.reduce((acc, s) => acc + (Number(s.storedEvents) || 0), 0);
+    const wxActive = wxSources.some((s) => s.enabled);
+
+    const socialSources = extSources.filter((s) => s.provider === 'x_archive' || s.provider === 'x_live' || s.provider === 'douyin_personal');
+    const socialTotal = socialSources.reduce((acc, s) => acc + (Number(s.storedEvents) || 0), 0);
+    const socialActive = socialSources.some((s) => s.enabled);
+
+    const pcActive = Boolean(percSnap?.pc?.enabled);
+    const mobileActive = Boolean(percSnap?.mobile?.enabled || percSnap?.mobile?.lastEventAtMs);
+
+    const dynamicSlots = [
+      {
+        id: 'wechat_moect',
+        slug: 'wechat_moect',
+        label: '微信 Moect 流',
+        shortLabel: '微信流',
+        total: wxTotal,
+        recent7d: wxSources.length,
+        lastAt: wxActive ? `${wxSources.length} 份源 · C级` : '未接入',
+        status: wxActive ? 'active' : 'planned',
+        slot: !wxActive,
+        jumpTarget: 'channels:qq',
+      },
+      {
+        id: 'pc_slot',
+        slug: 'pc_slot',
+        label: '电脑活动',
+        shortLabel: '电脑感知',
+        total: deviceUsageSummary.pcTotalMin,
+        recent7d: deviceUsageSummary.pcTotalMin,
+        lastAt: pcActive ? (percSnap?.pc?.privacyBlocked ? '隐私遮蔽中' : (percSnap?.pc?.category || '感知中')) : '未开启',
+        status: pcActive ? 'active' : 'planned',
+        slot: !pcActive,
+        jumpTarget: 'channels:pc',
+      },
+      {
+        id: 'mobile_slot',
+        slug: 'mobile_slot',
+        label: 'iPhone 快捷指令',
+        shortLabel: '苹果手机',
+        total: deviceUsageSummary.mobileTotalMin,
+        recent7d: deviceUsageSummary.mobileTotalMin,
+        lastAt: mobileActive ? (percSnap?.mobile?.activeApp || '已连线') : '未接入',
+        status: mobileActive ? 'active' : 'planned',
+        slot: !mobileActive,
+        jumpTarget: 'channels:mobile',
+      },
+      {
+        id: 'social_ext',
+        slug: 'social_ext',
+        label: 'X / 抖音动态',
+        shortLabel: 'X / 抖音',
+        total: socialTotal,
+        recent7d: socialSources.length,
+        lastAt: socialActive ? `${socialSources.length} 个通道` : '未接入',
+        status: socialActive ? 'active' : 'planned',
+        slot: !socialActive,
+        jumpTarget: 'channels:x',
+      },
+    ];
+
+    const pendingDecoders = decoders.filter((d) => d.state === 'PENDING_OWNER_APPROVAL').length;
 
     return {
       ok: true,
-      engineVersion: '2.0',
+      engineVersion: '3.0',
       activeRole: cleanStr(activeRole || getActiveRoleName?.() || '默认角色', 32),
       config: cfg,
       lastDistillTime,
@@ -660,7 +832,14 @@ export function createWorldEndManager({
           status: 'active',
         },
       ],
-      futureSlots: WORLD_END_FUTURE_SLOTS.map((s) => ({ ...s })),
+      futureSlots: dynamicSlots,
+      externalSources: extSources,
+      anchorJob,
+      decoders,
+      todos,
+      moodJournal,
+      driftReports,
+      deviceUsageSummary,
       ownerProfile: visibleTraits,
       tombstones: listTombstones(),
       recentLogs,
@@ -673,12 +852,15 @@ export function createWorldEndManager({
         slangCandidate: candSlang.length,
         slangUnderstandOnly: confirmedSlang.filter((e) => e.usageMode !== 'can_use').length,
         slangCanUse: confirmedSlang.filter((e) => e.usageMode === 'can_use').length,
+        openTodos: todos.filter((t) => t.status === 'open').length,
+        verifiedDecoders: decoders.filter((d) => d.state === 'VERIFIED').length,
+        pendingDecoders,
         ...traitStats,
       },
     };
   }
 
-  // Windows 三保险统一作息维护调度器（同时管理世界的尽头自动蒸馏与记忆 V3 夜间整理）
+  // Windows 三保险统一作息维护调度器（统一调度每日全景联合蒸馏 + 到期自动 3/7天对比 + 记忆 V3 夜间整理）
   const maintenanceScheduler = createCircadianMaintenanceScheduler({
     getWorldEndConfig: () => normalizeWorldEndConfig(getConfig()),
     isMemorySleepEnabled,
@@ -686,7 +868,7 @@ export function createWorldEndManager({
     getLastOwnerMsgAtMs: () => lastOwnerMsgAtMs,
     getLastRunKey: (name) => funnel.getWatermark(name).last_bio_day_ran || '',
     setLastRunKey: (name, key, ts) => funnel.updateWatermark(name, { last_bio_day_ran: key, last_distilled_ts_ms: ts }),
-    onRunWorldEndDistill: ({ trigger }) => runDistillation({ trigger }),
+    onRunWorldEndDistill: ({ trigger }) => runDistillation({ trigger, includeDriftIfDue: true }),
     onRunMemorySleep,
     now,
     log,
@@ -723,12 +905,60 @@ export function createWorldEndManager({
     stopAutoDistillTimer,
     saveNow,
     projectOwnerToProfilesL3: (opts) => funnel.projectOwnerToProfilesL3(opts),
+    // v3.0 三轨与外部源能力出口
+    sources: {
+      list: (opts) => rollingAndDrift.listExternalSources(opts),
+      get: (id) => rollingAndDrift.getExternalSource(id),
+      create: (opts) => rollingAndDrift.createExternalSource(opts),
+      update: (id, patch) => rollingAndDrift.updateExternalSource(id, patch),
+      remove: (id) => rollingAndDrift.deleteExternalSource(id),
+      sync: (id, opts) => rollingAndDrift.syncExternalSource(id, opts),
+      registerSyncHandler: (provider, fn) => rollingAndDrift.registerSourceSyncHandler(provider, fn),
+    },
+    anchor: {
+      getStatus: () => anchorDistiller.getStatus(),
+      start: (opts) => anchorDistiller.startJob(opts),
+      pause: () => anchorDistiller.pauseJob(),
+      resume: (opts) => anchorDistiller.resumeJob(opts),
+      listDecoders: (opts) => anchorDistiller.listDecoders(opts),
+      updateDecoder: (id, patch) => anchorDistiller.updateDecoder(id, patch),
+      deleteDecoder: (id) => anchorDistiller.deleteDecoder(id),
+    },
+    rolling: {
+      run: (opts) => rollingAndDrift.runRollingIncremental(opts),
+      listTodos: (opts) => rollingAndDrift.listTodos(opts),
+      addTodo: (opts) => rollingAndDrift.addTodo(opts),
+      updateTodo: (id, patch) => rollingAndDrift.updateTodo(id, patch),
+      deleteTodo: (id) => rollingAndDrift.deleteTodo(id),
+      listMoodJournal: (opts) => rollingAndDrift.listMoodJournal(opts),
+      upsertMoodJournal: (opts) => rollingAndDrift.upsertMoodJournalEntry(opts),
+      recordDeviceUsageHourly: (opts) => rollingAndDrift.recordDeviceUsageHourly(opts),
+      getDeviceUsageSummary: (opts) => rollingAndDrift.getDeviceUsageSummary(opts),
+    },
+    drift: {
+      listReports: (opts) => rollingAndDrift.listDriftReports(opts),
+      getLatestReport: () => rollingAndDrift.getLatestDriftReport(),
+      runCompare: (opts) => rollingAndDrift.runDriftComparison(opts),
+      shouldAutoRun: (opts) => rollingAndDrift.shouldAutoRunDriftCompare(opts),
+    },
+    setSoftLiveContextProvider(fn) {
+      if (typeof fn === 'function') softLiveContextProvider = fn;
+    },
+    setPerceptionSnapshotProvider(fn) {
+      if (typeof fn === 'function') perceptionSnapshotProvider = fn;
+    },
+    setSameDayDouyinProvider(fn) {
+      if (typeof fn === 'function') sameDayDouyinProvider = fn;
+    },
+    setDriftHookCallback(fn) {
+      if (typeof fn === 'function') driftHookCallback = fn;
+    },
     cadence: {
       exportUsers: () => statsEngine.exportCadenceUsers(),
       saveUsers: (u) => statsEngine.saveCadenceUsers(u),
     },
     maintenanceScheduler,
     // 供深度单测直访内部纯子引擎
-    _internals: { runtimeDb, statsEngine, funnel, promptRouter },
+    _internals: { runtimeDb, statsEngine, funnel, promptRouter, anchorDistiller, rollingAndDrift },
   };
 }

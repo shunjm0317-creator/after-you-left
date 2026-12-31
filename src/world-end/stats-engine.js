@@ -161,6 +161,7 @@ export function classifyTurnRegime(turnText, {
   replyLatencyMs = 0,
   bioSleepPressureS = 0,
   compiledSignals = null,
+  compiledDecoders = null,
 } = {}) {
   const text = cleanStr(turnText, 600);
   const compact = text.replace(/\s+/g, '');
@@ -168,12 +169,16 @@ export function classifyTurnRegime(turnText, {
 
   const probeCustom = Array.isArray(compiledSignals?.subtext_bid_decoder) ? compiledSignals.subtext_bid_decoder : [];
   const vulnCustom = Array.isArray(compiledSignals?.emotional_playbook) ? compiledSignals.emotional_playbook : [];
+  const decCues = Array.isArray(compiledDecoders?.allTextCues) ? compiledDecoders.allTextCues : [];
+  const hitDecProbe = decCues.some((d) => d.moodState === 'guarded_probing' && d.cue.length >= 2 && compact.includes(d.cue));
+  const hitDecVuln = decCues.some((d) => (d.moodState === 'tired_drained' || d.moodState === 'hurt_sad' || d.moodState === 'angry_irritated') && d.cue.length >= 2 && compact.includes(d.cue));
 
   const hitProbeCustom = probeCustom.some((s) => s.length >= 2 && compact.includes(s));
   if (
     PROBE_GUARDED_RE.test(compact)
     || PROBE_COMPARE_RE.test(compact)
     || hitProbeCustom
+    || hitDecProbe
     || (bubbleCount === 1 && compact.length <= 3 && acuteCusumNeg >= CUSUM_THRESHOLD && replyLatencyMs > 0 && replyLatencyMs < 120_000)
   ) {
     return 'R4_PROBE_GUARDED';
@@ -183,6 +188,7 @@ export function classifyTurnRegime(turnText, {
   if (
     VULNERABLE_RE.test(compact)
     || hitVulnCustom
+    || hitDecVuln
     || (bioSleepPressureS > 0.72 && compact.length >= Math.max(24, slowP75 * 1.5))
   ) {
     return 'R2_EMOTIONAL_VULNERABLE';
@@ -201,6 +207,7 @@ export function createStatsEngine({
   now = () => Date.now(),
 } = {}) {
   let compiledSignals = {};
+  let compiledDecoders = { decoders: [], byMood: {}, allTextCues: [], allAbsenceCues: [] };
   let lastCompanionReplyTs = 0;
   let activeTurn = null; // { channelForm, bubbles: [{text, ts}], firstTs, lastTs, replyLatencyMs }
 
@@ -472,6 +479,7 @@ export function createStatsEngine({
       replyLatencyMs: turn.replyLatencyMs || 0,
       bioSleepPressureS: Number(circ?.aiSleepPressureS) || 0,
       compiledSignals,
+      compiledDecoders,
     });
 
     updateHistogramBucket('slow_28d', 'ALL', totalChars, bubbleLens, turn.lastTs, SLOW_HALF_LIFE_MS);
@@ -740,6 +748,27 @@ export function createStatsEngine({
     compiledSignals = (map && typeof map === 'object') ? map : {};
   }
 
+  function setCompiledDecoders(radar) {
+    compiledDecoders = (radar && typeof radar === 'object')
+      ? radar
+      : { decoders: [], byMood: {}, allTextCues: [], allAbsenceCues: [] };
+  }
+
+  function matchEmotionDecoders(text = '') {
+    const compact = cleanStr(text, 400).toLowerCase();
+    if (!compact || !Array.isArray(compiledDecoders?.decoders) || !compiledDecoders.decoders.length) {
+      return [];
+    }
+    const hits = [];
+    for (const d of compiledDecoders.decoders) {
+      const matchedCues = (d.textMicroCues || []).filter((c) => c && c.length >= 2 && compact.includes(c.toLowerCase()));
+      if (matchedCues.length > 0) {
+        hits.push({ decoder: d, matchedCues, score: matchedCues.length + (d.crossSourceCnt >= 2 ? 0.5 : 0) });
+      }
+    }
+    return hits.sort((a, b) => b.score - a.score);
+  }
+
   return {
     observeOwnerMessage,
     observeCompanionReply,
@@ -750,6 +779,8 @@ export function createStatsEngine({
     exportCadenceUsers,
     saveCadenceUsers,
     setCompiledSignals,
-    classifyTurnRegime: (txt, opts = {}) => classifyTurnRegime(txt, { ...opts, compiledSignals }),
+    setCompiledDecoders,
+    matchEmotionDecoders,
+    classifyTurnRegime: (txt, opts = {}) => classifyTurnRegime(txt, { ...opts, compiledSignals, compiledDecoders }),
   };
 }

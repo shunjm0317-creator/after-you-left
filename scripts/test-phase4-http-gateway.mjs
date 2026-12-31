@@ -86,9 +86,10 @@ test('1. classifyHttpDomain deterministically maps endpoints into the 4 HTTP dom
   assert.equal(classifyHttpDomain('/api/config'), 'console-admin');
   assert.equal(classifyHttpDomain('/api/sessions'), 'console-admin');
   assert.equal(classifyHttpDomain('/api/stickers'), 'console-admin');
+  assert.equal(classifyHttpDomain('/api/perception/snapshot'), 'channels-and-companion');
 });
 
-test('2. createBridgeRouter exposes 4 domains covering all 23 route modules with domain hit stats', () => {
+test('2. createBridgeRouter exposes 4 domains covering all 24 route modules with domain hit stats', () => {
   const router = createBridgeRouter({
     enableFullBridgeRoutes: true,
     getCfg: () => ({}),
@@ -99,7 +100,7 @@ test('2. createBridgeRouter exposes 4 domains covering all 23 route modules with
   assert.equal(typeof router.getDomainStats, 'function');
   assert.deepEqual(Object.keys(router.domains).sort(), [...HTTP_DOMAINS].sort());
   const totalModules = Object.values(router.domains).reduce((sum, d) => sum + d.modules.length, 0);
-  assert.equal(totalModules, 23, `4 域应完整纳管全部 23 个路由模块，实际 ${totalModules}`);
+  assert.equal(totalModules, 24, `4 域应完整纳管全部 24 个路由模块，实际 ${totalModules}`);
   assert.deepEqual(router.getDomainStats(), {
     'console-admin': 0,
     'agent-v2': 0,

@@ -16,6 +16,7 @@ import {
   archiveClientConversationQuietly,
   executeClientLsTurn,
 } from '../client-ls-runner.js';
+import { SANDBOX_PROMPT_MARKER } from '../../hooks/client-guard.mjs';
 import {
   executeExternalChatTurn,
   isExternalChatBackendMode,
@@ -136,13 +137,23 @@ export function createSemanticAndRolloverRuntime({
           let convId = '';
           try {
             try { fs.mkdirSync(SEMANTIC_AUX_WS_DIR, { recursive: true }); } catch {}
+            const rawPrompt = String(prompt || '');
+            const sandboxPrompt = rawPrompt.startsWith(SANDBOX_PROMPT_MARKER)
+              ? rawPrompt
+              : `${SANDBOX_PROMPT_MARKER}\n\n${rawPrompt}`;
+            const isHeavyDistill = /^world_end_(?:anchor|panorama|drift|rolling|distill)/.test(String(usageModule || ''));
             const res = await executeClientLsTurn({
               workspaceDir: SEMANTIC_AUX_WS_DIR,
               stateDir: STATE_DIR,
               sessionKey: 'semantic-aux',
               model: targetModel,
-              promptText: prompt,
-              timeoutMs: timeoutMs || 45_000,
+              promptText: sandboxPrompt,
+              rawEnvelope: true,
+              registerSandbox: true,
+              customTags: ['qq-cat', 'semantic-aux'],
+              customTitle: `[后台分析] ${usageModule || 'semantic-aux'}`,
+              timeoutMs: timeoutMs || (isHeavyDistill ? 300_000 : 60_000),
+              ...(isHeavyDistill ? { maxThinkingMs: 300_000, maxThinkingChars: 0 } : {}),
               log: () => {},
               onConversationId: (id) => { convId = id; },
             });

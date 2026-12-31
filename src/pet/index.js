@@ -17,6 +17,7 @@ export function createDesktopPetSystem({
   getAutonomyV3 = () => null,
   getNcmTogether = () => null,
   getSemanticAux = () => null,
+  getPerceptionHub = () => null,
   getOwnerKey = () => '',
   getSocialV2State = () => null,
   isOwnerQqSessionKey = () => false,
@@ -28,6 +29,7 @@ export function createDesktopPetSystem({
     ROOT,
     CODE_ROOT,
     getConsoleToken,
+    isPerceptionHubRunning: () => Boolean(getPerceptionHub?.()?.getSnapshot?.()?.pc?.running),
     log,
   });
 
@@ -71,6 +73,7 @@ export function createDesktopPetSystem({
     getAutonomyV3,
     getNcmTogether,
     getSemanticAux,
+    getPerceptionHub,
     getOwnerKey,
     getSocialV2State,
     wakeOwnerSession,

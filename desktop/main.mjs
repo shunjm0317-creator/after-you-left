@@ -392,6 +392,10 @@ ipcMain.on('hagemi:quit', (event) => {
   if (!fromPage(event)) return;
   app.quit();
 });
+ipcMain.on('hagemi:stop-win-watch', (event) => {
+  if (!fromPage(event)) return;
+  stopWinWatch();
+});
 
 ipcMain.handle('hagemi:shortcut', () => shortcut);
 ipcMain.on('hagemi:labels', (event, next) => {
@@ -560,6 +564,8 @@ let winWatchBuf = '';
 let fgIdleHeartbeatTimer = null;
 function startWinWatch() {
   if (process.platform !== 'win32') return;
+  // 主插件全局感知中枢已托管单实例 win-watch.exe 时，桌宠严禁重复拉起，改为被动订阅 pet_foreground_sync
+  if (process.env.AYL_PERCEPTION_HUB_ACTIVE === '1') return;
   const exe = join(HERE, 'bin', 'win-watch.exe');
   if (!existsSync(exe)) return;
   try {

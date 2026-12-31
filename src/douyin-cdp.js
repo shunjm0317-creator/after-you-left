@@ -21,6 +21,7 @@ import {
   IM_FIBER_HELPERS_JS,
   buildDouyinImDomHelpersJs,
 } from './douyin-im-dom.js';
+import { fetchDouyinOwnerPersonalSummary } from './douyin-personal-cdp.js';
 
 export { DOUYIN_IM_SELECTORS, buildDouyinImDomHelpersJs };
 
@@ -967,6 +968,16 @@ export function createDouyinCdpController({
       targetUrl: target.url || DOUYIN_HOME_URL,
       windowState,
     };
+  }
+
+  async function closeTargetById(targetId) {
+    const id = String(targetId || '').trim();
+    if (!id) return false;
+    const res = await fetchImpl(`${baseHttpUrl()}/json/close/${encodeURIComponent(id)}`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(4000),
+    }).catch(() => null);
+    return Boolean(res && res.ok);
   }
 
   async function openNewDouyinTab(targetUrl) {
@@ -2389,6 +2400,15 @@ export function createDouyinCdpController({
     sendDirectMessage: (...a) => withPageLock(() => sendDirectMessage(...a)),
     readUnreadDirectMessages: (...a) => withPageLock(() => readUnreadDirectMessages(...a)),
     postVideoComment: (...a) => withPageLock(() => postVideoComment(...a)),
+    fetchOwnerPersonalSummary: (opts = {}) => withPageLock(() => fetchDouyinOwnerPersonalSummary({
+      probeCdpVersion,
+      openNewDouyinTab,
+      closeTargetById,
+      CdpSessionClient,
+      sleep,
+      log,
+      maxPerTab: opts?.maxPerTab,
+    })),
     closeBrowser,
   };
 }

@@ -779,6 +779,7 @@ window.revealSectionInSubTabs = function (page, sectionOrTargetId) {
       'section-onboarding-step2',
       'section-onboarding-launcher',
       'section-onboarding-wechat-dual',
+      'section-perception-wechat-moect',
       'section-onboarding-checklist',
       'section-after-you-watchdog',
     ]);

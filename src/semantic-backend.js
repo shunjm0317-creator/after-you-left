@@ -284,7 +284,7 @@ export function createSemanticAuxClient({
 
   async function chatJson({ systemPrompt = '', userPrompt = '', timeoutMs, configOverride = null, usageModule = 'other_aux' } = {}) {
     const cfg = configOverride ? normalizeSemanticAuxConfig(configOverride, readCfg()) : readCfg();
-    const effTimeout = Math.min(60_000, Math.max(1500, Number(timeoutMs) || cfg.timeoutMs));
+    const effTimeout = Math.min(300_000, Math.max(1500, Number(timeoutMs) || cfg.timeoutMs));
     let raw = '';
     if (cfg.backend === 'openai-compatible') {
       raw = await callOpenAiChat({ systemPrompt, userPrompt, cfg, timeoutMs: effTimeout, usageModule });

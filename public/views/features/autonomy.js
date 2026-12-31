@@ -1212,6 +1212,7 @@
     await fetchStatus({ forceHydrate: true });
     void fetchNightReflections();
     void loadSemanticAuxConfig();
+    if (typeof window.refreshPerceptionPanels === 'function') void window.refreshPerceptionPanels();
     stopAutonomyCenterTimers();
 
     const ssePill = document.getElementById('acSsePill');

@@ -1,0 +1,265 @@
+<!-- 全局感知与外部平台接入分片 (public/partials/channels/perception-channels.html) -->
+<!-- 收纳：微信 Moect 历史/增量源 · 本机电脑全局感知 · 苹果手机 iPhone 快捷指令 · X (Twitter) 个人连接器 -->
+
+<section id="section-perception-wechat-moect" data-page="channels" class="card ts-bento-card span-all" hidden>
+  <div class="bili-section-head">
+    <h2>
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+      微信 Moect 历史 / 增量流（「世界的尽头」专用数据源）
+    </h2>
+    <div class="row u-gap-6 u-wrap">
+      <span class="pill" id="wxMoectCountPill">0 份源</span>
+      <span class="pill y">C 级物理隔离 · 永不进场景抓包</span>
+    </div>
+  </div>
+  <p class="meta u-mt-4">仅用于「世界的尽头」一次性底色重铸（Anchor）或长期增量（Rolling）。每份聊天对象单独挂载 1 条（选该会话导出目录或 .json 文件即可，自动跳过 resource-report.jsonl 并脱敏隐私），独立计算统计基线，绝不污染 QQ 49 桶，物理禁止路由至任何主动抓包钩子。</p>
+
+  <div class="ts-recessed-tray u-mt-10 pc-form-grid">
+    <div class="row u-gap-8 u-wrap u-items-center">
+      <input type="text" id="wxMoectLabel" class="u-minw-140" style="width:170px" placeholder="源名称（选目录可自动填）">
+      <input type="text" id="wxMoectPath" class="u-flex-1 u-minw-220" placeholder="点右侧按钮选择本机导出目录 / .json 文件，或手动粘贴路径">
+      <button type="button" class="small" id="wxMoectPickDirBtn" title="打开系统文件夹选择框（推荐选单个会话导出目录）">选文件夹</button>
+      <button type="button" class="small" id="wxMoectPickFileBtn" title="打开系统文件选择框（精确选择 .json / .jsonl 文件）">选文件</button>
+    </div>
+    <div class="row u-gap-8 u-wrap u-items-center u-mt-8">
+      <select id="wxMoectRole" aria-label="蒸馏用途" style="min-width:186px">
+        <option value="anchor">一次性底色 (Anchor)</option>
+        <option value="rolling">长期增量 (Rolling)</option>
+        <option value="both">底色 + 长期增量</option>
+      </select>
+      <select id="wxMoectRel" aria-label="关系切面" style="min-width:136px">
+        <option value="intimate">亲密关系</option>
+        <option value="close_friend" selected>挚友死党</option>
+        <option value="family">家人亲属</option>
+        <option value="work_school">工作社交</option>
+      </select>
+      <button type="button" class="small primary" id="wxMoectAddBtn">+ 挂载源</button>
+    </div>
+    <div class="meta u-mt-6" id="wxMoectMsg" role="status"></div>
+  </div>
+
+  <div class="pc-source-list ts-recessed-tray u-mt-10" id="wxMoectList">
+    <div class="meta">暂未挂载微信 Moect 导出目录；添加后点击「立即同步」即可导入并在「世界的尽头 → Tab 02」启动一次性底色深潜。</div>
+  </div>
+</section>
+
+<section id="section-perception-pc" data-page="channels" class="card ts-bento-card span-all" hidden>
+  <div class="bili-section-head">
+    <h2>
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20h8M12 17v3"/></svg>
+      本机电脑全局感知中枢（零 Live2D 依赖）
+    </h2>
+    <div class="row u-gap-6 u-wrap">
+      <span class="pill" id="pcPercStatusPill">未开启</span>
+      <span class="pill" id="pcPercGuardPill">隐私黑名单：关闭</span>
+    </div>
+  </div>
+  <p class="meta u-mt-4">由主插件内置托管单实例 <code>win-watch.exe v2.0</code>（真锁屏识别 + 原生键鼠空闲 + 按需 Win32 截屏）。不开桌宠也能 100% 满血驱动场景期望与作息感知；开启桌宠时自动共享前景零重复进程。</p>
+
+  <div class="ts-recessed-tray u-mt-10 pc-live-strip" id="pcPercLiveBox">
+    <div class="pc-live-kv"><span>运行引擎</span><strong id="pcLiveEngine">待机</strong></div>
+    <div class="pc-live-kv"><span>当前前台</span><strong id="pcLiveFg">—</strong></div>
+    <div class="pc-live-kv"><span>键鼠空闲 / 锁屏</span><strong id="pcLiveIdle">—</strong></div>
+    <div class="pc-live-kv"><span>近 3h 行为态</span><strong id="pcLiveSignals">平稳</strong></div>
+  </div>
+
+  <div class="setting-list ts-inset-list u-mt-10">
+    <label class="setting-row u-pointer">
+      <div class="setting-row-info">
+        <span class="setting-row-title">启用本机电脑全局感知 (pc_slot)</span>
+        <div class="setting-row-desc">独立常驻主进程监控前台应用与键鼠空闲，完全不依赖 Live2D 桌宠启动。</div>
+      </div>
+      <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="pcPercEnabled"></div>
+    </label>
+    <label class="setting-row u-pointer">
+      <div class="setting-row-info">
+        <span class="setting-row-title">允许原生 Win32 按需单帧截屏</span>
+        <div class="setting-row-desc">平时 0 截屏 0 显卡占用；仅在场景期望查岗需要确认细节且桌宠离线时按需拍 1 帧（直落沙盒白名单，命中黑名单自动拒拍）。</div>
+      </div>
+      <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="pcPercNativeCapture"></div>
+    </label>
+    <label class="setting-row u-pointer">
+      <div class="setting-row-info">
+        <span class="setting-row-title">脱敏小时级应用时长统计 &amp; 喂养作息真相源</span>
+        <div class="setting-row-desc">仅本地聚合类别分钟数供 3/7 天底色对比与 Borbély 作息校准，绝不报监控流水账。</div>
+      </div>
+      <div class="setting-row-ctrl u-gap-10">
+        <label class="pc-inline-chk"><input type="checkbox" id="pcPercTrackUsage" checked> 时长统计</label>
+        <label class="pc-inline-chk"><input type="checkbox" id="pcPercFeedCircadian" checked> 喂养作息</label>
+      </div>
+    </label>
+  </div>
+
+  <div class="ts-recessed-tray u-mt-12">
+    <div class="bili-section-head">
+      <strong class="u-text-13">按需隐私黑名单（Opt-in · 默认全关，绝不越俎代庖拦截）</strong>
+      <label class="pc-inline-chk"><input type="checkbox" role="switch" id="pcBlEnabled"> 启用预置黑名单</label>
+    </div>
+    <div class="meta u-mt-4">开启后命中以下窗口立即闭眼、清空标题、拒绝一切截屏，并将该段时长仅记作 <code>private_masked</code>。</div>
+    <div class="row u-gap-12 u-wrap u-mt-8">
+      <label class="pc-inline-chk"><input type="checkbox" id="pcBlPassword"> 密码管理器 (1Password / Bitwarden / KeePass)</label>
+      <label class="pc-inline-chk"><input type="checkbox" id="pcBlBanking"> 金融与网银支付 (支付宝 / 网银 / 证券)</label>
+      <label class="pc-inline-chk"><input type="checkbox" id="pcBlIncognito"> 浏览器无痕 / 隐私窗口</label>
+    </div>
+    <div class="row u-gap-8 u-wrap u-mt-8 u-items-center">
+      <label for="pcBlCustomKeywords" class="meta u-minw-110">自定义关键词</label>
+      <input type="text" id="pcBlCustomKeywords" class="u-flex-1 u-minw-220" placeholder="逗号分隔，如：工资条, 合同, 私有项目（留空不拦截）">
+    </div>
+  </div>
+
+  <div class="row u-gap-8 u-wrap u-items-center u-mt-12">
+    <button type="button" class="primary small" id="pcPercSaveBtn">保存电脑感知配置</button>
+    <button type="button" class="small" id="pcPercTestCapBtn">测试原生单帧截屏</button>
+    <button type="button" class="small" id="pcPercRefreshBtn">刷新状态</button>
+    <span class="meta" id="pcPercMsg" role="status"></span>
+  </div>
+</section>
+
+<section id="section-perception-mobile" data-page="channels" class="card ts-bento-card span-all" hidden>
+  <div class="bili-section-head">
+    <h2>
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.4"/><line x1="10.5" y1="18.2" x2="13.5" y2="18.2"/></svg>
+      苹果手机 iPhone 快捷指令接入 (mobile_slot)
+    </h2>
+    <div class="row u-gap-6 u-wrap">
+      <span class="pill" id="mobPercStatusPill">未开启</span>
+      <span class="pill" id="mobLanStatusPill">局域网监听：未启</span>
+      <span class="pill" id="mobPercFocusPill">睡眠专注：未知</span>
+    </div>
+  </div>
+  <p class="meta u-mt-4">零越狱标准 iOS Shortcuts Automation Webhook（32 字节随机 <code>X-Perception-Token</code> 鉴权 + 30 次/分限流）。支持 App 启停、睡眠专注与充电事件，并与晚安钩子跨端联动。</p>
+
+  <div class="ts-recessed-tray u-mt-10 pc-live-strip">
+    <div class="pc-live-kv"><span>当前活跃 App</span><strong id="mobLiveApp">—</strong></div>
+    <div class="pc-live-kv"><span>最近事件</span><strong id="mobLiveEvent">暂无收包</strong></div>
+    <div class="pc-live-kv"><span>充电 / 专注</span><strong id="mobLiveFlags">—</strong></div>
+    <div class="pc-live-kv"><span>最近心跳</span><strong id="mobLiveTime">—</strong></div>
+  </div>
+
+  <div class="setting-list ts-inset-list u-mt-10">
+    <label class="setting-row u-pointer">
+      <div class="setting-row-info">
+        <span class="setting-row-title">启用 iPhone 快捷指令接收 (mobile_slot)</span>
+        <div class="setting-row-desc">首次开启自动生成 32 字节高强度随机密钥；关闭时全部请求拒绝。</div>
+      </div>
+      <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="mobPercEnabled"></div>
+    </label>
+    <label class="setting-row u-pointer">
+      <div class="setting-row-info">
+        <span class="setting-row-title">启用独立局域网安全监听（同一 Wi-Fi 直连）</span>
+        <div class="setting-row-desc">仅开放 <code>/api/perception/mobile/event</code>（强校验 32B Token），绝不向局域网暴露管理员控制台；关闭则仅走本机 127.0.0.1（适配 Tailscale/FRP 转发）。</div>
+      </div>
+      <div class="setting-row-ctrl u-gap-8 u-wrap">
+        <label class="pc-inline-chk"><input type="checkbox" role="switch" id="mobLanEnabled" checked> 局域网监听</label>
+        <label class="pc-inline-chk">端口<input type="number" id="mobLanPort" min="1024" max="65535" value="3128" style="width:76px"></label>
+      </div>
+    </label>
+    <label class="setting-row u-pointer">
+      <div class="setting-row-info">
+        <span class="setting-row-title">跨端晚安破功 &amp; 作息同步</span>
+        <div class="setting-row-desc">晚安观察窗内手机打开抖音/游戏/小红书/X 自动触发跨端破功；开启/关闭睡眠专注自动联动休眠。</div>
+      </div>
+      <div class="setting-row-ctrl u-gap-10">
+        <label class="pc-inline-chk"><input type="checkbox" id="mobPercSleepBust" checked> 跨端晚安破功</label>
+        <label class="pc-inline-chk"><input type="checkbox" id="mobPercFeedCirc" checked> 同步作息</label>
+      </div>
+    </label>
+  </div>
+
+  <div class="ts-recessed-tray u-mt-10">
+    <div class="pc-kv-copy-row">
+      <span class="meta">Webhook POST 地址</span>
+      <code id="mobWebhookUrl">http://&lt;电脑局域网IP&gt;:3120/api/perception/mobile/event</code>
+      <button type="button" class="small" id="mobCopyUrlBtn">复制地址</button>
+    </div>
+    <div class="pc-kv-copy-row u-mt-8">
+      <span class="meta">X-Perception-Token</span>
+      <code id="mobWebhookToken">（开启后自动生成）</code>
+      <div class="row u-gap-6">
+        <button type="button" class="small" id="mobCopyTokenBtn">复制密钥</button>
+        <button type="button" class="small is-subtle-danger" id="mobRotateTokenBtn">重置密钥</button>
+      </div>
+    </div>
+    <details class="ts-details-bento u-mt-10">
+      <summary>iPhone 快捷指令（Shortcuts）3 步配置模板</summary>
+      <div class="ts-details-body">
+        <p class="meta">1. 打开 iPhone「快捷指令」→「自动化」→「+」→ 选择「App（打开时）」或「睡眠专注模式」→ 设为「立即运行」。</p>
+        <p class="meta">2. 添加操作「获取 URL 内容」→ 方法选 <code>POST</code> → 头部添加 <code>Content-Type: application/json</code> 与 <code>X-Perception-Token: (上方密钥)</code>。</p>
+        <p class="meta">3. 请求体选 JSON，示例载荷（支持 <code>app_open</code> / <code>app_close</code> / <code>focus_sleep_on</code> / <code>focus_sleep_off</code> / <code>charge_start</code> / <code>daily_summary</code>）：</p>
+        <pre class="console-log-pre u-mt-6" id="mobShortcutSample">{"event":"app_open","app":"抖音"}</pre>
+      </div>
+    </details>
+  </div>
+
+  <div class="row u-gap-8 u-wrap u-items-center u-mt-12">
+    <button type="button" class="primary small" id="mobPercSaveBtn">保存苹果手机配置</button>
+    <button type="button" class="small" id="mobPercRefreshBtn">刷新收包状态</button>
+    <span class="meta" id="mobPercMsg" role="status"></span>
+  </div>
+</section>
+
+<section id="section-perception-x" data-page="channels" class="card ts-bento-card span-all" hidden>
+  <div class="bili-section-head">
+    <h2>
+      <svg class="lg-sf-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l16 16M20 4L4 20"/></svg>
+      X (Twitter) 个人动态与 Archive 冷启动
+    </h2>
+    <div class="row u-gap-6 u-wrap">
+      <span class="pill" id="xPercStatusPill">未开启</span>
+      <span class="pill b">A 级明面线索 · 坦荡甩图关心</span>
+    </div>
+  </div>
+  <p class="meta u-mt-4">① 官方 X Archive <code>data/tweets.js</code> 零风控冷启动，直入「一次性底色蒸馏」；② 仅低频只读盯主人自己的 1 个账号，新发高情绪动态自动渲染干净卡片图直发 QQ 坦荡关心（并激活 8m 桌宠静默锁）。</p>
+
+  <div class="setting-list ts-inset-list u-mt-10">
+    <label class="setting-row u-pointer">
+      <div class="setting-row-info">
+        <span class="setting-row-title">启用 X 本人动态低频监控 &amp; Hook #11 甩图关心</span>
+        <div class="setting-row-desc">默认 20 分钟只读轮询 1 次；QQ 热聊 5 分钟内不弹唤醒，改注入上下文自然接住。</div>
+      </div>
+      <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="xPercEnabled"></div>
+    </label>
+    <div class="setting-row">
+      <div class="setting-row-info">
+        <span class="setting-row-title">本人 X 用户名 (Handle) &amp; 轮询参数</span>
+        <div class="setting-row-desc">仅填你自己的 handle（不带 @）；默认经系统代理拉取 X 官方公开嵌入时间线，无需依赖常年 403 的公共 RSSHub。</div>
+      </div>
+      <div class="setting-row-ctrl u-gap-8 u-wrap">
+        <input type="text" id="xPercHandle" placeholder="例如：your_handle" style="width:160px">
+        <label class="pc-inline-chk">间隔(分)<input type="number" id="xPercPollMin" min="10" max="180" style="width:68px"></label>
+        <label class="pc-inline-chk">情绪阈值<input type="number" id="xPercThreshold" min="0.3" max="0.95" step="0.05" style="width:68px"></label>
+        <label class="pc-inline-chk">日上限<input type="number" id="xPercDailyCap" min="0" max="10" style="width:60px"></label>
+        <label class="pc-inline-chk"><input type="checkbox" id="xPercCardAttach" checked> 附凭证卡片图</label>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-row-info">
+        <span class="setting-row-title">代理地址与自定义 RSS / JSON 源（均可选）</span>
+        <div class="setting-row-desc">代理留空自动继承本机系统代理（如 Clash Verge 127.0.0.1:7897）；RSS 留空自动优先拉取 X 官方公开时间线。</div>
+      </div>
+      <div class="setting-row-ctrl u-gap-8 u-wrap u-flex-1">
+        <input type="text" id="xPercProxyUrl" class="u-minw-140" placeholder="代理（选填）如 http://127.0.0.1:7897" style="width:210px">
+        <input type="text" id="xPercFeedUrl" class="u-flex-1 u-minw-220" placeholder="自定义 RSS / JSON 源（选填，留空自动用 X 公开时间线）">
+      </div>
+    </div>
+  </div>
+
+  <div class="ts-recessed-tray u-mt-10">
+    <strong class="u-text-13">冷启动：挂载 X Archive (<code>data/tweets.js</code>) 入一次性底色</strong>
+    <div class="row u-gap-8 u-wrap u-items-center u-mt-8">
+      <input type="text" id="xArchLabel" placeholder="源名称，如：X 历史归档" style="width:160px">
+      <input type="text" id="xArchPath" class="u-flex-1 u-minw-220" placeholder="本机 data/tweets.js 文件绝对路径">
+      <button type="button" class="small" id="xArchPickFileBtn" title="打开系统文件选择框选择 data/tweets.js">选文件</button>
+      <button type="button" class="small" id="xArchAddBtn">+ 挂载 Archive</button>
+    </div>
+    <div class="pc-source-list u-mt-8" id="xSourcesList">
+      <div class="meta">暂无已挂载的 X Archive 或实时源。</div>
+    </div>
+  </div>
+
+  <div class="row u-gap-8 u-wrap u-items-center u-mt-12">
+    <button type="button" class="primary small" id="xPercSaveBtn">保存 X 配置</button>
+    <button type="button" class="small" id="xPercPollNowBtn">立即拉取一次</button>
+    <span class="meta" id="xPercMsg" role="status"></span>
+  </div>
+</section>

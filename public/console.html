@@ -73,6 +73,7 @@
 <link rel="stylesheet" href="/styles/views/overview.css">
 <link rel="stylesheet" href="/styles/views/onboarding.css">
 <link rel="stylesheet" href="/styles/views/media-platforms.css">
+<link rel="stylesheet" href="/styles/views/perception-channels.css">
 <link rel="stylesheet" href="/styles/views/live-and-sessions.css">
 <link rel="stylesheet" href="/styles/views/persona.css">
 <link rel="stylesheet" href="/styles/views/memory-shell.css">
@@ -291,6 +292,9 @@
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="bilibili" tabindex="-1">B站<span class="ts-tab-badge" id="navBiliBadge">扫码</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="douyin" tabindex="-1">抖音<span class="ts-tab-badge" id="navDouyinBadge">空闲</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="ncm" tabindex="-1">网易云<span class="ts-tab-badge" id="navNcmBadge">扫码</span></button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="pc" tabindex="-1">本机电脑<span class="ts-tab-badge" id="navPcBadge">关闭</span></button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="mobile" tabindex="-1">苹果手机<span class="ts-tab-badge" id="navMobileBadge">未启</span></button>
+        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="x" tabindex="-1">X<span class="ts-tab-badge" id="navXBadge">未启</span></button>
       </div>
       <div id="interactMainTabs" class="ts-subtabs span-all" data-page="interact" role="tablist" aria-label="互动桌面分组" hidden>
         <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-interact-tab="pet">Live2D 桌宠<span class="ts-tab-badge" id="navPetBadge">未启动</span></button>
@@ -320,6 +324,7 @@
     <!-- @include partials/channels/bilibili.html -->
     <!-- @include partials/channels/douyin.html -->
     <!-- @include partials/channels/ncm.html -->
+    <!-- @include partials/channels/perception-channels.html -->
     <!-- @include partials/interact/pet-center.html -->
     <!-- @include partials/interact/game-center.html -->
     <!-- @include partials/usage/usage-ledger.html -->
@@ -757,7 +762,9 @@
 <script src="/views/features/social-v2-addons.js" defer></script>
 <script src="/views/features/slang-security.js" defer></script>
 <script src="/views/services/world-end-canvas.js" defer></script>
+<script src="/views/features/world-end-v3-panels.js" defer></script>
 <script src="/views/features/world-end.js" defer></script>
+<script src="/views/features/channels-perception.js" defer></script>
 <script src="/views/services/overview-activity-service.js" defer></script>
 <script src="/views/features/overview-dashboard.js" defer></script>
 <script src="/views/shell/blueprint-hubs.js" defer></script>

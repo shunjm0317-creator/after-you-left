@@ -126,6 +126,7 @@ export function startConsoleAndTransports(ctx) {
   } = core;
 
   const {
+    perceptionHub, mobileWebhookHandler, sceneSocialHooks, xPersonalConnector, douyinPersonalConnector,
     biliPoll, biliAndReminder, desktopPetRuntime, petSessionBridge, petTactileEngine,
     petScreenWatch, gameCenterRuntime, autonomyV3, autonomyKernel, ownerProactiveCompat,
     remoteTaskRunner, joinRequestManager,
@@ -344,6 +345,7 @@ export function startConsoleAndTransports(ctx) {
       promptAudit, runtimeMetrics, eventBus, configStore, lifecycle, services, activeLiveSseStreams,
       transportHub, sessionStore, transientSlots, conversationStore, outboundGuards, promptRegistry, promptAssembler,
       petBridge: petSessionBridge, petTactile: petTactileEngine, petScreen: petScreenWatch,
+      perceptionHub, mobileWebhookHandler, sceneSocialHooks, xPersonalConnector, douyinPersonalConnector,
       onebotLauncher, onebotPortWatchdog, localTtsManager, autonomyV3, autonomyKernel,
       priceTable: tokenAndMode.priceTable, extensionManager, trpgStore, factCheckStore,
       reminderStore, musicClient, ncmTogether: companionAndSlow.ncmTogether,

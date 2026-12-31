@@ -6,12 +6,40 @@ export {
   DIMENSION_META,
   TRAIT_STATES,
   REGIME_CODES,
+  EXTERNAL_PROVIDERS,
+  RELATION_CONTEXTS,
+  RELATION_LABELS,
+  TRAIT_LAYERS,
+  MOOD_STATES,
+  MOOD_LABELS,
+  JOURNAL_MOODS,
   WORLD_END_V2_DDL,
+  WORLD_END_V3_DDL,
   ensureWorldEndSchema,
   openInMemoryWorldEndDb,
   computeBioDayKey,
   resolveVerifiedHalfLifeDays,
+  redactSensitivePii,
 } from './schema.js';
+
+export {
+  scoreExternalEventSnr,
+  parseMoectFile,
+  resolveMoectFiles,
+  computeIsolatedSourceBaseline,
+  ingestWeChatMoectSource,
+} from './connectors/wechat-moect.js';
+
+export {
+  buildAnchorGoldenBatchesForSource,
+  createAnchorDistiller,
+  extractSourceMaskNames,
+  scrubPartnerNames,
+} from './anchor-distiller.js';
+
+export {
+  createRollingAndDriftEngine,
+} from './rolling-and-drift.js';
 
 export {
   TD_LLH_NUM_BINS,
@@ -24,6 +52,8 @@ export {
 export {
   CONSTITUTION_FORBID_RE,
   sanitizeConstitutionText,
+  enforceThirdPersonPerspective,
+  hasUnquotedFirstPerson,
   hasBarnumOrClinicalNoise,
   isExplicitBoundaryDeclaration,
   computeBetaStats,
@@ -58,3 +88,4 @@ export {
 } from './engine.js';
 
 export { createWorldEndHttpHandler } from './http-handlers.js';
+export { pickLocalPath, deriveFriendlySourceLabel } from './local-path-picker.js';

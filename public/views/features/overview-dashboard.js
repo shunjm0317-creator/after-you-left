@@ -914,6 +914,7 @@
     let __ovLastWakeHourly = null;
     let __ovLastDouyinStatus = null;
     let __ovLastNcmStatus = null;
+    let __ovLastPerceptionStatus = null;
     let __ovLastMemOverview = null;
     let __ovSelectedPresetId = '';
 
@@ -1218,39 +1219,19 @@
       }
       setOvChannelRowState('ovChNcmChip', 'ovChNcmDot', 'ovChNcmDetail', '网易云', ncmText, ncmTone, ncmTip);
 
-      const activeCount = [biliTone, dyTone, wcTone, ncmTone].filter((t) => t !== 'is-idle').length;
-      __ovLastActiveChannelCount = activeCount;
       const qqOnline = Boolean(st.onebot?.connected || st.onebotConnected);
-      const totalOnline = activeCount + (qqOnline ? 1 : 0);
-      const shownRatio = `${Math.min(4, totalOnline)}/4`;
-      if (sumEl) sumEl.textContent = activeCount > 0 ? `${activeCount}/4 活跃` : '均空闲';
-      setRingSlot('ovChannelsRing', {
-        value: shownRatio,
-        percent: Math.round((Math.min(4, totalOnline) / 4) * 100),
-        tone: totalOnline > 0 ? 'green' : 'muted',
-        dashed: totalOnline === 0,
-        size: 38,
-      });
+      const chAgg = typeof globalScope.computeOverviewChannelsSummary === 'function'
+        ? globalScope.computeOverviewChannelsSummary({ qqOnline, biliActive: biliTone !== 'is-idle', dyActive: dyTone !== 'is-idle', wcActive: wcTone !== 'is-idle', ncmActive: ncmTone !== 'is-idle', perceptionSnap: __ovLastPerceptionStatus })
+        : { onlineCount: (qqOnline ? 1 : 0) + [biliTone, dyTone, wcTone, ncmTone].filter((t) => t !== 'is-idle').length, totalChannels: 8, ratioText: '0/8', percent: 0, subtitle: 'QQ · 网易云 · 电脑 · 苹果手机 · X', badgeText: '向导' };
+      __ovLastActiveChannelCount = chAgg.onlineCount;
+      if (sumEl) sumEl.textContent = chAgg.onlineCount > 0 ? `${chAgg.ratioText} 在线` : '均空闲';
+      setRingSlot('ovChannelsRing', { value: chAgg.ratioText, percent: chAgg.percent, tone: chAgg.onlineCount > 0 ? 'green' : 'muted', dashed: chAgg.onlineCount === 0, size: 38 });
       const chSubEl = document.getElementById('ovChannelsSub');
-      if (chSubEl) {
-        const activeNames = [
-          qqOnline ? 'QQ' : '',
-          biliTone !== 'is-idle' ? 'B站' : '',
-          dyTone !== 'is-idle' ? '抖音' : '',
-          wcTone !== 'is-idle' ? '微信' : '',
-          ncmTone !== 'is-idle' ? '网易云' : '',
-        ].filter(Boolean);
-        chSubEl.textContent = activeNames.length ? activeNames.join(' · ') : 'QQ · B站 · 抖音 · 网易云';
-      }
+      if (chSubEl) chSubEl.textContent = chAgg.subtitle;
       const wmEl = document.getElementById('ovWorkloadMeta');
-      if (wmEl) {
-        wmEl.textContent = '点击任意卡片直达对应工作区';
-      }
+      if (wmEl) wmEl.textContent = '点击任意卡片直达对应工作区';
       const navChBadge = document.getElementById('navChannelsBadge');
-      if (navChBadge) {
-        const obOn = Boolean(st.onebot?.connected);
-        navChBadge.textContent = activeCount > 0 ? `${activeCount}/4` : (obOn ? '已连' : '向导');
-      }
+      if (navChBadge) navChBadge.textContent = chAgg.onlineCount > 0 ? chAgg.ratioText : (qqOnline ? '已连' : '向导');
       renderOverviewCharts();
     }
 
@@ -1275,11 +1256,12 @@
       __ovExtrasInFlight = true;
       __ovExtrasFetchAt = now;
       try {
-        const [cfgSettled, dySettled, ncmSettled, memSettled] = await Promise.allSettled([
+        const [cfgSettled, dySettled, ncmSettled, memSettled, percSettled] = await Promise.allSettled([
           api('/api/socialV2/config'),
           api('/api/douyin/status'),
           api('/api/ncm/status'),
           api('/api/memory-v2/overview'),
+          api('/api/perception/snapshot'),
         ]);
         if (cfgSettled.status === 'fulfilled' && cfgSettled.value?.config) {
           __ovLastSocialV2Config = cfgSettled.value.config;
@@ -1301,6 +1283,10 @@
         }
         if (ncmSettled.status === 'fulfilled' && ncmSettled.value?.ok) {
           __ovLastNcmStatus = ncmSettled.value;
+        }
+        if (percSettled.status === 'fulfilled' && percSettled.value?.ok) {
+          __ovLastPerceptionStatus = percSettled.value;
+          globalScope.setLastPerceptionSnapshot?.(percSettled.value);
         }
         if (memSettled.status === 'fulfilled' && memSettled.value?.ok) {
           __ovLastMemOverview = memSettled.value;

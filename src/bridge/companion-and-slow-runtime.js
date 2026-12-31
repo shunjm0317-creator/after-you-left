@@ -350,15 +350,16 @@ export function createCompanionAndSlowRuntime({
         return [];
       }
     },
-    chatJsonFn: ({ systemPrompt, userPrompt, timeoutMs }) => {
+    chatJsonFn: ({ systemPrompt, userPrompt, timeoutMs, usageModule }) => {
       const sc = getCfg().semanticAux || {};
       const sem = getSemanticAux?.();
       if (!sem || typeof sem.chatJson !== 'function') return Promise.resolve(null);
       if (sc.backend === 'openai-compatible' && !String(sc.openaiBaseUrl || '').trim()) {
         return Promise.resolve(null);
       }
-      return sem.chatJson({ systemPrompt, userPrompt, timeoutMs, usageModule: 'world_end_distill' });
+      return sem.chatJson({ systemPrompt, userPrompt, timeoutMs, usageModule: usageModule || 'world_end_distill' });
     },
+    getDefaultAnchorBatchChars: () => (getCfg()?.semanticAux?.backend === 'openai-compatible' ? 18_000 : 50_000),
     getActiveRoleName: () => String(readRoleState?.()?.role || '').trim(),
     log,
   });

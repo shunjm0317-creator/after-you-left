@@ -164,6 +164,21 @@
             <button type="button" class="small is-subtle-danger" id="dyStopWatchBtn">停止自主观看</button>
             <span class="meta" id="dyConfigMsg" role="status"></span>
           </div>
+
+          <div class="ts-recessed-tray u-mt-12">
+            <div class="bili-section-head">
+              <strong class="u-text-13">抖音个人动态只读采集（复用上方 CDP · 7 天跨生物日去噪）</strong>
+              <label class="pc-inline-chk"><input type="checkbox" role="switch" id="dyPersonalEnabled"> 启用个人动态去噪</label>
+            </div>
+            <div class="meta u-mt-4">每 6–12 小时复用当前抖音 CDP 窗口只读采集本人公开作品与喜欢/收藏摘要；严格经 7 天跨 ≥2 生物日且命中 ≥3 次漏斗去噪，单次偶发点赞绝不污染画像。</div>
+            <div class="row u-gap-8 u-wrap u-items-center u-mt-8">
+              <label class="pc-inline-chk">采集间隔(时)<input type="number" id="dyPersonalIntervalH" min="2" max="24" style="width:68px"></label>
+              <button type="button" class="small primary" id="dyPersonalSaveBtn">保存去噪设置</button>
+              <button type="button" class="small" id="dyPersonalPollBtn">立即采集一次</button>
+              <span class="meta" id="dyPersonalFunnelMeta"></span>
+              <span class="meta" id="dyPersonalMsg" role="status"></span>
+            </div>
+          </div>
         </section>
 
 <section id="section-douyin-social" data-page="channels" class="card ts-bento-card span-all">

@@ -203,6 +203,23 @@ export function createAuthAndPolicyGate({
       return crypto.timingSafeEqual(a, b);
     })();
 
+    const isPerceptionMobileWebhook = req.method === 'POST' && url.pathname === '/api/perception/mobile/event';
+    if (isPerceptionMobileWebhook) {
+      const ctype = String(req.headers['content-type'] ?? '');
+      if (!ctype.toLowerCase().includes('application/json')) {
+        sendJson({ ok: false, error: '请求必须是 application/json' }, 415);
+        return { allowed: false };
+      }
+      return {
+        allowed: true,
+        principal: 'perception_mobile',
+        closedAgentMedia: false,
+        biliSharedMemPass: false,
+        consoleToken,
+        tokenMatches: false,
+      };
+    }
+
     if (consoleToken && !tokenMatches) {
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/pet' || url.pathname === '/pet.html')) {
         res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', ...SECURITY_HEADERS });

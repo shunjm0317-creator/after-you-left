@@ -568,7 +568,7 @@ export function createWakePromptAndScheduler(deps) {
       dietMeta.speculativePrebuildHit = true;
     }
     const isOwnerPrivForMem = checkOwnerChat(key);
-    const isSceneHookWakeEarly = reason === 'sleep_bust' || reason === 'scene_hook_private';
+    const isSceneHookWakeEarly = reason === 'sleep_bust' || reason === 'scene_hook_private' || reason === 'scene_hook_social' || reason === 'scene_hook_drift';
     const weDual = (isOwnerPrivForMem && !isSceneHookWakeEarly && worldEndManager?.buildDualTrackPromptPayload)
       ? worldEndManager.buildDualTrackPromptPayload({
           isOwnerPrivate: true,
@@ -884,7 +884,7 @@ export function createWakePromptAndScheduler(deps) {
     const isOwnerPrivTurn = checkOwnerChat(key);
     const skipStaticProactiveScene = isOwnerPrivTurn && reason === 'proactiveCheck';
     const petL0Line = isOwnerPrivTurn ? (getPetScreen()?.buildL0PromptLine?.() || '') : '';
-    const isSceneHookWake = reason === 'sleep_bust' || reason === 'scene_hook_private';
+    const isSceneHookWake = reason === 'sleep_bust' || reason === 'scene_hook_private' || reason === 'scene_hook_social' || reason === 'scene_hook_drift';
     const notebookLine = (isOwnerPrivTurn && !isSceneHookWake) ? (autonomyV3?.buildNotebookContextLine?.() || '') : '';
     const worldEndLine = (weDual && (weDual.slowCoreChanged || !useDiet)) ? weDual.slowCoreText : '';
     if (weDual && dietMeta && typeof dietMeta === 'object') {
@@ -1053,6 +1053,10 @@ export function createWakePromptAndScheduler(deps) {
         key,
         groupFirstSent: Boolean(bust?.groupFirstSent),
       })}`;
+    } else if (reason === 'scene_hook_social' || reason === 'scene_hook_drift') {
+      const sh = reason === 'scene_hook_drift' ? st._pendingSceneDriftHook : st._pendingSceneSocialHook;
+      st._pendingSceneSocialHook = null; st._pendingSceneDriftHook = null;
+      resultPrompt = `${effBase}${sh?.promptBody || `【唤醒】${key}\n原因：${reason}`}`;
     } else if (reason === 'poke') {
       resultPrompt = `${effBase}【唤醒】${key}\n原因：有人拍了一拍（可能拍了你，也可能拍了别人）。\n先看未读/最近消息里的 [拍一拍] 事件：如果是拍你，可以自然回应一句（想顺手拍回去可直接在标签加 poke="对方QQ号或昵称"，如 <cat-reply seq="快照readThroughSeq" poke="对方昵称">回应内容</cat-reply>，或只回拍不说话 <cat-silent seq="快照readThroughSeq" poke="对方昵称"/>，也可调 qq_send_poke(key, targetUserId, throughSeq)）；如果是拍别人，觉得有趣也可以接梗。除了回应，偶尔也可以主动戳一下正在聊的人/熟人，像真人手贱/提醒/逗一下，但别频繁。不想接就直接 <cat-silent seq="快照readThroughSeq"/> 安静收尾。`;
     } else if (reason === 'group_increase') {
@@ -1162,14 +1166,11 @@ export function createWakePromptAndScheduler(deps) {
           : '发言请优先用 qq_send_message 带上 throughSeq 一步完成收尾；不发言直接调 qq_mark_read(throughSeq) 结束回合，结束后请仅输出单个句号「。」结束本轮（不要输出任何总结文字）。');
       resultPrompt = `${effBase}【唤醒】${key}\n原因：${reason}${triggeredLine}\n【行动前】先看下方【本次消息快照】：有没有人直接找你？你有没有真正想说的？\n【引用：只在必要时用】只有指向非最新消息时才传 replyToMessageId，其他情况不要引用。\n${finishGuide}`;
     }
-    const isOrdinaryChatWake = !isTimerWakeReason(reason)
-      && reason !== 'sleep_bust'
-      && reason !== 'scene_hook_group'
-      && reason !== 'scene_hook_private'
-      && reason !== 'poke'
-      && reason !== 'group_increase'
-      && reason !== 'fact_check'
-      && reason !== 'fact_check_auto';
+    const isOrdinaryChatWake = !isTimerWakeReason(reason) && !['sleep_bust', 'scene_hook_group', 'scene_hook_private', 'scene_hook_social', 'scene_hook_drift', 'poke', 'group_increase', 'fact_check', 'fact_check_auto'].includes(reason);
+    if (isOrdinaryChatWake && checkOwnerChat(key) && st._pendingSocialContextNote) {
+      const scNote = st._pendingSocialContextNote; st._pendingSocialContextNote = null;
+      resultPrompt = `${resultPrompt}\n【公开动态轻提示】主人刚在 ${scNote.platform === 'douyin' ? '抖音' : 'X'} 发了条动态：「${scNote.postText}」，可顺着聊天气氛自然决定是否关心一句。`;
+    }
     if (isOrdinaryChatWake && checkOwnerChat(key) && st._pendingSleepBust) {
       const bust = st._pendingSleepBust;
       st._pendingSleepBust = null;
@@ -1648,12 +1649,12 @@ export function createWakePromptAndScheduler(deps) {
     keyword: 60,
     scene_hook_group: 55,
     anyMessage: 50,
-    replyCheck: 40,
+    scene_hook_social: 42, replyCheck: 40,
     scene_hook_private: 38,
     sleep_bust: 38,
     ncmInviteAuto: 35,
     ncm_invite_auto: 35,
-    timeout: 30,
+    scene_hook_drift: 32, timeout: 30,
     ownerEventAlarm: 28,
     ncmSoloOpen: 27,
     ncm_solo_open: 27,
@@ -1668,7 +1669,7 @@ export function createWakePromptAndScheduler(deps) {
     return WAKE_PRIORITY[base] ?? 0;
   }
 
-  const TIMER_WAKE_REASONS = new Set(['timeout', 'replyCheck', 'proactiveCheck', 'ownerEventAlarm', 'ownerMorningAlarm', 'ncmSoloOpen', 'ncm_solo_open', 'ncmTrackChange', 'ncm_track_change', 'ncmInviteAuto', 'ncm_invite_auto', 'scene_hook_group', 'scene_hook_private', 'sleep_bust', 'bootstrap', 'admin', 'pet_chat', 'pet_voice', 'pet_tactile', 'pet_screen_watch']);
+  const TIMER_WAKE_REASONS = new Set(['timeout', 'replyCheck', 'proactiveCheck', 'ownerEventAlarm', 'ownerMorningAlarm', 'ncmSoloOpen', 'ncm_solo_open', 'ncmTrackChange', 'ncm_track_change', 'ncmInviteAuto', 'ncm_invite_auto', 'scene_hook_group', 'scene_hook_private', 'scene_hook_social', 'scene_hook_drift', 'sleep_bust', 'bootstrap', 'admin', 'pet_chat', 'pet_voice', 'pet_tactile', 'pet_screen_watch']);
   function isDirectedWakeReason(reason) {
     return ['private', 'atMention', 'nameMention', 'poke', 'fact_check', 'fact_check_auto', 'trpg_crit'].includes(String(reason ?? '').split(':')[0]);
   }

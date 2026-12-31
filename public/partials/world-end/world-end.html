@@ -33,7 +33,7 @@
     <div class="we-gate-right">
       <span class="we-concurrency-pill we-mono" id="weConcurrencyPill">0 LANES</span>
       <span class="we-gate-notice we-mono" id="weGateNotice">已断电 · 0 Token</span>
-      <button type="button" class="we-distill-btn we-mono" id="weDistillNowBtn" disabled><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>立即蒸馏</button>
+      <button type="button" class="we-distill-btn we-mono" id="weDistillNowBtn" disabled title="唯一日常总入口：一次性汇总今日 QQ/微信增量/抖音喜欢与收藏/X动态/手机与电脑具体 App 时长 + 近 3 天情绪，到期自动接力 3/7 天底色对比"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>立即全景蒸馏</button>
     </div>
   </div>
 
@@ -104,7 +104,7 @@
       </div>
     </div>
 
-    <!-- TAB 02: 主人蒸馏档案 (v2.0 统一认知总线) -->
+    <!-- TAB 02: 主人蒸馏档案 (v3.0 双轨互补 + 3/7天底色对比) -->
     <div class="we-subpane we-cols-profile" id="wePaneProfile" hidden>
       <div class="we-panel we-panel-scroll-host we-scroll-host">
         <div class="we-panel-scroll" data-we-scrollbar>
@@ -115,10 +115,18 @@
           <div id="weFingerprintBox" class="we-stack"></div>
 
           <div class="we-panel-head we-mt-12">
-            <span>智能作息与蒸馏策略</span>
-            <span class="we-mono we-muted">OWNER_PRIVATE</span>
+            <span>每日全景蒸馏与对比策略</span>
+            <span class="we-mono we-muted">1 主入口 · OWNER_PRIVATE</span>
           </div>
           <div class="we-form-stack">
+            <div class="we-meta-row">顶栏「立即全景蒸馏」与每晚作息谷底自动调度共用同一套整体引擎：一次性汇总今日 QQ、长期微信、抖音当日喜欢/收藏、X、手机/电脑具体 App 时长与近 3 天情绪，到期自动接力底色对比。</div>
+            <div class="we-inline-row" style="justify-content:space-between">
+              <span class="we-muted">自动底色对比周期</span>
+              <div class="we-seg-toggle" id="weDriftCycleSeg" role="group" aria-label="定时底色对比周期切换">
+                <button type="button" class="we-seg-btn is-active" data-we-drift-days="7">7 天 (默认)</button>
+                <button type="button" class="we-seg-btn" data-we-drift-days="3">3 天</button>
+              </div>
+            </div>
             <label class="we-switch-row">
               <span>
                 <strong>视角与盲区温和观察</strong>
@@ -128,14 +136,14 @@
             </label>
             <label class="we-switch-row">
               <span>
-                <strong>智能作息自动蒸馏 (semanticAux)</strong>
-                <small>按水位线增量消费双人因果切片，跨多生物日验证晋升，高频点击零抖动</small>
+                <strong>智能作息自动全景蒸馏 (semanticAux)</strong>
+                <small>每日睡眠谷底单次联合消化今日全源信息，到期自动对比底色（单次偏移绝不覆写底色）</small>
               </span>
               <input type="checkbox" id="weCfgAutoDistill" class="we-chk">
             </label>
             <div class="we-inline-row">
               <label for="weCfgDailyTime" class="we-muted">每日定时 (留空自动对齐睡眠谷底)</label>
-              <input type="time" id="weCfgDailyTime" class="we-input we-w-96 we-mono" title="填写如 04:00 固定每日触发；留空则自动跟随 circadian 真实睡眠谷底（含防 Windows 休眠补跑）">
+              <input type="time" id="weCfgDailyTime" class="we-input we-w-96 we-mono" title="填写如 04:00 固定每日触发；留空则自动跟随 circadian 真实睡眠谷底">
               <button type="button" class="we-btn-sm" id="weSaveCfgBtn">保存策略</button>
             </div>
             <div class="we-privacy-box">
@@ -143,40 +151,112 @@
               <p>发言与标点规则为输出最高宪法，本页仅沉淀「懂主人」的深层理解，100% 物理隔离群聊并单向同步至记忆画像。</p>
             </div>
           </div>
+
+          <details class="we-job-card we-mt-12" id="weAnchorRebuildDetails">
+            <summary class="we-panel-head" style="cursor:pointer;list-style:none">
+              <span>低频专区 · 性格底色重铸 (历史深潜向导)</span>
+              <span class="we-mono we-accent-violet">ANCHOR ▾</span>
+            </summary>
+            <div class="we-meta-row we-mt-6" id="weAnchorJobMeta">仅在首次导入多份历史微信/X Archive 或想重铸长久性格底色时点一次，平时无需操作。</div>
+            <div class="we-job-track"><div class="we-job-fill" id="weAnchorJobFill"></div></div>
+            <div class="we-inline-row">
+              <button type="button" class="we-btn-primary we-btn-sm" id="weAnchorStartBtn">启动底色重铸</button>
+              <button type="button" class="we-btn-sm" id="weAnchorColdStartBtn" title="无外部历史时基于 QQ 私聊冷启动">QQ 冷启动</button>
+              <button type="button" class="we-btn-sm" id="weAnchorPauseBtn" hidden>暂停</button>
+              <button type="button" class="we-btn-sm" id="weAnchorResumeBtn" hidden>断点续传</button>
+              <button type="button" class="we-btn-sm" data-jump-channel-tab="qq" data-jump-channel-sub="section-perception-wechat-moect">去接入微信流 ↗</button>
+            </div>
+          </details>
         </div>
       </div>
 
       <div class="we-panel">
         <div class="we-panel-head">
           <div class="we-panel-head-left">
-            <span>主人理解档案</span>
-            <div class="we-filter-pills" id="weProfileCatFilters">
-              <button type="button" class="we-pill-btn is-active" data-we-pcat="all">全部</button>
-              <button type="button" class="we-pill-btn" data-we-pcat="emotional_playbook">情绪安抚</button>
-              <button type="button" class="we-pill-btn" data-we-pcat="subtext_bid_decoder">潜台词试探</button>
-              <button type="button" class="we-pill-btn" data-we-pcat="dyadic_resonance">专属默契</button>
-              <button type="button" class="we-pill-btn" data-we-pcat="attachment_anchors_boundaries">安全感与雷区</button>
-              <button type="button" class="we-pill-btn" data-we-pcat="blindspot_mirror">视角盲区</button>
+            <div class="we-seg-toggle" id="weTrackTabs" role="tablist" aria-label="三轨档案视图切换">
+              <button type="button" class="we-seg-btn is-active" role="tab" aria-selected="true" data-we-track="anchor">一次性底色锚点 (Anchor)</button>
+              <button type="button" class="we-seg-btn" role="tab" aria-selected="false" data-we-track="rolling">长期动态 (待办 / 心情)</button>
+              <button type="button" class="we-seg-btn" role="tab" aria-selected="false" data-we-track="drift">底色对比体检 (3d / 7d)</button>
             </div>
           </div>
           <span class="we-mono we-accent-amber" id="weProfileSummaryMeta">0 条</span>
         </div>
 
-        <div class="we-state-bar" id="weProfileStateFilters">
-          <button type="button" class="we-pill-btn is-active" data-we-pstate="confirmed">已生效</button>
-          <button type="button" class="we-pill-btn" data-we-pstate="pending">待你确认</button>
-          <button type="button" class="we-pill-btn" data-we-pstate="hypothesis">观察假说池</button>
-          <button type="button" class="we-pill-btn" data-we-pstate="tombstones">墓碑防复学</button>
+        <!-- 轨道视图 A: 一次性底色锚点 + L2 情绪解码器 -->
+        <div class="we-track-pane" id="weTrackPaneAnchor">
+          <div class="we-state-bar" style="justify-content:space-between">
+            <div class="we-filter-pills" id="weProfileCatFilters">
+              <button type="button" class="we-pill-btn is-active" data-we-pcat="all">全部</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="emotional_playbook">情绪安抚</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="subtext_bid_decoder">潜台词试探</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="dyadic_resonance">性格与默契</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="attachment_anchors_boundaries">安全感与雷区</button>
+              <button type="button" class="we-pill-btn" data-we-pcat="blindspot_mirror">视角盲区</button>
+            </div>
+            <div class="we-state-bar" id="weProfileStateFilters">
+              <button type="button" class="we-pill-btn is-active" data-we-pstate="confirmed">已生效</button>
+              <button type="button" class="we-pill-btn" data-we-pstate="pending">待你确认</button>
+              <button type="button" class="we-pill-btn" data-we-pstate="hypothesis">观察假说池</button>
+              <button type="button" class="we-pill-btn" data-we-pstate="tombstones">墓碑防复学</button>
+            </div>
+          </div>
+
+          <div class="we-add-bar">
+            <input type="text" id="weProfileAddTitle" class="we-input" placeholder="简题，如：累极时先抱抱别讲理">
+            <input type="text" id="weProfileAddText" class="we-input we-flex-2" placeholder="具体理解与触发线索（按上方选中维度入库 owner_private）">
+            <button type="button" class="we-btn-primary we-btn-sm" id="weProfileAddBtn">+ 手动录入</button>
+          </div>
+
+          <div class="we-scroll-host">
+            <div class="we-scroll-list" data-we-scrollbar>
+              <div class="we-stack" id="weProfileList"></div>
+              <div class="we-panel-head we-mt-12">
+                <span>L2 情绪-文字微表情密码表（确认后编入 0-Token 私人雷达）</span>
+                <span class="we-mono we-accent-violet">EMOTION DECODER</span>
+              </div>
+              <div class="we-stack" id="weDecodersBox"></div>
+            </div>
+          </div>
         </div>
 
-        <div class="we-add-bar">
-          <input type="text" id="weProfileAddTitle" class="we-input" placeholder="简题，如：累极时先抱抱别讲理">
-          <input type="text" id="weProfileAddText" class="we-input we-flex-2" placeholder="具体理解与触发线索（按上方选中维度入库 owner_private）">
-          <button type="button" class="we-btn-primary we-btn-sm" id="weProfileAddBtn">+ 手动录入</button>
+        <!-- 轨道视图 B: 长期动态 (近期待办 + 心情日志) -->
+        <div class="we-track-pane" id="weTrackPaneRolling" hidden>
+          <div class="we-add-bar">
+            <input type="text" id="weTodoAddTitle" class="we-input we-flex-2" placeholder="手动记录近期待办或挂念的事（如：周五前交方案）">
+            <select id="weTodoAddPrio" class="we-select we-w-96" aria-label="优先级">
+              <option value="normal">普通</option>
+              <option value="high">高优</option>
+              <option value="low">低优</option>
+            </select>
+            <button type="button" class="we-btn-primary we-btn-sm" id="weTodoAddBtn">+ 加待办</button>
+          </div>
+          <div class="we-scroll-host">
+            <div class="we-scroll-list" data-we-scrollbar>
+              <div class="we-panel-head">
+                <span>近期待办与挂念事项</span>
+                <span class="we-mono we-accent-emerald">ROLLING TODOS</span>
+              </div>
+              <div class="we-stack" id="weTodosList"></div>
+
+              <div class="we-panel-head we-mt-12">
+                <span>近期心情与状态轨迹</span>
+                <span class="we-mono we-accent-violet">MOOD JOURNAL</span>
+              </div>
+              <div class="we-mood-svg-box" id="weMoodChartBox"></div>
+              <div class="we-stack" id="weMoodList"></div>
+            </div>
+          </div>
         </div>
 
-        <div class="we-scroll-host">
-          <div class="we-scroll-list" id="weProfileList" data-we-scrollbar></div>
+        <!-- 轨道视图 C: 3天/7天底色对比体检 -->
+        <div class="we-track-pane" id="weTrackPaneDrift" hidden>
+          <div class="we-panel-head">
+            <span>底色对比体检报告（由每日全景蒸馏按 3/7 天周期自动触发）</span>
+            <button type="button" class="we-btn-sm" id="weRunDriftNowBtn" title="不等周期立即手动执行一次对比体检">强制立即对比一次</button>
+          </div>
+          <div class="we-scroll-host">
+            <div class="we-scroll-list" id="weDriftReportsBox" data-we-scrollbar></div>
+          </div>
         </div>
       </div>
     </div>

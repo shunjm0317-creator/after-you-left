@@ -113,7 +113,7 @@
         <div class="row u-items-center u-gap-8 u-wrap">
           <strong>期望本子（私下记下的动向 · 默认保留 6h）</strong>
           <span class="pill b" id="acNotebookCountPill">0 条记账中</span>
-          <span class="pill" id="acDesktopWatchPill">桌面感知待机</span>
+          <span class="pill" id="acDesktopWatchPill">全局感知中枢待机 (免桌宠)</span>
         </div>
         <div class="row u-gap-6 u-wrap">
           <button type="button" class="small" id="acGotoExpectCfgBtn">去调查岗参数</button>
@@ -333,6 +333,36 @@
           <div class="setting-row-ctrl u-flex-1 u-minw-260">
             <input class="u-w-full" type="text" data-ac-bind-list="sceneExpectation.distractKeywords" placeholder="douyin, 抖音, bilibili, b站, 微博...">
           </div>
+        </div>
+      </div>
+
+      <div class="u-mt-12">
+        <div class="ac-section-title">
+          <strong>族 4 · 主动共鸣与漂移关怀（Scene Watch v2 钩子 11–13 · 免 Live2D 桌宠）</strong>
+          <div class="row u-gap-6 u-wrap">
+            <button type="button" class="small" data-jump-channel-tab="pc">电脑感知 ↗</button>
+            <button type="button" class="small" data-jump-channel-tab="mobile">苹果手机 ↗</button>
+            <button type="button" class="small" data-jump-channel-tab="x">X 动态 ↗</button>
+          </div>
+        </div>
+        <div class="meta u-mt-4" id="acEmotionalGuardMeta">8m 情绪氛围保护锁待命（QQ 触发关怀时自动静音桌宠 auto 吐槽防抢戏）· 微信他人私聊 C 级物理禁入抓包。</div>
+        <div class="pc-hook-grid u-mt-8">
+          <div class="pc-hook-card">
+            <div class="pc-hook-head"><strong>#11 公开动态甩图关心</strong><input type="checkbox" role="switch" id="acHook11Enabled"></div>
+            <div class="meta">A 级（X / 抖音本人公开动态 ≤3h）：独立渲染干净卡片图直发 QQ 坦荡关心，冷却 90m / 日限 3。</div>
+          </div>
+          <div class="pc-hook-card">
+            <div class="pc-hook-head"><strong>#12 多源行为交叉共鸣</strong><input type="checkbox" role="switch" id="acHook12Enabled" checked></div>
+            <div class="meta">B 级（过睡眠点 + 高频切窗/连肝 + 听歌/刷手机交叉）：生活视角轻柔关心，严禁报精确数字，日限 1。</div>
+          </div>
+          <div class="pc-hook-card">
+            <div class="pc-hook-head"><strong>#13 漂移与待办轻关怀</strong><input type="checkbox" role="switch" id="acHook13Enabled" checked></div>
+            <div class="meta">C 级转软直觉（3/7天底色偏移或临近待办）：严禁提微信或统计百分比，避开睡眠忙碌，日限 1。</div>
+          </div>
+        </div>
+        <div class="row u-gap-8 u-mt-8 u-items-center">
+          <button type="button" class="small primary" id="acSaveSocialHooksBtn">保存族 4 共鸣开关</button>
+          <span class="meta" id="acSocialHooksMsg" role="status"></span>
         </div>
       </div>
 

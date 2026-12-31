@@ -215,6 +215,8 @@ window.renderAppleEmptyState = renderAppleEmptyState;
 
 function getMcpFrontendTimeoutMs(relPath) {
   if (relPath.startsWith('api/system/update-apply')) return 305_000;
+  if (relPath.startsWith('api/world-end/distill') || relPath.startsWith('api/world-end/drift-compare') || relPath.startsWith('api/world-end/replay-migrate')) return 310_000;
+  if (relPath.startsWith('api/world-end/pick-local-path')) return 125_000;
   if (relPath.includes('codex-generate-image')) return 125_000;
   if (relPath === 'api/status') return 6_500;
   return 34_000;

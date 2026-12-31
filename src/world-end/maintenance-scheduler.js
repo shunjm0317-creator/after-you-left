@@ -125,6 +125,9 @@ export function createCircadianMaintenanceScheduler({
   getLastRunKey = () => '',
   setLastRunKey = () => {},
   onRunWorldEndDistill = async () => {},
+  onRunWorldEndRolling = null,
+  shouldRunDriftCompare = null,
+  onRunDriftCompare = null,
   onRunMemorySleep = async () => {},
   now = () => Date.now(),
   log = () => {},
@@ -139,10 +142,10 @@ export function createCircadianMaintenanceScheduler({
     const lastOwnerMs = Number(getLastOwnerMsgAtMs?.()) || Number(circ?.lastOwnerMsgAtMs) || 0;
     const dailyTimeHHMM = normalizeDailyTimeHHMM(weCfg.dailyDistillTime || '');
 
-    const results = { worldEnd: null, memorySleep: null };
+    const results = { worldEnd: null, worldEndRolling: null, worldEndDrift: null, memorySleep: null };
     busy = true;
     try {
-      // 1) 世界的尽头自动蒸馏（受总开关与 autoDistill 门控）
+      // 1) 世界的尽头每日全景联合蒸馏（单次统一入口，内部已合一 QQ/外部流/抖音当日/App时长/待办/心情，并在到期时自动接力 3/7天对比）
       if (weCfg.enabled === true && weCfg.autoDistill === true) {
         const lastWe = getLastRunKey('world_end_maint');
         const decWe = evaluateMaintenanceDecision({
@@ -154,8 +157,27 @@ export function createCircadianMaintenanceScheduler({
         });
         if (decWe.shouldRun) {
           setLastRunKey('world_end_maint', decWe.runKey, nowMs);
-          log?.(`[world-end-sched] 触发智能自动蒸馏 (${decWe.reason}, key=${decWe.runKey})`);
+          log?.(`[world-end-sched] 触发智能每日全景蒸馏 (${decWe.reason}, key=${decWe.runKey})`);
           results.worldEnd = await onRunWorldEndDistill({ trigger: 'auto', reason: decWe.reason });
+          if (typeof onRunWorldEndRolling === 'function' && results.worldEnd?.mode !== 'panorama') {
+            try {
+              results.worldEndRolling = await onRunWorldEndRolling({ trigger: 'auto', reason: decWe.reason });
+            } catch (rErr) {
+              log?.(`[world-end-sched] 长期增量待办/心情运行异常: ${rErr?.message ?? rErr}`);
+            }
+          }
+          if (typeof shouldRunDriftCompare === 'function' && typeof onRunDriftCompare === 'function' && !results.worldEnd?.driftReport) {
+            const driftInterval = Number(weCfg.driftCompareIntervalDays) === 3 ? 3 : 7;
+            const driftDue = shouldRunDriftCompare({ intervalDays: driftInterval, nowMs });
+            if (driftDue?.shouldRun) {
+              try {
+                log?.(`[world-end-sched] 触发 ${driftInterval} 天定时底色对比 (${driftDue.reason})`);
+                results.worldEndDrift = await onRunDriftCompare({ intervalDays: driftInterval, trigger: 'auto' });
+              } catch (dErr) {
+                log?.(`[world-end-sched] 定时底色对比异常: ${dErr?.message ?? dErr}`);
+              }
+            }
+          }
         }
       }
 

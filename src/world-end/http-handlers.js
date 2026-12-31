@@ -13,6 +13,7 @@
  * - POST   /api/world-end/replay-migrate
  */
 import { normalizeWorldEndConfig } from './engine.js';
+import { pickLocalPath } from './local-path-picker.js';
 
 export function createWorldEndHttpHandler(ctx, { ensureConfigStore } = {}) {
   return async function handleWorldEndRoutes(req, _res, url, { readBody, sendJson }) {
@@ -67,8 +68,169 @@ export function createWorldEndHttpHandler(ctx, { ensureConfigStore } = {}) {
         mgr.saveNow();
       }
       mgr.syncAutoDistillTimer();
-      log(`控制台：已更新「世界的尽头」配置 (enabled=${nextCfg.enabled}, blindspot=${nextCfg.blindspotObserve}, auto=${nextCfg.autoDistill}, dailyTime=${nextCfg.dailyDistillTime || '自动睡眠谷底'})`);
+      log(`控制台：已更新「世界的尽头」配置 (enabled=${nextCfg.enabled}, blindspot=${nextCfg.blindspotObserve}, auto=${nextCfg.autoDistill}, dailyTime=${nextCfg.dailyDistillTime || '自动睡眠谷底'}, driftDays=${nextCfg.driftCompareIntervalDays})`);
       sendJson({ ok: true, config: nextCfg });
+      return true;
+    }
+
+    // ==================== 本机原生文件/文件夹选择对话框 ====================
+    if (req.method === 'POST' && p === '/api/world-end/pick-local-path') {
+      const body = await readBody();
+      const res = await pickLocalPath({
+        mode: body?.mode === 'file' ? 'file' : 'folder',
+        filter: String(body?.filter || 'moect'),
+        title: String(body?.title || ''),
+        initialPath: String(body?.initialPath || ''),
+      });
+      sendJson(res, res.ok ? 200 : (res.busy ? 409 : 400));
+      return true;
+    }
+
+    // ==================== v3.0 外部数据源 CRUD & 同步 ====================
+    const srcSyncMatch = p.match(/^\/api\/world-end\/sources\/([^/]+)\/sync$/);
+    if (srcSyncMatch && req.method === 'POST') {
+      const sid = decodeURIComponent(srcSyncMatch[1]);
+      const body = await readBody();
+      const res = await mgr.sources.sync(sid, { inlineMessages: body?.messages || null });
+      sendJson(res, res.ok ? 200 : 400);
+      return true;
+    }
+
+    const srcMatch = p.match(/^\/api\/world-end\/sources(?:\/([^/]+))?$/);
+    if (srcMatch) {
+      const sid = srcMatch[1] ? decodeURIComponent(srcMatch[1]) : '';
+      if (req.method === 'GET' && !sid) {
+        const provider = url.searchParams?.get('provider') || '';
+        sendJson({ ok: true, sources: mgr.sources.list({ provider }) });
+        return true;
+      }
+      if (req.method === 'POST' && !sid) {
+        const body = await readBody();
+        const res = mgr.sources.create({
+          provider: body?.provider,
+          distillRole: body?.distillRole,
+          label: body?.label,
+          relationContext: body?.relationContext,
+          enabled: body?.enabled,
+          config: body?.config,
+        });
+        sendJson(res, res.ok ? 200 : 400);
+        return true;
+      }
+      if (req.method === 'PATCH' && sid) {
+        const body = await readBody();
+        const res = mgr.sources.update(sid, body || {});
+        sendJson(res, res.ok ? 200 : 404);
+        return true;
+      }
+      if (req.method === 'DELETE' && sid) {
+        const res = mgr.sources.remove(sid);
+        sendJson(res, res.ok ? 200 : 404);
+        return true;
+      }
+    }
+
+    // ==================== v3.0 一次性底色深潜控制 ====================
+    if (req.method === 'GET' && p === '/api/world-end/anchor-distill/status') {
+      sendJson({ ok: true, job: mgr.anchor.getStatus() });
+      return true;
+    }
+    if (req.method === 'POST' && p === '/api/world-end/anchor-distill/start') {
+      const body = await readBody();
+      const res = await mgr.anchor.start({
+        sourceIds: Array.isArray(body?.sourceIds) ? body.sourceIds : null,
+        useQqColdStart: body?.useQqColdStart === true,
+        resetConsumed: body?.resetConsumed === true,
+        sync: body?.sync === true,
+      });
+      sendJson(res, res.ok ? 200 : 400);
+      return true;
+    }
+    if (req.method === 'POST' && p === '/api/world-end/anchor-distill/pause') {
+      const res = mgr.anchor.pause();
+      sendJson(res, res.ok ? 200 : 400);
+      return true;
+    }
+    if (req.method === 'POST' && p === '/api/world-end/anchor-distill/resume') {
+      const body = await readBody();
+      const res = await mgr.anchor.resume({ jobId: body?.jobId || '', sync: body?.sync === true });
+      sendJson(res, res.ok ? 200 : 400);
+      return true;
+    }
+
+    // ==================== v3.0 L2 情绪微表情解码规则 ====================
+    const decMatch = p.match(/^\/api\/world-end\/decoders(?:\/([^/]+))?$/);
+    if (decMatch) {
+      const did = decMatch[1] ? decodeURIComponent(decMatch[1]) : '';
+      if (req.method === 'GET' && !did) {
+        const state = url.searchParams?.get('state') || '';
+        sendJson({ ok: true, decoders: mgr.anchor.listDecoders({ state }) });
+        return true;
+      }
+      if (req.method === 'PATCH' && did) {
+        const body = await readBody();
+        const res = mgr.anchor.updateDecoder(did, body || {});
+        sendJson(res, res.ok ? 200 : 404);
+        return true;
+      }
+      if (req.method === 'DELETE' && did) {
+        const res = mgr.anchor.deleteDecoder(did);
+        sendJson(res, res.ok ? 200 : 404);
+        return true;
+      }
+    }
+
+    // ==================== v3.0 长期增量 · 近期待办 ====================
+    const todoMatch = p.match(/^\/api\/world-end\/todos(?:\/([^/]+))?$/);
+    if (todoMatch) {
+      const tid = todoMatch[1] ? decodeURIComponent(todoMatch[1]) : '';
+      if (req.method === 'GET' && !tid) {
+        const status = url.searchParams?.get('status') || '';
+        sendJson({ ok: true, todos: mgr.rolling.listTodos({ status }) });
+        return true;
+      }
+      if (req.method === 'POST' && !tid) {
+        const body = await readBody();
+        const res = mgr.rolling.addTodo(body || {});
+        sendJson(res, res.ok ? 200 : 400);
+        return true;
+      }
+      if (req.method === 'PATCH' && tid) {
+        const body = await readBody();
+        const res = mgr.rolling.updateTodo(tid, body || {});
+        sendJson(res, res.ok ? 200 : 404);
+        return true;
+      }
+      if (req.method === 'DELETE' && tid) {
+        const res = mgr.rolling.deleteTodo(tid);
+        sendJson(res, res.ok ? 200 : 404);
+        return true;
+      }
+    }
+
+    // ==================== v3.0 心情日志 & 定时底色对比 ====================
+    if (req.method === 'GET' && p === '/api/world-end/mood-journal') {
+      const limit = Number(url.searchParams?.get('limit') || 30);
+      sendJson({ ok: true, entries: mgr.rolling.listMoodJournal({ limit }) });
+      return true;
+    }
+    if (req.method === 'POST' && p === '/api/world-end/rolling/run') {
+      const res = await mgr.rolling.run({});
+      sendJson(res, res.ok ? 200 : 400);
+      return true;
+    }
+    if (req.method === 'GET' && p === '/api/world-end/drift-reports') {
+      const limit = Number(url.searchParams?.get('limit') || 15);
+      sendJson({ ok: true, reports: mgr.drift.listReports({ limit }) });
+      return true;
+    }
+    if (req.method === 'POST' && p === '/api/world-end/drift-compare/run') {
+      const body = await readBody();
+      const res = await mgr.drift.runCompare({
+        intervalDays: body?.intervalDays,
+        trigger: 'manual',
+      });
+      sendJson(res, res.ok ? 200 : 400);
       return true;
     }
 
@@ -76,7 +238,9 @@ export function createWorldEndHttpHandler(ctx, { ensureConfigStore } = {}) {
       const body = await readBody();
       const trigger = String(body?.trigger || 'manual').trim() || 'manual';
       const forceBatch = body?.forceBatch === true;
-      const result = await mgr.runDistillation({ trigger, forceBatch });
+      const includeDriftIfDue = body?.includeDriftIfDue !== false;
+      const forceDrift = body?.forceDrift === true;
+      const result = await mgr.runDistillation({ trigger, forceBatch, includeDriftIfDue, forceDrift });
       sendJson(result, result.ok ? 200 : 400);
       return true;
     }

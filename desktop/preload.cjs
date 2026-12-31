@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('hagemiDesktop', {
   setHidden: value => ipcRenderer.send('hagemi:hidden', !!value),
   setLabels: labels => ipcRenderer.send('hagemi:labels', labels && typeof labels === 'object' ? labels : {}),
   quit: () => ipcRenderer.send('hagemi:quit'),
+  stopWinWatch: () => ipcRenderer.send('hagemi:stop-win-watch'),
   capture: opts => ipcRenderer.invoke('hagemi:capture', opts && typeof opts === 'object' ? opts : {}),
   shortcut: () => ipcRenderer.invoke('hagemi:shortcut'),
   onCursor: callback => ipcRenderer.on('hagemi:cursor', (_event, point) => callback(point)),
