@@ -198,8 +198,8 @@ function isNoise(value, rule) {
   if (/^[a-z0-9._-]+$/.test(value)) return true;
   // camelCase / PascalCase 代码标识符（不含数字的纯字母长标识符，或以 V1/V2 结尾的函数名）
   if (/^[A-Za-z_]+(?:V[12])?$/.test(value)) return true;
-  // 纯时间戳/常见端口/示例占位号
-  if (rule.name?.includes('QQ 号') && /^(?:1000000\d{2}|123456789\d?|987654321\d?|10{8,9}|2147483647|1000000000|3600000000)$/.test(value)) return true;
+  // 纯时间戳/常见端口/示例占位号，以及作者公开的官方交流群号（1134888850）
+  if (rule.name?.includes('QQ 号') && /^(?:1000000\d{2}|123456789\d?|987654321\d?|10{8,9}|2147483647|1000000000|3600000000|1134888850)$/.test(value)) return true;
   if (/^[A-Za-z0-9]+$/.test(value) && !(/[a-z]/.test(value) && /[A-Z]/.test(value) && /[0-9]/.test(value))) return true;
   return false;
 }

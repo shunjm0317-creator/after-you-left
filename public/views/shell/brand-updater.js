@@ -290,6 +290,47 @@
     });
     window.addEventListener('resize', positionPopover);
 
+    // One-click copy for community chips (topbar, update card, page footer)
+    async function copyCommunityText(btn) {
+      const text = String(btn.getAttribute('data-copy-text') || '').trim();
+      const label = String(btn.getAttribute('data-copy-label') || '内容').trim();
+      if (!text) return;
+      let copied = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        }
+      } catch {}
+      if (!copied) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          ta.remove();
+        } catch {}
+      }
+      if (copied) {
+        btn.classList.add('is-copied');
+        clearTimeout(btn._copyResetTimer);
+        btn._copyResetTimer = setTimeout(() => btn.classList.remove('is-copied'), 1200);
+        if (typeof globalScope.showConsoleToast === 'function') {
+          globalScope.showConsoleToast(`已复制${label}：${text}`);
+        }
+      }
+    }
+    document.addEventListener('click', (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('[data-copy-text]') : null;
+      if (!btn) return;
+      ev.preventDefault();
+      void copyCommunityText(btn);
+    });
+
     // Boot: load local version immediately, then run silent upstream check
     void loadLocalVersion();
     setTimeout(() => {

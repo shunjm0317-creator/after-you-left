@@ -170,13 +170,13 @@
     box-shadow: none;
   }
 
-  button:not(.nav-item):not(.ts-kpi-card):not(.ts-ring-card):not(.ts-workload-card):not(.v2-preset-card):not(.ms-model-card):not(.v2-main-tab):not(.ln-cmdk-item):not(.icon-button):not(.ln-sidebar-toggle-btn):not(.ts-activity-filter):not(.ts-ov-viewall-btn):not(.ln-select-trigger):not(.ln-select-opt):not(.ln-rail-edge-tab) {
+  button:not(.nav-item):not(.ts-kpi-card):not(.ts-ring-card):not(.ts-workload-card):not(.v2-preset-card):not(.ms-model-card):not(.v2-main-tab):not(.ln-cmdk-item):not(.icon-button):not(.ln-sidebar-toggle-btn):not(.ts-activity-filter):not(.ts-ov-viewall-btn):not(.ln-select-trigger):not(.ln-select-opt):not(.ln-rail-edge-tab):not(.ln-comm-link) {
     background: var(--ln-bg-control);
     border-color: var(--ln-border-default);
     color: var(--ln-text-primary);
     box-shadow: var(--ln-rim-top);
   }
-  button:not(.nav-item):not(.ts-kpi-card):not(.ts-ring-card):not(.ts-workload-card):not(.v2-preset-card):not(.ms-model-card):not(.v2-main-tab):not(.ln-cmdk-item):not(.icon-button):not(.ln-sidebar-toggle-btn):not(.ts-activity-filter):not(.ts-ov-viewall-btn):not(.ln-select-trigger):not(.ln-select-opt):not(.ln-rail-edge-tab):hover:not(:disabled) {
+  button:not(.nav-item):not(.ts-kpi-card):not(.ts-ring-card):not(.ts-workload-card):not(.v2-preset-card):not(.ms-model-card):not(.v2-main-tab):not(.ln-cmdk-item):not(.icon-button):not(.ln-sidebar-toggle-btn):not(.ts-activity-filter):not(.ts-ov-viewall-btn):not(.ln-select-trigger):not(.ln-select-opt):not(.ln-rail-edge-tab):not(.ln-comm-link):hover:not(:disabled) {
     background: var(--ln-bg-elevated);
     border-color: var(--ln-border-strong);
   }
@@ -1474,6 +1474,112 @@
     background: #1C202B;
     color: #F2F4F8;
     border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  /* Borderless typography-first community signature links (zero box, zero fill, pure hairline polish) */
+  button.ln-comm-link,
+  button.ln-comm-link:hover,
+  button.ln-comm-link:active,
+  button.ln-comm-link:focus-visible {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    height: auto;
+    min-height: 0;
+    padding: 3px 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-weight: 460;
+    line-height: 1.25;
+  }
+  button.ln-comm-link {
+    color: var(--ln-text-secondary);
+    font-size: 12px;
+    letter-spacing: -0.005em;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 180ms ease, opacity 180ms ease;
+  }
+  button.ln-comm-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, currentColor 22%, currentColor 78%, transparent 100%);
+    opacity: 0;
+    transform: scaleX(0.35);
+    transform-origin: center;
+    transition: opacity 180ms ease, transform 220ms var(--ln-ease-fluid);
+    pointer-events: none;
+  }
+  button.ln-comm-link:hover {
+    color: var(--ln-text-primary);
+  }
+  button.ln-comm-link:hover::after {
+    opacity: 0.42;
+    transform: scaleX(1);
+  }
+  button.ln-comm-link:focus-visible {
+    outline: none;
+    color: var(--ln-text-primary);
+  }
+  button.ln-comm-link:focus-visible::after {
+    opacity: 0.65;
+    transform: scaleX(1);
+  }
+  button.ln-comm-link.is-copied,
+  button.ln-comm-link.is-copied .ln-comm-val,
+  button.ln-comm-link.is-copied .ln-comm-mono,
+  button.ln-comm-link.is-copied .ln-comm-prefix,
+  button.ln-comm-link.is-copied .ln-comm-ico {
+    color: var(--tone-green-fg);
+  }
+  button.ln-comm-link .ln-comm-ico {
+    width: 13.5px;
+    height: 13.5px;
+    flex-shrink: 0;
+    color: var(--ln-text-muted);
+    transition: color 180ms ease;
+  }
+  button.ln-comm-link:hover .ln-comm-ico {
+    color: var(--ln-text-primary);
+  }
+  button.ln-comm-link .ln-comm-prefix {
+    font-size: 11px;
+    color: var(--ln-text-muted);
+    font-weight: 450;
+    transition: color 180ms ease;
+  }
+  button.ln-comm-link:hover .ln-comm-prefix {
+    color: var(--ln-text-secondary);
+  }
+  button.ln-comm-link .ln-comm-val {
+    color: inherit;
+    font-weight: 500;
+  }
+  button.ln-comm-link .ln-comm-mono {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+    letter-spacing: 0.015em;
+  }
+  button.ln-comm-link.ln-upd-comm-link {
+    font-size: 11.5px;
+    gap: 5px;
+  }
+  button.ln-comm-link.ln-footer-link {
+    font-size: 12px;
+    gap: 6px;
   }
 
   @media (prefers-reduced-motion: reduce) {
