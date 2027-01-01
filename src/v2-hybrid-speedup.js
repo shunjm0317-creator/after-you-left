@@ -1010,6 +1010,7 @@ export function resolveTurnReadOnlyPolicy({
   if (sniff.needsMusic) allowedCategories.push('music');
   if (sniff.needsReminder) allowedCategories.push('reminder');
   if (sniff.needsBili) allowedCategories.push('bili');
+  if (sniff.needsXRead) allowedCategories.push('xRead');
   if (sniff.needsPoke) allowedCategories.push('poke');
   if (sniff.needsStickerOp) allowedCategories.push('stickerOp');
   if (sniff.needsReactionOrRecall) allowedCategories.push('reactionOrRecall');
@@ -1250,6 +1251,22 @@ export function executeHostLookup({
 }
 
 const BILI_INTENT_RE = /bilibili\.com|b23\.tv|bili2233\.cn|\bBV[0-9A-Za-z]{10}\b|\bav\d{4,}\b|B站|哔哩哔哩|看片|刷视频|UP主|弹幕/i;
+const X_LINK_INTENT_RE = /https?:\/\/(?:www\.|mobile\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com)\/[A-Za-z0-9_]{1,32}\/status\/\d{6,24}/i;
+const X_WATCH_INTENT_RE = /(?:每天帮我看|帮我关注|帮我盯|加入关注|取消关注|别关注|看看关注清单|关注清单).*(?:推文|推特|x上|博主|话题)?|(?:关注|盯梢)(?:一下)?\s*[@#][A-Za-z0-9_\u4e00-\u9fa5]{2,}/i;
+
+export function buildXPromptHints({ contextQuery = '', key = '', token = '', isOwnerPrivate = false, isCliBound = false } = {}) {
+  const q = String(contextQuery || '');
+  let out = '';
+  if (X_LINK_INTENT_RE.test(q)) {
+    out += isCliBound
+      ? '【看 X 推文】消息里带有 X/Twitter 推文链接时，先调用 `qq_read_x_tweet(url)` 读取正文、引用和配图；若返回 `localImages`，直接调 `read_file` 看懂图片后再自然聊，切勿直接说打不开链接。\n\n'
+      : `【看 X 推文】消息里带有 X/Twitter 推文链接时，先调用 \`qq_read_x_tweet(url, key="${key}", token="${token}")\` 读取正文、引用和配图；若返回 \`localImages\`，直接调 \`read_file\` 看懂图片后再自然聊，切勿直接说打不开链接。\n\n`;
+  }
+  if (isOwnerPrivate && X_WATCH_INTENT_RE.test(q)) {
+    out += '【X 关注清单】主人明确要求增删或查看留意的 X 博主/话题时，调用 `qq_x_watchlist_manage(action="add|remove|set_priority|list", kind="user|topic", target="...", priority="normal|focus")`（后台自动巡检，切勿主动打卡）。\n\n';
+  }
+  return out;
+}
 const IMAGE_GEN_INTENT_RE = /(?<![动插漫])画(?:一?[张幅个下点]|图|画(?!面|风|质)|你|自己|本人|自画像|头像|猫猫|小猫|猫咪|哈基米|基米|立绘|壁纸|表情)|(?:把|给)(?:你自己|自己|你|本人|猫猫|哈基米|基米)画|给我画(?:一?[张幅个下点]|图|画|你|自己|头像|自拍|照片|猫|哈基米)|生(?:图|成一?[张幅个]?(?:图|图片|画)|一?[张幅个](?:图|画))|(?:来|发|拍|整|搞|出)一?[张幅个](?:图|画|照|照片|自拍|写真|立绘|合照)|拍照|照张相|拍一张|给我拍|改图|二创|重绘|换装|自拍|自画像|看看你|发张照|发个照|拍张照|拍个照|穿搭|照片|写真|香蕉|banana|\bnai\b|novelai|codex|generate_image|(?:想|要|给(?:我|老公)|让(?:我|老公))看(?!(?:看|一下)?(?:电影|剧|番|动漫|视频|直播|B站|哔哩|小说|新闻|球赛|比赛|书|帖子|评论|日志|代码|报错|文件|网页|链接))(?:看|一下)?/i;
 export const COMPOSE_MUSIC_INTENT_RE = /(?:编曲|作曲|写(?:一)?首(?:曲|歌|BGM|旋律|钢琴|音乐)|编(?:一)?首|弹(?:一)?首|作(?:一)?首(?:曲|歌)|配乐|伴奏|八音盒|和弦|\bmidi\b|\blofi\b|hakimi_score|fluidsynth)/i;
 const MUSIC_INTENT_RE = /点歌|推歌|推荐.*歌|分享.*歌|发首?歌|播首?歌|听听?这?首歌|听歌|唱歌|来首歌|放首歌|搜歌|查歌|歌词|music\.163\.com|y\.qq\.com|163cn\.tv|\[音乐分享|网易云|QQ音乐|一起听|编曲|作曲|写(?:一)?首(?:曲|歌|BGM|旋律|钢琴|音乐)|编(?:一)?首|弹(?:一)?首|配乐|\bmidi\b/i;
@@ -1301,6 +1318,7 @@ export function sniffWakePromptIntents({
   const corpus = parts.join('\n');
 
   const needsBili = /^bili/i.test(reason) || BILI_INTENT_RE.test(corpus);
+  const needsXRead = X_LINK_INTENT_RE.test(corpus);
   const needsImageGen = isBootstrap || IMAGE_GEN_INTENT_RE.test(corpus) || hasDynamicRoleDrawIntent(corpus, selfNames);
   const needsCompose = COMPOSE_MUSIC_INTENT_RE.test(corpus);
   const needsMusic = /^ncm/i.test(reason) || needsCompose || MUSIC_INTENT_RE.test(corpus);
@@ -1317,6 +1335,7 @@ export function sniffWakePromptIntents({
     return {
       lazyActive: false,
       needsBili: true,
+      needsXRead: true,
       needsImageGen: true,
       needsMusic: true,
       needsCompose: true,
@@ -1347,6 +1366,7 @@ export function sniffWakePromptIntents({
   return {
     lazyActive: true,
     needsBili,
+    needsXRead,
     needsImageGen,
     needsMusic,
     needsCompose,

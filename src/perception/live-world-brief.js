@@ -113,6 +113,7 @@ export function classifyBriefTweetMood(tweet = {}, matchEmotionDecoders = null) 
 export function buildLiveWorldBrief({
   perceptionHub = null,
   xConnector = null,
+  xWatchAndReader = null,
   douyinConnector = null,
   ncmTogether = null,
   worldEndManager = null,
@@ -210,6 +211,14 @@ export function buildLiveWorldBrief({
   if (liveParts.length > 0) {
     lines.push(`- 当下生活状态（B级同处一室氛围）：${liveParts.join('；')}`);
   }
+  try {
+    const digest = typeof xWatchAndReader?.getRecentDigest === 'function' ? xWatchAndReader.getRecentDigest(2) : [];
+    const freshDigest = (Array.isArray(digest) ? digest : []).filter((d) => d && d.text && (nowMs - (Number(d.tsMs || d.seenAtMs) || 0)) <= 12 * 3_600_000);
+    if (freshDigest.length > 0 && mode === 'ambient') {
+      const snippet = freshDigest.map((d) => `${d.author ? `@${d.author}` : ''}${String(d.text).slice(0, 36)}`).join(' / ');
+      lines.push(`- 最近顺眼刷到的 X 见闻（仅主人主动问起时自然接话，切勿无故强行提起）：${snippet}`);
+    }
+  } catch {}
 
   if (!lines.length) {
     return {

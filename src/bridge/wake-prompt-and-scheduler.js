@@ -31,7 +31,7 @@ import {
   isGroupSessionKey,
   isPrivateSessionKey,
 } from '../platform-key.js';
-import { resolveTurnComposerOwnerContext, resolveTurnReadOnlyPolicy, sniffWakePromptIntents } from '../v2-hybrid-speedup.js';
+import { buildXPromptHints, resolveTurnComposerOwnerContext, resolveTurnReadOnlyPolicy, sniffWakePromptIntents } from '../v2-hybrid-speedup.js';
 import { buildSubjectivePreWashPrompt, formatSubjectiveHandoffCard, serializeHandoffPayload } from '../memory-v3/handoff-card.js';
 import { loadCustomPatchesConfig, readBananaPromptStatus } from '../custom-patches.js';
 import { pickBackfillableImages } from '../async-vision-backfill.js';
@@ -802,6 +802,7 @@ export function createWakePromptAndScheduler(deps) {
         ? '【看 B 站视频】当消息里出现 BV 号、av 号、`bilibili.com` / `b23.tv` / `bili2233.cn` 短链或哔哩哔哩小程序卡片时，先调用 `bili_read_video(target)` 读取标题、UP主、字幕/3×3 九宫格画面与热评看懂视频后再聊，切勿直接说打不开视频。\n\n'
         : `【看 B 站视频】当消息里出现 BV 号、av 号、\`bilibili.com\` / \`b23.tv\` / \`bili2233.cn\` 短链或哔哩哔哩小程序卡片时，先调用 \`bili_read_video(target, token="${st.agentToken}")\` 读取标题、UP主、字幕/3×3 九宫格画面与热评看懂视频后再聊，切勿直接说打不开视频。\n\n`)
       : '';
+    const xPromptLine = buildXPromptHints({ contextQuery, key, token: st.agentToken, isOwnerPrivate: checkOwnerChat(key), isCliBound: isCliProcessIdentityBound() });
     const lazyToolHintLine = (bananaLine || '') + (intentSniff.compactLazyHint || '');
     const preSleepEnabled = cfg.socialV2?.wake?.preSleepWaitEnabled === true && !isPrivateSessionKey(key);
     const preSleepMs = Math.max(0, Number(cfg.socialV2?.wake?.preSleepWaitMs) || 300000);
@@ -887,6 +888,7 @@ export function createWakePromptAndScheduler(deps) {
     const isSceneHookWake = reason === 'sleep_bust' || reason === 'scene_hook_private' || reason === 'scene_hook_social' || reason === 'scene_hook_drift';
     const notebookLine = isOwnerPrivTurn ? (autonomyV3?.buildNotebookContextLine?.() || '') : '';
     const liveWorldLine = isOwnerPrivTurn ? (autonomyV3?.buildLiveWorldBriefLine?.({ mode: isSceneHookWake ? 'hook' : 'ambient' }) || '') : '';
+    const selfMoodLine = (reason !== 'proactiveCheck' && autonomyV3?.buildMoodPromptHint) ? ((t) => (t ? `【此刻心境】${t}\n\n` : ''))(autonomyV3.buildMoodPromptHint(isOwnerPrivTurn ? 'owner_private' : 'group')) : '';
     const worldEndLine = (weDual && (weDual.slowCoreChanged || !useDiet)) ? weDual.slowCoreText : '';
     if (weDual && dietMeta && typeof dietMeta === 'object') {
       dietMeta.worldEndCoreVersion = weDual.slowCoreVersion;
@@ -985,7 +987,7 @@ export function createWakePromptAndScheduler(deps) {
       : '';
     // 将固定不变的静态角色设定与行为契约严格置顶、易变秒级时间与未读状态后置，最大化免 CLI 云端 Prefix Cache 命中率
     const staticPrefixBlock = roleLine + identityLine + initialPromptLine + sendStyleLine + zoneAMemLine + antiAiLine + chineseThinkingLine + proactiveLine + preSleepLine;
-    const dynamicTurnBlock = effectiveTokenLine + effAffectionGuideLine + ownerProactiveGuideLine + effSharedMemLine + memoryLine + effGroupStyleLine + effCrossGroupLine + effScheduleLine + effCompanionLine + effWakeLine + imageGenLine + refImageLine + ttsLine + reminderLine + musicLine + biliLine + composerLine + effLazyToolHintLine + effRememberHintLine + loreLine + effSqliteMemLine + episodeLine + stickerLine + kaomojiLine + carryoverLine + collectStickerHintLine + effReplyLine + participationLine + statusLine + timeSenseLine;
+    const dynamicTurnBlock = effectiveTokenLine + effAffectionGuideLine + ownerProactiveGuideLine + effSharedMemLine + memoryLine + effGroupStyleLine + effCrossGroupLine + effScheduleLine + effCompanionLine + effWakeLine + imageGenLine + refImageLine + ttsLine + reminderLine + musicLine + biliLine + xPromptLine + composerLine + effLazyToolHintLine + effRememberHintLine + loreLine + effSqliteMemLine + episodeLine + stickerLine + kaomojiLine + carryoverLine + collectStickerHintLine + effReplyLine + participationLine + selfMoodLine + statusLine + timeSenseLine;
     const base = staticPrefixBlock + dynamicTurnBlock;
     const effBase = useDiet ? (roleLine + initialPromptLine + sendStyleLine + zoneAMemLine + effPreSleepLine + dynamicTurnBlock) : base;
     const triggeredSeq = wakeReasonSeq(reason);

@@ -506,10 +506,229 @@ export function createXChromeCdpController({
     });
   }
 
+  async function runReadOnlyXScript(targetUrl, extractExpr, { timeoutMs = 28_000 } = {}) {
+    if (!isAllowedXUrl(targetUrl)) {
+      return { ok: false, reason: 'disallowed_url', error: '仅允许读取 x.com / twitter.com 官方域名' };
+    }
+    return withLock(async () => {
+      let spawnedPid = 0;
+      let tempTabId = '';
+      let client = null;
+      try {
+        const existing = await probeCdpVersion(800);
+        if (!existing) {
+          if (!hasSavedProfile()) {
+            return {
+              ok: false,
+              loginRequired: true,
+              reason: 'x_cdp_not_logged_in',
+              error: '尚未登录专属 Chrome，请先点击「打开 Chrome 登录 X」完成登录',
+            };
+          }
+          const launched = await launchChrome({ headless: true, startUrl: 'about:blank' });
+          spawnedPid = launched.pid;
+        }
+        const tab = await openTempTab('about:blank');
+        if (!tab?.webSocketDebuggerUrl) {
+          return { ok: false, reason: 'cdp_open_tab_failed', error: '无法在 Chrome CDP 中创建临时标签页' };
+        }
+        tempTabId = tab.id;
+        client = new SimpleCdpClient(tab.webSocketDebuggerUrl);
+        await client.connect(8000);
+        await client.send('Page.enable', {}, 5000);
+        await client.send('Runtime.enable', {}, 5000);
+        await client.send('Page.navigate', { url: targetUrl }, 12_000);
+
+        const res = await client.evalJs(extractExpr, Math.max(15_000, timeoutMs - 4000));
+        if (!res || typeof res !== 'object') {
+          return { ok: false, reason: 'cdp_empty_result', error: 'Chrome CDP 页面解析返回为空' };
+        }
+        if (res.loginRequired || res.looksLoggedOut) {
+          return {
+            ok: false,
+            loginRequired: true,
+            reason: res.reason || 'login_required',
+            error: 'X 尚未登录或需要人工验证，请点击「打开 Chrome 登录 X」完成后再试',
+          };
+        }
+        return res;
+      } catch (err) {
+        return { ok: false, reason: 'cdp_error', error: String(err?.message || err).slice(0, 140) };
+      } finally {
+        try { client?.close(); } catch {}
+        if (tempTabId && !spawnedPid) {
+          await closeTab(tempTabId).catch(() => {});
+        }
+        if (spawnedPid) {
+          await closeTemporaryBrowser(spawnedPid).catch(() => {});
+        }
+      }
+    });
+  }
+
+  /**
+   * 只读采集 X 首页推荐/关注流、指定博主主页或话题搜索流（零点赞/零转发/零评论）
+   */
+  async function fetchTimelineFeed({ mode = 'home', handle = '', query = '', maxItems = 12, timeoutMs = 30_000 } = {}) {
+    const cleanMode = String(mode || 'home').toLowerCase();
+    let targetUrl = 'https://x.com/home';
+    let filterHandle = '';
+    if (cleanMode === 'profile') {
+      const h = String(handle || '').replace(/^@+/, '').trim();
+      if (!h || !/^[A-Za-z0-9_]{1,32}$/.test(h)) {
+        return { ok: false, reason: 'invalid_handle', error: 'X 用户名格式无效' };
+      }
+      targetUrl = `https://x.com/${h}`;
+      filterHandle = h.toLowerCase();
+    } else if (cleanMode === 'search') {
+      const q = String(query || '').trim().slice(0, 80);
+      if (!q) return { ok: false, reason: 'empty_query', error: '话题搜索词为空' };
+      targetUrl = `https://x.com/search?q=${encodeURIComponent(q)}&src=typed_query&f=live`;
+    }
+    const lim = Math.max(1, Math.min(20, Number(maxItems) || 12));
+    const filterHandleJson = JSON.stringify(filterHandle);
+    const extractExpr = `(async () => {
+      const filterHandle = ${filterHandleJson};
+      const lim = ${lim};
+      const deadline = Date.now() + 12000;
+      const isChallengeOrLogin = () => {
+        const href = String(location.href || '').toLowerCase();
+        if (href.includes('/i/flow/login') || href.includes('/account/access') || href.includes('/login')) return 'login_wall';
+        const bodyTxt = String(document.body?.innerText || '').slice(0, 1200).toLowerCase();
+        if (/verify you are human|arkose|captcha|suspicious activity|authenticate your account/.test(bodyTxt)) return 'challenge_detected';
+        return '';
+      };
+      while (Date.now() < deadline) {
+        const blk = isChallengeOrLogin();
+        if (blk) return { ok: false, loginRequired: true, reason: blk, url: location.href };
+        if (document.querySelectorAll('article[data-testid="tweet"]').length >= 3) break;
+        await new Promise((r) => setTimeout(r, 450));
+      }
+      const blkFinal = isChallengeOrLogin();
+      if (blkFinal) return { ok: false, loginRequired: true, reason: blkFinal, url: location.href };
+
+      // 温和滚动 1 屏获取更多候选项（绝不高频狂滚）
+      try { window.scrollBy(0, 900); await new Promise((r) => setTimeout(r, 700)); } catch {}
+
+      const articles = Array.from(document.querySelectorAll('article[data-testid="tweet"]'));
+      const posts = [];
+      const seen = new Set();
+      for (const art of articles) {
+        if (posts.length >= lim) break;
+        const socialCtx = String(art.querySelector('[data-testid="socialContext"]')?.innerText || '');
+        if (/repost|retweet|转帖|转推|已转发|promoted|广告/i.test(socialCtx)) continue;
+        if (art.querySelector('[data-testid="placementTracking"]')) continue;
+
+        let statusId = '';
+        let authorHandle = '';
+        for (const a of art.querySelectorAll('a[href*="/status/"]')) {
+          const m = /^\\/([A-Za-z0-9_]+)\\/status\\/(\\d+)/i.exec(String(a.getAttribute('href') || ''));
+          if (m) {
+            authorHandle = m[1];
+            statusId = m[2];
+            break;
+          }
+        }
+        if (!statusId || seen.has(statusId)) continue;
+        if (filterHandle && authorHandle.toLowerCase() !== filterHandle) continue;
+        seen.add(statusId);
+
+        const text = String(art.querySelector('[data-testid="tweetText"]')?.innerText || '').trim();
+        const imgs = Array.from(art.querySelectorAll('[data-testid="tweetPhoto"] img'))
+          .map((im) => String(im.getAttribute('src') || '').trim())
+          .filter((u) => /^https?:\\/\\//i.test(u))
+          .slice(0, 4);
+        if (!text && !imgs.length) continue;
+
+        const iso = String(art.querySelector('time[datetime]')?.getAttribute('datetime') || '');
+        const createdAtMs = Date.parse(iso) || Date.now();
+        const authorName = String(art.querySelector('[data-testid="User-Name"] span')?.innerText || '').trim();
+        const likeTxt = String(art.querySelector('[data-testid="like"]')?.innerText || '').trim();
+        posts.push({
+          id: statusId,
+          url: 'https://x.com/' + authorHandle + '/status/' + statusId,
+          text,
+          createdAtMs,
+          authorName,
+          handle: authorHandle,
+          images: imgs,
+          thumbnailUrl: imgs[0] || '',
+          likeText: likeTxt,
+        });
+      }
+      const pageText = String(document.body?.innerText || '').slice(0, 600);
+      return {
+        ok: true,
+        posts,
+        url: location.href,
+        looksLoggedOut: /sign in to x|登录 x|create account/i.test(pageText) && posts.length === 0,
+      };
+    })()`;
+    return runReadOnlyXScript(targetUrl, extractExpr, { timeoutMs });
+  }
+
+  /**
+   * 只读解析单条 X 推文详情（主推文 + 引用推文 + 配图列表 + 热门前 5 条回复摘要）
+   */
+  async function fetchTweetDetail({ url = '', timeoutMs = 28_000 } = {}) {
+    const cleanUrl = String(url || '').trim();
+    const extractExpr = `(async () => {
+      const deadline = Date.now() + 12000;
+      const isChallengeOrLogin = () => {
+        const href = String(location.href || '').toLowerCase();
+        if (href.includes('/i/flow/login') || href.includes('/account/access') || href.includes('/login')) return 'login_wall';
+        const bodyTxt = String(document.body?.innerText || '').slice(0, 1200).toLowerCase();
+        if (/verify you are human|arkose|captcha|suspicious activity|authenticate your account/.test(bodyTxt)) return 'challenge_detected';
+        return '';
+      };
+      while (Date.now() < deadline) {
+        const blk = isChallengeOrLogin();
+        if (blk) return { ok: false, loginRequired: true, reason: blk, url: location.href };
+        if (document.querySelectorAll('article[data-testid="tweet"]').length >= 1) break;
+        await new Promise((r) => setTimeout(r, 450));
+      }
+      const blkFinal = isChallengeOrLogin();
+      if (blkFinal) return { ok: false, loginRequired: true, reason: blkFinal, url: location.href };
+
+      const articles = Array.from(document.querySelectorAll('article[data-testid="tweet"]'));
+      if (!articles.length) {
+        const pageText = String(document.body?.innerText || '').slice(0, 500);
+        return {
+          ok: false,
+          reason: 'tweet_not_found',
+          looksLoggedOut: /sign in to x|登录 x/i.test(pageText),
+          error: '未找到目标推文内容（可能已删除或账号设为私密）',
+        };
+      }
+      const parseArticle = (art) => {
+        const text = String(art.querySelector('[data-testid="tweetText"]')?.innerText || '').trim();
+        const authorName = String(art.querySelector('[data-testid="User-Name"] span')?.innerText || '').trim();
+        let handle = '';
+        let statusId = '';
+        for (const a of art.querySelectorAll('a[href*="/status/"]')) {
+          const m = /^\\/([A-Za-z0-9_]+)\\/status\\/(\\d+)/i.exec(String(a.getAttribute('href') || ''));
+          if (m) { handle = m[1]; statusId = m[2]; break; }
+        }
+        const iso = String(art.querySelector('time[datetime]')?.getAttribute('datetime') || '');
+        const images = Array.from(art.querySelectorAll('[data-testid="tweetPhoto"] img'))
+          .map((im) => String(im.getAttribute('src') || '').trim())
+          .filter((u) => /^https?:\\/\\//i.test(u))
+          .slice(0, 4);
+        return { id: statusId, authorName, handle, text, createdAtMs: Date.parse(iso) || Date.now(), images };
+      };
+      const main = parseArticle(articles[0]);
+      const replies = articles.slice(1, 6).map(parseArticle).filter((r) => r.text);
+      return { ok: true, tweet: main, replies, url: location.href };
+    })()`;
+    return runReadOnlyXScript(cleanUrl, extractExpr, { timeoutMs });
+  }
+
   return {
     getStatus,
     hasSavedProfile,
     openLoginWindow,
     fetchProfileTimeline,
+    fetchTimelineFeed,
+    fetchTweetDetail,
   };
 }

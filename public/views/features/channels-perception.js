@@ -13,8 +13,319 @@
     let lastMobileLanStatus = null;
     let lastBoundPort = 3120;
     let lastWebhookPath = '/api/perception/mobile/event';
+    let lastExternalSources = [];
+    let lastMediaStatuses = { bili: null, douyin: null, ncm: null };
     let mobileTokenRevealed = false;
     let bound = false;
+
+    const CW_WAVE_HEIGHTS = [4,6,10,8,14,18,12,24,28,19,25,30,22,16,26,31,24,18,14,25,29,20,14,22,18,12,16,10,14,8,11,6,8,5,7,4];
+
+    function buildWidgetMicroGraphics() {
+      // 1) 270° precision dial ticks for iPhone tall card
+      const dialSvg = document.getElementById('cwMobDialSvg');
+      if (dialSvg && !dialSvg.dataset.built) {
+        dialSvg.dataset.built = '1';
+        const cx = 92, cy = 92, rOuter = 74, rInner = 66, total = 27;
+        let lines = '';
+        for (let i = 0; i < total; i += 1) {
+          const deg = -215 + (i * (250 / (total - 1)));
+          const rad = (deg * Math.PI) / 180;
+          const isMajor = i === 0 || i === 13 || i === 26;
+          const r1 = isMajor ? rInner - 3 : rInner;
+          const x1 = (cx + Math.cos(rad) * r1).toFixed(1);
+          const y1 = (cy + Math.sin(rad) * r1).toFixed(1);
+          const x2 = (cx + Math.cos(rad) * rOuter).toFixed(1);
+          const y2 = (cy + Math.sin(rad) * rOuter).toFixed(1);
+          lines += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="ayl-cw-dial-tick${i <= 18 ? ' is-on' : ''}${isMajor ? ' is-major' : ''}" data-tick-idx="${i}"/>`;
+        }
+        dialSvg.innerHTML = lines;
+      }
+      // 2) 36-bar monochrome symmetric waveform for NetEase Music card
+      const waveEl = document.getElementById('cwNcmWave');
+      if (waveEl && !waveEl.dataset.built) {
+        waveEl.dataset.built = '1';
+        waveEl.innerHTML = CW_WAVE_HEIGHTS.map((h, i) => (
+          `<span class="ayl-cw-wbar${i < 17 ? ' is-on' : ''}" style="height:${h}px;--d:${(i % 7) * 95}ms"></span>`
+        )).join('');
+      }
+    }
+
+    function fmtCompactCount(n) {
+      const num = Number(n) || 0;
+      if (num >= 10000) return num.toLocaleString('en-US');
+      return String(num);
+    }
+
+    function fmtShortK(n) {
+      const num = Number(n) || 0;
+      if (num >= 1000) return `${(num / 1000).toFixed(1)}k`;
+      return String(num);
+    }
+
+    function setCardActive(appKey, active) {
+      const card = document.querySelector(`.ayl-cw-card[data-cw-app="${appKey}"]`);
+      if (card) card.setAttribute('data-active', active ? '1' : '0');
+      const sw = document.querySelector(`.ayl-cw-switch[data-cw-toggle="${appKey}"]`);
+      if (sw) sw.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    function renderChannelWidgets() {
+      buildWidgetMicroGraphics();
+      const cfg = lastPerceptionConfig || {};
+      const snap = lastPerceptionSnapshot || {};
+      const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+
+      // 1) WeChat Moect
+      const wxList = (lastExternalSources || []).filter((s) => s.provider === 'wechat_moect');
+      const totalWx = wxList.reduce((acc, s) => acc + (Number(s.storedEvents) || 0), 0);
+      setTxt('cwMoectTotal', fmtCompactCount(totalWx));
+      setTxt('cwMoectCountMeta', wxList.length ? `${wxList.length} 份语料源` : '点击挂载语料源');
+      for (let i = 0; i < 3; i += 1) {
+        const s = wxList[i];
+        setTxt(`cwMoectStk${i}Name`, s ? String(s.label || '语料源').replace(/\s*\([^)]*\)\s*$/, '').trim() : (i === 0 ? '未挂载' : '空闲槽'));
+        setTxt(`cwMoectStk${i}Val`, s ? (i === 0 ? fmtCompactCount(s.storedEvents) : fmtShortK(s.storedEvents)) : '—');
+      }
+
+      // 2) PC Perception
+      const pc = cfg.pc || {};
+      const ps = snap.pc || {};
+      const pcOn = Boolean(pc.enabled);
+      setCardActive('pc', pcOn);
+      setTxt('cwPcSub', ps.privacyBlocked ? '隐私黑名单遮蔽中' : (pcOn ? 'win-watch v2.0' : '已关闭'));
+      setTxt('cwPcApp', !pcOn ? '已关闭' : (ps.privacyBlocked ? '已遮蔽' : (ps.appLabel ? String(ps.appLabel).split('·')[0].trim() : '待机')));
+      setTxt('cwPcIdle', !pcOn ? '点击开关启用' : (ps.online ? `${ps.isLocked ? '锁屏' : (ps.category || '前台')} · 空闲 ${ps.idleSec ?? 0}s` : '待机'));
+      setTxt('cwPcCategory', !pcOn ? '未启用' : (ps.running ? '实时感知中' : '就绪'));
+      setTxt('cwPcRightVal', !pcOn ? 'OFF' : (ps.running ? 'LIVE' : 'STANDBY'));
+      const meterFill = document.getElementById('cwPcMeterFill');
+      if (meterFill) {
+        const pct = !pcOn ? 22 : (ps.isLocked ? 34 : Math.max(46, Math.min(82, 78 - Math.min(30, Number(ps.idleSec) || 0))));
+        meterFill.style.setProperty('--meter-pct', `${pct}%`);
+      }
+
+      // 3) iPhone Tall Card
+      const mob = cfg.mobile || {};
+      const ms = snap.mobile || {};
+      const mobOn = Boolean(mob.enabled);
+      setCardActive('mobile', mobOn);
+      setTxt('cwMobLiveTag', !mobOn ? 'OFFLINE' : (ms.online ? 'LIVE · SHORTCUTS' : 'READY · WEBHOOK'));
+      setTxt('cwMobApp', !mobOn ? '已关闭' : (ms.activeApp || '待机'));
+      setTxt('cwMobAgo', !mobOn ? '点击开关启用' : (ms.lastEventAtMs ? `${fmtAgo(ms.lastEventAtMs)}收包` : '等待收包'));
+      setTxt('cwMobPort', mob.lanListenEnabled !== false ? `:${mob.lanListenPort || 3128}` : '仅本机');
+      setTxt('cwMobFocus', ms.sleepFocus ? '睡眠中' : '关闭');
+      const dialTicks = document.querySelectorAll('#cwMobDialSvg .ayl-cw-dial-tick');
+      const litCount = !mobOn ? 0 : (ms.online ? 20 : 9);
+      dialTicks.forEach((line, idx) => line.classList.toggle('is-on', idx < litCount));
+
+      // 4) X
+      const soc = cfg.socialWatch || {};
+      const ss = snap.socialWatch || {};
+      const xOn = Boolean(soc.xEnabled);
+      setCardActive('x', xOn);
+      const recentPosts = Array.isArray(ss.xRecentPosts) ? ss.xRecentPosts : [];
+      setTxt('cwXSub', soc.xHandle ? `@${soc.xHandle} · ${snap.xCdp?.hasSavedProfile ? 'Chrome 无头就绪' : '待登录'}` : '待填 Handle');
+      setTxt('cwXQuote', recentPosts.length ? `“${String(recentPosts[0].text || '').slice(0, 88)}”` : (xOn ? '等待首次同步近 72h 推文' : '已暂停监控'));
+      setTxt('cwXMeta', xOn
+        ? `${recentPosts.length ? fmtAgo(recentPosts[0].createdAtMs) : '暂无'} · 缓存 ${recentPosts.length} 条 · 下次 ${fmtCountdown(ss.xNextScheduledPollAtMs)}`
+        : '点击右上角开关启用');
+
+      // 5) Douyin
+      const dyOn = Boolean(soc.douyinPersonalEnabled);
+      setCardActive('douyin', dyOn);
+      const fn = snap.douyinFunnel || {};
+      setTxt('cwDyPill', dyOn ? `${fn.promotedThemes ?? 0} 主题晋升` : (lastMediaStatuses.douyin?.connected ? '已连 CDP' : '空闲'));
+
+      // 6) Bilibili & NetEase Music
+      const biliSt = lastMediaStatuses.bili;
+      if (biliSt) {
+        const logged = Boolean(biliSt.loggedIn || biliSt.bilibili?.loggedIn);
+        const uname = biliSt.uname || biliSt.bilibili?.uname || '';
+        setTxt('cwBiliPill', logged ? (uname ? uname.slice(0, 8) : '已登录') : '扫码登录');
+      }
+      const ncmSt = lastMediaStatuses.ncm;
+      if (ncmSt) {
+        const logged = Boolean(ncmSt.loggedIn);
+        const nick = ncmSt.nickname || '网易云';
+        setTxt('cwNcmSub', logged ? `${nick} · 已登录` : '待扫码登录');
+        if (ncmSt.currentTrack?.name) {
+          setTxt('cwNcmTrack', ncmSt.currentTrack.name);
+          setTxt('cwNcmArtist', ncmSt.currentTrack.artist || '一起听进行中');
+          setTxt('cwNcmStateLeft', '播放中');
+        } else {
+          setTxt('cwNcmTrack', logged ? nick : '未登录');
+          setTxt('cwNcmArtist', logged ? '空闲 · 牌桌 BGM 就绪' : '点击进入扫码登录');
+          setTxt('cwNcmStateLeft', logged ? '已就绪' : '待扫码');
+        }
+      }
+    }
+
+    async function syncChannelWidgetMediaStatus() {
+      try {
+        const [stRes, dyRes, ncmRes] = await Promise.all([
+          globalScope.api('/api/status').catch(() => null),
+          globalScope.api('/api/douyin/status').catch(() => null),
+          globalScope.api('/api/ncm/status').catch(() => null),
+        ]);
+        if (stRes?.ok) lastMediaStatuses.bili = stRes.bilibili || stRes;
+        if (dyRes?.ok) lastMediaStatuses.douyin = dyRes;
+        if (ncmRes?.ok) lastMediaStatuses.ncm = ncmRes;
+        renderChannelWidgets();
+      } catch {}
+    }
+
+    function animateChannelWidgetsEntrance() {
+      if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const cards = document.querySelectorAll('#cwWidgetsBento .ayl-cw-card');
+      cards.forEach((card, i) => {
+        if (typeof card.animate !== 'function') return;
+        try {
+          card.animate(
+            [
+              { opacity: 0, transform: 'translate3d(0, 14px, 0) scale(0.975)' },
+              { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+            ],
+            {
+              duration: 360,
+              delay: i * 32,
+              easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              fill: 'backwards',
+            },
+          );
+        } catch {}
+      });
+    }
+
+    function bindChannelWidgetInteractions() {
+      const bento = document.getElementById('cwWidgetsBento');
+      if (bento && !bento.__cwBound) {
+        bento.__cwBound = true;
+        buildWidgetMicroGraphics();
+
+        // Zero-blur 120fps specular metallic rim + contour parallax + magnetic go-circle pull
+        const reduced = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        bento.querySelectorAll('.ayl-cw-card').forEach((card) => {
+          let rect = null;
+          let rafId = 0;
+          let px = 0;
+          let py = 0;
+
+          const applyPointerFx = () => {
+            rafId = 0;
+            if (!rect || rect.width <= 0 || rect.height <= 0) return;
+            const nx = Math.max(-1, Math.min(1, ((px - rect.left) / rect.width) * 2 - 1));
+            const ny = Math.max(-1, Math.min(1, ((py - rect.top) / rect.height) * 2 - 1));
+            card.style.setProperty('--cw-mx', `${Math.round(px - rect.left)}px`);
+            card.style.setProperty('--cw-my', `${Math.round(py - rect.top)}px`);
+            card.style.setProperty('--cw-px', `${(-nx * 6).toFixed(1)}px`);
+            card.style.setProperty('--cw-py', `${(-ny * 5).toFixed(1)}px`);
+            card.style.setProperty('--cw-gx', `${(nx * 3.2).toFixed(1)}px`);
+            card.style.setProperty('--cw-gy', `${(ny * 2.6).toFixed(1)}px`);
+          };
+
+          card.addEventListener('pointerenter', () => {
+            if (reduced()) return;
+            rect = card.getBoundingClientRect();
+          }, { passive: true });
+
+          card.addEventListener('pointermove', (ev) => {
+            if (reduced()) return;
+            if (!rect) rect = card.getBoundingClientRect();
+            px = ev.clientX;
+            py = ev.clientY;
+            if (!rafId) rafId = requestAnimationFrame(applyPointerFx);
+          }, { passive: true });
+
+          card.addEventListener('pointerleave', () => {
+            if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+            rect = null;
+            card.classList.remove('is-pressing');
+            card.style.setProperty('--cw-px', '0px');
+            card.style.setProperty('--cw-py', '0px');
+            card.style.setProperty('--cw-gx', '0px');
+            card.style.setProperty('--cw-gy', '0px');
+          }, { passive: true });
+
+          card.addEventListener('pointerdown', (ev) => {
+            if (ev.target?.closest?.('.ayl-cw-switch')) return;
+            card.classList.add('is-pressing');
+          });
+          card.addEventListener('pointerup', () => card.classList.remove('is-pressing'));
+          card.addEventListener('pointercancel', () => card.classList.remove('is-pressing'));
+
+          const openCard = () => {
+            const appKey = card.getAttribute('data-cw-app');
+            if (!appKey) return;
+            globalScope.setBlueprintHubTab?.('channels', appKey, { animate: true, hydrate: true });
+          };
+
+          card.addEventListener('click', (ev) => {
+            if (ev.target?.closest?.('.ayl-cw-switch')) return;
+            openCard();
+          });
+          card.addEventListener('keydown', (ev) => {
+            if (ev.target?.closest?.('.ayl-cw-switch')) return;
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              openCard();
+            }
+          });
+        });
+
+        // In-place hardware On/Off switches (optimistic instant feel + real persistence)
+        bento.addEventListener('click', async (ev) => {
+          const sw = ev.target?.closest?.('.ayl-cw-switch[data-cw-toggle]');
+          if (!sw) return;
+          ev.stopPropagation();
+          const key = sw.getAttribute('data-cw-toggle');
+          const nextOn = sw.getAttribute('aria-pressed') !== 'true';
+          setCardActive(key, nextOn);
+          let patch = null;
+          if (key === 'pc') patch = { pc: { enabled: nextOn } };
+          else if (key === 'mobile') patch = { mobile: { enabled: nextOn } };
+          else if (key === 'x') patch = { socialWatch: { xEnabled: nextOn } };
+          else if (key === 'douyin') patch = { socialWatch: { douyinPersonalEnabled: nextOn } };
+          if (!patch) return;
+          const res = await savePerceptionPatch(patch);
+          if (!res) {
+            setCardActive(key, !nextOn);
+          } else {
+            renderChannelWidgets();
+          }
+        });
+      }
+
+      // Drill-down back button & quick switch bar
+      const backBtn = document.getElementById('cwBackToHomeBtn');
+      if (backBtn && !backBtn.__cwBound) {
+        backBtn.__cwBound = true;
+        backBtn.addEventListener('click', () => {
+          globalScope.setBlueprintHubTab?.('channels', 'home', { animate: true, hydrate: true });
+        });
+      }
+      const quickBar = document.getElementById('cwQuickSwitchBar');
+      if (quickBar && !quickBar.__cwBound) {
+        quickBar.__cwBound = true;
+        quickBar.addEventListener('click', (ev) => {
+          const pill = ev.target?.closest?.('[data-cw-jump]');
+          if (!pill) return;
+          const target = pill.getAttribute('data-cw-jump');
+          if (target) globalScope.setBlueprintHubTab?.('channels', target, { animate: true, hydrate: true });
+        });
+      }
+
+      // Escape returns smoothly from detail view back to Apple Widget home wall
+      if (!globalScope.__cwEscBound) {
+        globalScope.__cwEscBound = true;
+        document.addEventListener('keydown', (ev) => {
+          if (ev.key !== 'Escape') return;
+          const tag = document.activeElement?.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+          if (globalScope.currentConsolePage === 'channels' && globalScope.getBlueprintHubTab?.('channels') !== 'home') {
+            ev.preventDefault();
+            globalScope.setBlueprintHubTab?.('channels', 'home', { animate: true, hydrate: true });
+          }
+        });
+      }
+    }
 
     async function copyPlainText(text) {
       const s = String(text ?? '');
@@ -270,6 +581,31 @@
       setVal('xPercThreshold', soc.xMoodThreshold ?? 0.65);
       setVal('xPercDailyCap', soc.xDailyCap ?? 3);
       setChk('xPercCardAttach', soc.xCardAttach !== false);
+      setChk('xPercBrowseHome', soc.xBrowseHome !== false);
+
+      const watchBox = document.getElementById('xWatchlistItems');
+      if (watchBox) {
+        const wList = Array.isArray(snap?.xWatchlist)
+          ? snap.xWatchlist
+          : (Array.isArray(soc.xWatchlist) ? soc.xWatchlist : []);
+        if (!wList.length) {
+          watchBox.innerHTML = '<div class="meta">暂无关注对象；在私聊让猫猫每天帮看某博主/话题，或在此直接添加。</div>';
+        } else {
+          watchBox.innerHTML = wList.map((item) => {
+            const prefix = item.kind === 'topic' ? '#' : '@';
+            const isFocus = item.priority === 'focus';
+            const badge = isFocus ? '<span class="pill y">重点盯梢</span>' : '<span class="pill">普通</span>';
+            const nextPri = isFocus ? 'normal' : 'focus';
+            return `<div class="pc-source-item" data-xw-target="${safeEsc(item.target)}" data-xw-kind="${safeEsc(item.kind || 'user')}">`
+              + `<div class="pc-source-meta"><div class="pc-source-title"><span>${safeEsc(prefix + item.target)}</span>${badge}</div>`
+              + `${item.note ? `<div class="pc-source-sub">${safeEsc(item.note)}</div>` : ''}</div>`
+              + `<div class="row u-gap-6">`
+              + `<button type="button" class="small" data-xw-act="priority" data-xw-next="${nextPri}">${isFocus ? '降为普通' : '标为重点'}</button>`
+              + `<button type="button" class="small is-subtle-danger" data-xw-act="remove">移除</button>`
+              + `</div></div>`;
+          }).join('');
+        }
+      }
 
       const recentPosts = Array.isArray(ss.xRecentPosts) ? ss.xRecentPosts : [];
       setTxt('xLiveLastPoll', ss.xLastPollAtMs ? fmtAgo(ss.xLastPollAtMs) : '暂无');
@@ -375,20 +711,25 @@
         const res = await globalScope.api('/api/world-end/sources');
         if (!res?.ok) return;
         const all = Array.isArray(res.sources) ? res.sources : [];
+        lastExternalSources = all;
         const wx = all.filter((s) => s.provider === 'wechat_moect');
         const xs = all.filter((s) => s.provider === 'x_archive' || s.provider === 'x_live');
         const wxPill = document.getElementById('wxMoectCountPill');
         if (wxPill) wxPill.textContent = `${wx.length} 份源`;
+        const navWxMoect = document.getElementById('navWxMoectBadge');
+        if (navWxMoect) navWxMoect.textContent = wx.length > 0 ? `${wx.length} 源` : '未挂';
         renderSourceCards('wxMoectList', wx, '暂未挂载微信 Moect 导出目录；添加后点击「立即同步」即可在「世界的尽头」启动一次性底色深潜。');
         renderSourceCards('xSourcesList', xs, '暂无已挂载的 X Archive 或实时源。');
+        renderChannelWidgets();
       } catch {}
     }
 
     async function refreshPerceptionPanels() {
       try {
-        const [cfgRes, snapRes] = await Promise.all([
+        const [cfgRes, snapRes, srcRes] = await Promise.all([
           globalScope.api('/api/perception/config').catch(() => null),
           globalScope.api('/api/perception/snapshot').catch(() => null),
+          globalScope.api('/api/world-end/sources').catch(() => null),
         ]);
         if (cfgRes?.ok) {
           lastPerceptionConfig = cfgRes.config;
@@ -399,10 +740,21 @@
         if (snapRes?.ok) {
           lastPerceptionSnapshot = snapRes;
         }
+        if (srcRes?.ok && Array.isArray(srcRes.sources)) {
+          lastExternalSources = srcRes.sources;
+          const wx = srcRes.sources.filter((s) => s.provider === 'wechat_moect');
+          const xs = srcRes.sources.filter((s) => s.provider === 'x_archive' || s.provider === 'x_live');
+          const wxPill = document.getElementById('wxMoectCountPill');
+          if (wxPill) wxPill.textContent = `${wx.length} 份源`;
+          const navWxMoect = document.getElementById('navWxMoectBadge');
+          if (navWxMoect) navWxMoect.textContent = wx.length > 0 ? `${wx.length} 源` : '未挂';
+          renderSourceCards('wxMoectList', wx, '暂未挂载微信 Moect 导出目录；添加后点击「立即同步」即可在「世界的尽头」启动一次性底色深潜。');
+          renderSourceCards('xSourcesList', xs, '暂无已挂载的 X Archive 或实时源。');
+        }
         renderPcPanel(lastPerceptionConfig, lastPerceptionSnapshot);
         renderMobilePanel(lastPerceptionConfig, lastPerceptionSnapshot);
         renderXAndDouyinPanel(lastPerceptionConfig, lastPerceptionSnapshot);
-        await refreshExternalSourcesLists();
+        renderChannelWidgets();
       } catch {}
     }
 
@@ -422,6 +774,7 @@
         renderPcPanel(lastPerceptionConfig, lastPerceptionSnapshot);
         renderMobilePanel(lastPerceptionConfig, lastPerceptionSnapshot);
         renderXAndDouyinPanel(lastPerceptionConfig, lastPerceptionSnapshot);
+        renderChannelWidgets();
         setMsg(msgId, '已保存并即时生效', false);
         toast('全局感知配置已生效');
         return res;
@@ -434,6 +787,11 @@
     function bindEvents() {
       if (bound) return;
       bound = true;
+      bindChannelWidgetInteractions();
+      if (globalScope.currentConsolePage === 'channels' || String(globalScope.location?.hash || '').replace(/^#/, '') === 'channels') {
+        void refreshPerceptionPanels();
+        void syncChannelWidgetMediaStatus();
+      }
 
       // PC 保存与测试截屏
       document.getElementById('pcPercSaveBtn')?.addEventListener('click', () => {
@@ -522,8 +880,56 @@
             xMoodThreshold: Number(document.getElementById('xPercThreshold')?.value) || 0.65,
             xDailyCap: Number(document.getElementById('xPercDailyCap')?.value ?? 3),
             xCardAttach: Boolean(document.getElementById('xPercCardAttach')?.checked),
+            xBrowseHome: Boolean(document.getElementById('xPercBrowseHome')?.checked),
           },
         }, { msgId: 'xPercMsg' });
+      });
+      document.getElementById('xWatchAddBtn')?.addEventListener('click', async () => {
+        const kind = String(document.getElementById('xWatchKind')?.value || 'user');
+        const target = String(document.getElementById('xWatchTarget')?.value || '').trim();
+        const priority = String(document.getElementById('xWatchPriority')?.value || 'normal');
+        if (!target) { setMsg('xPercMsg', '请输入 X 用户名或话题关键词', true); return; }
+        const r = await globalScope.api('/api/perception/x/watchlist', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'add', kind, target, priority }),
+        }).catch((e) => ({ ok: false, error: e?.message }));
+        if (r?.ok) {
+          const inp = document.getElementById('xWatchTarget');
+          if (inp) inp.value = '';
+          setMsg('xPercMsg', `已加入关注清单：${kind === 'topic' ? '#' : '@'}${r.target}`, false);
+          void refreshPerceptionPanels();
+        } else {
+          setMsg('xPercMsg', r?.error || '添加失败', true);
+        }
+      });
+      document.getElementById('xWatchlistItems')?.addEventListener('click', async (ev) => {
+        const btn = ev.target?.closest?.('[data-xw-act]');
+        if (!btn) return;
+        const row = btn.closest('[data-xw-target]');
+        const target = row?.getAttribute('data-xw-target') || '';
+        const kind = row?.getAttribute('data-xw-kind') || 'user';
+        const act = btn.getAttribute('data-xw-act');
+        if (!target) return;
+        const payload = act === 'priority'
+          ? { action: 'set_priority', kind, target, priority: btn.getAttribute('data-xw-next') || 'normal' }
+          : { action: 'remove', kind, target };
+        const r = await globalScope.api('/api/perception/x/watchlist', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }).catch((e) => ({ ok: false, error: e?.message }));
+        if (r?.ok) {
+          setMsg('xPercMsg', act === 'priority' ? '已更新关注等级' : '已从关注清单移除', false);
+          void refreshPerceptionPanels();
+        } else {
+          setMsg('xPercMsg', r?.error || '操作失败', true);
+        }
+      });
+      document.getElementById('xSurfNowBtn')?.addEventListener('click', async () => {
+        setMsg('xPercMsg', '正在后台只读刷一轮 X…');
+        const r = await globalScope.api('/api/perception/x/surf-now', { method: 'POST', body: '{}' }).catch((e) => ({ ok: false, error: e?.message }));
+        const actLabel = r?.action === 'excited_share' ? '心境点燃·带图分享' : (r?.action === 'casual_outbox' ? '轻放思绪信箱' : (r?.action === 'silent_digest' ? '静默留痕' : '无新动态'));
+        setMsg('xPercMsg', r?.ok ? `刷 X 完成：扫描 ${r.scanned ?? 0} 条（${actLabel}）` : `未执行：${r?.error || r?.reason || '异常'}`, !r?.ok);
+        void refreshPerceptionPanels();
       });
       document.getElementById('xPercOpenLoginBtn')?.addEventListener('click', async () => {
         const handle = String(document.getElementById('xPercHandle')?.value || '').trim().replace(/^@+/, '');
@@ -728,6 +1134,9 @@
       refreshPerceptionPanels,
       refreshExternalSourcesLists,
       computeOverviewChannelsSummary,
+      syncChannelWidgetMediaStatus,
+      animateChannelWidgetsEntrance,
+      renderChannelWidgets,
       getLastPerceptionSnapshot: () => lastPerceptionSnapshot,
       setLastPerceptionSnapshot: (snap) => { if (snap) lastPerceptionSnapshot = snap; },
     };

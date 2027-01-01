@@ -31,6 +31,7 @@ import {
   summarizeSurfHighlight,
 } from './compose-and-judge.js';
 import { createExpectationWatch, rowToNotebookObj } from './expectation-watch.js';
+import { classifyOwnerPrivateTextMoodEvent } from './mood-engine.js';
 
 export function createHeartbeatScheduler({
   repo,
@@ -54,6 +55,9 @@ export function createHeartbeatScheduler({
   getSqliteMemory = () => null,
   getPetScreenWatch = () => null,
   getPerceptionHub = () => null,
+  getXWatchAndReader = () => null,
+  getDouyinPersonal = () => null,
+  moodEngine = null,
   semanticAux = null,
   nightReflection = null,
   pendingNcmEventByKey = null,
@@ -400,6 +404,54 @@ export function createHeartbeatScheduler({
         return { ok: true, highlight: Boolean(hl) };
       }
 
+      if (kind === 'x') {
+        const xWatcher = getXWatchAndReader?.();
+        if (!xWatcher || typeof xWatcher.runAutonomousXSurf !== 'function') {
+          repo.rollbackQuota('surf', { dayKey: qRes.dayKey, nowMs });
+          return { ok: false, skipped: true, reason: 'X 自主刷推模块未就绪' };
+        }
+        repo.appendAudit({ eventType: 'surf', lane: 'surf', reasonCode: 'x_surf_start', message: '独占槽启动「后台刷 X（关注清单 + 首页推荐流）」', nowMs });
+        const xRes = await xWatcher.runAutonomousXSurf({
+          nowMs,
+          allowBrowseHome: getCfg?.()?.perception?.socialWatch?.xBrowseHome !== false,
+        });
+        if (!xRes?.ok) {
+          // 防止限流语义倒置：未登录/风控/网络异常时绝不扣日配额，且强制 30m 平台退避避免 60s 死循环撞墙
+          repo.rollbackQuota('surf', {
+            dayKey: qRes.dayKey,
+            platformError: true,
+            platformCooldownMs: 30 * 60_000,
+            nowMs: Date.now(),
+          });
+          repo.appendAudit({
+            eventType: 'surf',
+            lane: 'surf',
+            reasonCode: 'x_surf_backoff',
+            message: `后台刷 X 受阻（${xRes?.reason || 'error'}），已退避 30 分钟不扣今日配额`,
+            nowMs: Date.now(),
+          });
+          return { ok: false, skipped: true, reason: xRes?.reason || xRes?.error || 'x_surf_skipped' };
+        }
+        const actLabel = xRes.action === 'excited_share'
+          ? '心境点燃·带图分享'
+          : (xRes.action === 'casual_outbox' ? '轻放思绪信箱' : (xRes.action === 'silent_digest' ? '静默留痕' : '无新鲜动态'));
+        repo.appendAudit({
+          eventType: 'surf',
+          lane: 'surf',
+          reasonCode: 'x_surf_done',
+          message: `后台刷 X 完成（${xRes.sourceLabel || 'X'} · 读 ${xRes.scanned || 0} 条 · ${actLabel}）`,
+          nowMs: Date.now(),
+        });
+        const countAsSent = Boolean(xRes.scanned > 0 && xRes.action !== 'none');
+        repo.commitQuota('surf', {
+          dayKey: qRes.dayKey,
+          cooldownMin: countAsSent ? surfCfg.cooldownMin : Math.min(Number(surfCfg.cooldownMin) || 40, 20),
+          countAsSent,
+          nowMs: Date.now(),
+        });
+        return { ok: true, xRes };
+      }
+
       // B 站后台漫游
       if (typeof triggerBiliRoamShare !== 'function') {
         repo.rollbackQuota('surf', { dayKey: qRes.dayKey, nowMs });
@@ -472,6 +524,13 @@ export function createHeartbeatScheduler({
       }
 
       const circ = getCircadianStatus(nowMs);
+      try {
+        moodEngine?.tick?.(nowMs, {
+          isSleeping: Number(ds.is_sleeping) === 1,
+          drowsiness: Number(circ?.drowsiness) || 0,
+        });
+      } catch {}
+      const moodMod = moodEngine?.getBehaviorModulation?.(nowMs) || { proactiveMult: 1, surfMult: 1 };
       const gate = gatekeeper.evaluateAll({
         cfg,
         driveState: ds,
@@ -489,10 +548,11 @@ export function createHeartbeatScheduler({
         const activeThoughts = repo.listOutbox({ includeDone: false, limit: 12, nowMs });
         const wb = evaluateWeibullDrive({ nowMs, cfg, driveState: ds, circadianStatus: circ, activeThoughts });
         const roll = randomFn();
-        if (hasDuePromise || (!wb.blocked && roll < wb.pFire)) {
+        const effPFire = Math.min(1, wb.pFire * (Number(moodMod?.proactiveMult) || 1));
+        if (hasDuePromise || (!wb.blocked && roll < effPFire)) {
           lastDecisionSummary = hasDuePromise
             ? '到期约定直通触发私聊'
-            : `威布尔抽签命中（p=${(wb.pFire * 100).toFixed(1)}%, roll=${(roll * 100).toFixed(1)}%）`;
+            : `威布尔抽签命中（p=${(effPFire * 100).toFixed(1)}%, roll=${(roll * 100).toFixed(1)}%）`;
           return await runExclusive('private', '私聊主动联系', () => dispatchOwnerPrivateWake({ targetKey, cfg, force: false, duePromiseWake: hasDuePromise, nowMs }));
         }
         lastDecisionSummary = `私聊待机积蓄（当前概率 ${(wb.pFire * 100).toFixed(1)}%，中位 ${wb.p50Min ?? '--'}m 后）`;
@@ -609,7 +669,7 @@ export function createHeartbeatScheduler({
         }
       }
 
-      // 评估后台冲浪（抖音 / B站，走独立 surf 车道，0 私聊额度消耗）
+      // 评估后台冲浪（抖音 / B站 / X，走独立 surf 车道，0 私聊额度消耗）
       const surfGate = gatekeeper.evaluateAll({
         cfg,
         driveState: ds,
@@ -626,19 +686,31 @@ export function createHeartbeatScheduler({
         const surfCfg = cfg.lanes?.surf || {};
         const liveCfg = getCfg();
         const dy = getDouyinWatch();
+        const dyPersonal = getDouyinPersonal?.();
         const biliRt = getBiliRuntime();
+        const xWatcher = getXWatchAndReader?.();
+        const surfMult = Number(moodMod?.surfMult) || 1;
         const activeCount = repo.listOutbox({ includeDone: false, limit: 10, nowMs }).length;
         const idleMin = Math.max(0, (nowMs - Math.max(Number(ds.last_user_chat_at_ms) || 0, Number(ds.last_proactive_at_ms) || 0)) / 60_000);
         const boredomBoost = activeCount === 0 ? 12 : 0;
-        const dyReady = surfCfg.douyinEnabled && liveCfg?.douyin?.enabled !== false && dy && !dy.getWatchSnapshot?.()?.runtime?.running
+        const dyReady = surfCfg.douyinEnabled && liveCfg?.douyin?.enabled !== false && dy
+          && !dy.getWatchSnapshot?.()?.runtime?.running
+          && !dyPersonal?.isPolling?.()
           && isHourInRange(bjHour, surfCfg.douyinWindow?.[0] ?? 8, surfCfg.douyinWindow?.[1] ?? 23);
         const blReady = surfCfg.biliEnabled && liveCfg?.bilibili?.roamEnabled === true && !biliRt?.roamBusy
           && isHourInRange(bjHour, surfCfg.biliWindow?.[0] ?? 10, surfCfg.biliWindow?.[1] ?? 23);
-        const dyScore = dyReady ? (idleMin * 0.45 + boredomBoost) * (Number(surfCfg.douyinWeight) || 0.9) : 0;
-        const blScore = blReady ? (idleMin * 0.45 + 6) * (Number(surfCfg.biliWeight) || 0.7) : 0;
-        if (Math.max(dyScore, blScore) >= 24) {
-          const picked = dyScore >= blScore ? 'douyin' : 'bili';
-          return await runExclusive(`surf:${picked}`, picked === 'douyin' ? '后台刷抖音' : '后台逛 B 站', (sig) => executeSurfAction(picked, cfg, sig));
+        const xReady = surfCfg.xEnabled === true && liveCfg?.perception?.socialWatch?.xEnabled === true && Boolean(xWatcher)
+          && isHourInRange(bjHour, surfCfg.xWindow?.[0] ?? 9, surfCfg.xWindow?.[1] ?? 23);
+        const dyScore = dyReady ? (idleMin * 0.45 + boredomBoost) * (Number(surfCfg.douyinWeight) || 0.9) * surfMult : 0;
+        const blScore = blReady ? (idleMin * 0.45 + 6) * (Number(surfCfg.biliWeight) || 0.7) * surfMult : 0;
+        const xScore = xReady ? (idleMin * 0.45 + 8) * (Number(surfCfg.xWeight) || 0.85) * surfMult : 0;
+        const bestScore = Math.max(dyScore, blScore, xScore);
+        if (bestScore >= 24) {
+          const picked = (xScore >= dyScore && xScore >= blScore)
+            ? 'x'
+            : (dyScore >= blScore ? 'douyin' : 'bili');
+          const pickedLabel = picked === 'x' ? '后台刷 X' : (picked === 'douyin' ? '后台刷抖音' : '后台逛 B 站');
+          return await runExclusive(`surf:${picked}`, pickedLabel, (sig) => executeSurfAction(picked, cfg, sig));
         }
       }
 
@@ -706,6 +778,7 @@ export function createHeartbeatScheduler({
     // 原位聚合 1 条「听歌余韵」念头（无论是否直接唤醒）
     if (songTitle) {
       planner.coalesceNcmAfterglow({ songTitle, artist, nowMs });
+      try { moodEngine?.emitEvent?.({ type: 'ncm_solo_listen', reason: `刚看到你在听《${songTitle.slice(0, 20)}》`, nowMs }); } catch {}
     }
 
     const gate = gatekeeper.evaluateAll({
@@ -801,6 +874,7 @@ export function createHeartbeatScheduler({
       const st = getSocialV2State(targetKey);
       if (st) ensureWakeableV2(st, { key: targetKey });
       void sendWakePromptV2(targetKey, kind).catch(() => {});
+      try { moodEngine?.emitEvent?.({ type: 'ncm_listen_together', reason: songTitle ? `一起听《${songTitle.slice(0, 20)}》` : '一起听歌中', nowMs }); } catch {}
       repo.appendAudit({
         eventType: 'triggered',
         lane: 'ncm_together',
@@ -876,6 +950,9 @@ export function createHeartbeatScheduler({
 
     if (isSleepBust) {
       repo.patchDriveState({ owner_goodnight_at_ms: 0, last_farewell_at_ms: 0, is_sleeping: 0, wake_up_at_ms: 0 }, nowMs);
+      try { moodEngine?.emitEvent?.({ type: 'scene_sleep_bust', reason: `刚说去睡却${cleanAct.slice(0, 26)}`, nowMs }); } catch {}
+    } else if (dropHit) {
+      try { moodEngine?.emitEvent?.({ type: 'scene_midchat_phubbing', reason: `${causeSummary || '失联'}却${cleanAct.slice(0, 24)}`, nowMs }); } catch {}
     }
     const ev = repo.appendAudit({
       eventType: 'lease',
@@ -1121,6 +1198,17 @@ export function createHeartbeatScheduler({
     }
     repo.patchDriveState(patch, nowMs);
 
+    // 情感动力学引擎：零 Token 更新私聊互动与语义修复事件
+    try {
+      const mState = moodEngine?.getState?.();
+      const inFriction = Boolean(mState && Math.max(Number(mState.E_sulk) || 0, Number(mState.E_griev) || 0) >= 0.25);
+      moodEngine?.emitEvent?.({ type: 'chat_active_reply', scope: 'owner_private', nowMs });
+      const semEv = classifyOwnerPrivateTextMoodEvent(msgText, { inFriction });
+      if (semEv) {
+        moodEngine?.emitEvent?.({ ...semEv, scope: 'owner_private', nowMs });
+      }
+    } catch {}
+
     // 异步执行 48h 未完话头语义闭环（不阻塞回复）
     void planner.reviewPendingFollowupsOnOwnerReply(msgText, nowMs).catch(() => {});
     broadcast('heartbeat', getLiveSnapshot(nowMs));
@@ -1307,7 +1395,9 @@ export function createHeartbeatScheduler({
       ? (getPerceptionHub()?.buildLiveWorldBrief?.({ mode: 'proactive', nowMs }) || null)
       : null;
     const compSnap = liveBrief?.hasContent ? liveBrief : null;
-    const liveMoodHint = liveBrief?.activeDistressSignal?.summary || liveBrief?.activePositiveSignal?.summary || '';
+    const selfMoodHint = moodEngine?.buildPromptHint?.('owner_private', nowMs) || '';
+    const ownerMoodHint = liveBrief?.activeDistressSignal?.summary || liveBrief?.activePositiveSignal?.summary || '';
+    const liveMoodHint = [selfMoodHint, ownerMoodHint].filter(Boolean).join('；');
     const claimedRow = activeProactiveTurn.outboxId
       ? repo.listOutbox({ includeDone: true, limit: 40, nowMs }).find((r) => r.thought_id === activeProactiveTurn.outboxId)
       : null;
@@ -1321,18 +1411,23 @@ export function createHeartbeatScheduler({
     if (candidateEvent.promiseId) activeProactiveTurn.promiseId = String(candidateEvent.promiseId);
     if (candidateEvent.specialDayGreetTag) activeProactiveTurn.specialDayTag = candidateEvent.specialDayGreetTag;
 
-    const zoneC = buildZoneCCompanionScene({
+    const claimedObj = claimedRow ? rowToOutboxObj(claimedRow) : null;
+    let zoneC = buildZoneCCompanionScene({
       nowMs,
       driveState: ds,
       cfg,
       borbely,
       candidateEvent,
-      claimedThought: claimedRow ? rowToOutboxObj(claimedRow) : null,
+      claimedThought: claimedObj,
       recentEvents: safeJson(ds.recent_events_json, []),
       dailyScheduleSlot: dailySlot,
       liveMoodHint,
       sessionKey,
     });
+    const hotImgPath = claimedObj?.evidence?.cardImagePath ? String(claimedObj.evidence.cardImagePath) : '';
+    if (hotImgPath && (claimedObj?.category === 'x_share_hot' || claimedObj?.category === 'x_share')) {
+      zoneC += `\n【附带推文图片已就绪】若你要分享这条刚在 X 刷到的高热内容，可先用 read_file 查看 ${hotImgPath}（或用 qq_send_generated_image 直接把这张图一起甩给对方，像真人兴奋分享一样配 1~2 句短句）。`;
+    }
     return { candidateEvent, zoneC, borbely };
   }
 
@@ -1670,6 +1765,18 @@ export function createHeartbeatScheduler({
       expectationNotebook,
       expectationNotebookRecent,
       desktopWatch: expectationWatch.getDesktopSummary(),
+      mood: (() => {
+        const ms = moodEngine?.getSnapshot?.(nowMs, { isSleeping: Number(ds.is_sleeping) === 1, drowsiness: Number(circ?.drowsiness) || 0 });
+        if (!ms) return null;
+        return {
+          dominant: ms.dominant,
+          moodLabel: ms.moodLabel,
+          reason: ms.reason,
+          afterglowActive: ms.afterglowActive,
+          afterglowReason: ms.afterglowReason,
+          modulation: ms.modulation,
+        };
+      })(),
       auditLogs,
       modelRouting: {
         mainBackend: getCfg()?.agy?.backendMode || 'auto',

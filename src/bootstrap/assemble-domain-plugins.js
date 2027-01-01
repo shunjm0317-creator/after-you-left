@@ -16,8 +16,10 @@ import {
   createMobileWebhookHandler,
   createPerceptionHub,
   createSceneSocialHooksController,
+  createXWatchAndReaderController,
   normalizePerceptionConfig,
 } from '../perception/index.js';
+import { ensureConfigStore } from '../kernel/config-store.js';
 import { createXPersonalConnector, ingestXArchiveSource } from '../world-end/connectors/x-personal.js';
 import { createXChromeCdpController } from '../world-end/connectors/x-cdp.js';
 import { createDouyinPersonalConnector } from '../world-end/connectors/douyin-personal.js';
@@ -240,6 +242,7 @@ export function assembleDomainPlugins(ctx) {
     runtimeDb: sqliteMemory?.runtimeDb || null,
     getConfig: () => normalizePerceptionConfig(cfg.perception),
     getDouyinCdp: () => companionAndSlow.douyinCdp,
+    getDouyinWatch: () => companionAndSlow.douyinWatch,
     worldEndManager: companionAndSlow.worldEndManager,
     perceptionHub,
     sceneSocialHooks,
@@ -251,8 +254,37 @@ export function assembleDomainPlugins(ctx) {
   douyinPersonalConnector.start();
   lifecycle.register('douyin-personal', () => douyinPersonalConnector.stop(), { priority: 14 });
 
+  const xWatchAndReader = createXWatchAndReaderController({
+    ROOT,
+    getConfig: () => normalizePerceptionConfig(cfg.perception),
+    saveWatchlist: async (nextList) => {
+      const nextPerc = normalizePerceptionConfig({
+        ...(cfg.perception || {}),
+        socialWatch: {
+          ...(cfg.perception?.socialWatch || {}),
+          xWatchlist: nextList,
+        },
+      });
+      cfg.perception = nextPerc;
+      ensureConfigStore({ ROOT, getCfg: () => cfg, readConfigObject, atomicWriteJson }).patchSection('perception', nextPerc, { reason: 'x_watchlist_update' });
+    },
+    xChromeCdp,
+    fetchImpl: proxyAwareFetch,
+    getInterestSeeds: () => services.optional('autonomy')?.getPublicInterestSeeds?.()?.seeds || [],
+    enqueueThought: (t) => services.optional('autonomy')?.enqueueOwnerThought?.(t),
+    evaluateSurfWithMood: (o) => services.optional('autonomy')?.evaluateSurfWithMood?.(o),
+    log,
+  });
+  services.register('perception.xWatch', xWatchAndReader);
+
+  // 双向抖音防冲突：自主刷抖音结束后，自动补跑此前礼让挂起的 8h 个人点赞采集
+  companionAndSlow.douyinWatch?.setOnWatchStopped?.(() => {
+    void douyinPersonalConnector.onAutonomousWatchStopped?.().catch(() => {});
+  });
+
   // 延迟绑定全维拼图与统一门卫提供者到 perceptionHub（零 DI 膨胀、零循环依赖）
   perceptionHub.setXConnectorProvider(() => xPersonalConnector);
+  perceptionHub.setXWatchProvider(() => xWatchAndReader);
   perceptionHub.setDouyinConnectorProvider(() => douyinPersonalConnector);
   perceptionHub.setWorldEndProvider(() => companionAndSlow.worldEndManager);
   perceptionHub.setAutonomyProvider(() => services.optional('autonomy'));
@@ -267,6 +299,15 @@ export function assembleDomainPlugins(ctx) {
       void sceneSocialHooks.triggerDriftOrTodoCare({ report }).catch(() => {});
     });
     weMgr.setMoodShiftCallback?.(({ polarity }) => {
+      // 双向情绪大幅起伏 -> 同步输入心情动力学引擎（共情 P0 接管或同频雀跃）
+      try {
+        const pol = String(polarity || '').toLowerCase();
+        if (pol === 'negative' || pol === 'distressed') {
+          services.optional('autonomy')?.emitMoodEvent?.({ type: 'owner_mood_distressed', scope: 'owner_private', reason: '私聊中察觉你情绪偏低落或乏力' }, { ownerDistressed: true });
+        } else if (pol === 'positive' || pol === 'happy') {
+          services.optional('autonomy')?.emitMoodEvent?.({ type: 'owner_mood_happy', scope: 'owner_private', reason: '私聊中察觉你状态很开心雀跃' });
+        }
+      } catch {}
       // 私聊检测到正/负双向情绪大幅起伏 -> 20m 冷却外静默异步补拉一次最新推文（零阻塞首气泡，并重置 1h 定时）
       void xPersonalConnector.requestOnDemandPoll({
         reason: `mood_shift:${polarity || 'shift'}`,
@@ -379,6 +420,10 @@ export function assembleDomainPlugins(ctx) {
     getRoleName: () => String(readRoleState()?.role || '').trim(),
     getPetScreenWatch: () => services.optional('pet.screen'),
     getPerceptionHub: () => services.optional('perception.hub'),
+    getXWatchAndReader: () => services.optional('perception.xWatch'),
+    getDouyinPersonal: () => services.optional('perception.douyin'),
+    getWorldEndManager: () => companionAndSlow.worldEndManager,
+    getDesktopPetRuntime: () => services.optional('pet.manager'),
     semanticAux: semanticAndRollover.semanticAux,
     pendingNcmEventByKey: sessionStore.pendingNcmEventByKey,
     transientSlots,
@@ -387,6 +432,10 @@ export function assembleDomainPlugins(ctx) {
   });
   services.register('autonomy', autonomyV3);
   lifecycle.register('autonomy-v3', () => autonomyV3?.stop?.(), { priority: 35 });
+
+  // 公开记忆兴趣反哺挂载至抖音自主观看与 B 站漫游
+  companionAndSlow.douyinWatch?.setInterestSeedsProvider?.(() => autonomyV3.getPublicInterestSeeds());
+  biliAndReminder.setPublicInterestSeedsProvider?.(() => autonomyV3.getPublicInterestSeeds());
 
   // 反向注册出站守卫与事件订阅，彻底斩断 Core -> Autonomy 的直接依赖
   outboundGuards.registerProactiveTurnChecker('autonomy-v3', (k) => Boolean(autonomyV3?.isProactiveTurnActive?.(k)));
@@ -500,6 +549,7 @@ export function assembleDomainPlugins(ctx) {
     mobileWebhookHandler,
     sceneSocialHooks,
     xPersonalConnector,
+    xWatchAndReader,
     douyinPersonalConnector,
     biliRoamCover,
     biliPoll,

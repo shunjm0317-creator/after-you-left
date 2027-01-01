@@ -55,6 +55,7 @@ export function createDesktopPetSystem({
     petManager,
     petSessionBridge,
     getCompanionState,
+    getAutonomyV3,
     getAffectionScore,
     getOwnerKey,
     getSocialV2State,

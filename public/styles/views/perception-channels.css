@@ -119,4 +119,800 @@
     .pc-live-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .pc-hook-grid { grid-template-columns: 1fr; }
   }
+
+  /* ==========================================================================
+   * 平台接入 · Monochrome Hardware Apple Widgets (120fps GPU Motion & Tactile UI)
+   * ========================================================================== */
+  .ayl-cw-stage {
+    --cw-card-bg: #14161B;
+    --cw-card-border: rgba(255, 255, 255, 0.085);
+    --cw-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.075), 0 18px 34px -22px rgba(0, 0, 0, 0.92);
+    --cw-card-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 26px 48px -22px rgba(0, 0, 0, 0.96);
+    --cw-hero-bg: linear-gradient(155deg, #1E2128 0%, #111318 100%);
+    --cw-hero-fg: #FFFFFF;
+    --cw-hero-sub: rgba(255, 255, 255, 0.56);
+    --cw-hero-border: rgba(255, 255, 255, 0.14);
+    --cw-hero-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.17), 0 24px 46px -22px rgba(0, 0, 0, 0.98);
+    --cw-ink-1: #F4F5F7;
+    --cw-ink-2: #A0A5B1;
+    --cw-ink-3: #6F7583;
+    --cw-line: rgba(255, 255, 255, 0.075);
+    --cw-ico-bg: #1E2128;
+    --cw-ico-fg: #F4F5F7;
+    --cw-ico-border: rgba(255, 255, 255, 0.10);
+    --cw-sw-on-bg: #F4F5F7;
+    --cw-sw-on-fg: #111318;
+    --cw-sw-off-bg: #23262F;
+    --cw-sw-off-fg: #7B8190;
+    --cw-sw-knob-on: #111318;
+    --cw-sw-knob-off: #7B8190;
+    --cw-go-bg: #22252E;
+    --cw-go-fg: #F4F5F7;
+    --cw-go-border: rgba(255, 255, 255, 0.12);
+    --cw-meter-track: #0E1014;
+    --cw-meter-fill: #F4F5F7;
+    --cw-meter-fill-fg: #111318;
+    --cw-dial-off: rgba(255, 255, 255, 0.13);
+    --cw-dial-on: #F4F5F7;
+    --cw-dial-core: radial-gradient(circle at 35% 30%, #1F222A, #121419);
+    --cw-dial-core-shadow: 0 12px 28px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    --cw-wave-off: rgba(255, 255, 255, 0.16);
+    --cw-wave-on: #F4F5F7;
+    --cw-chip-bg: rgba(255, 255, 255, 0.075);
+    --cw-spot: rgba(255, 255, 255, 0.085);
+    --cw-spot-ring: rgba(255, 255, 255, 0.24);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  html[data-theme="light"] .ayl-cw-stage {
+    --cw-card-bg: #FFFFFF;
+    --cw-card-border: rgba(17, 19, 24, 0.07);
+    --cw-card-shadow: 0 12px 30px -16px rgba(17, 19, 24, 0.11), 0 1px 2px rgba(17, 19, 24, 0.04);
+    --cw-card-shadow-hover: 0 22px 44px -18px rgba(17, 19, 24, 0.17), 0 2px 6px rgba(17, 19, 24, 0.06);
+    --cw-hero-bg: linear-gradient(155deg, #23252C 0%, #121317 100%);
+    --cw-hero-fg: #FFFFFF;
+    --cw-hero-sub: rgba(255, 255, 255, 0.58);
+    --cw-hero-border: rgba(17, 19, 24, 0.14);
+    --cw-hero-shadow: 0 22px 42px -18px rgba(17, 19, 24, 0.34);
+    --cw-ink-1: #111318;
+    --cw-ink-2: #525763;
+    --cw-ink-3: #838996;
+    --cw-line: rgba(17, 19, 24, 0.075);
+    --cw-ico-bg: #F2F3F6;
+    --cw-ico-fg: #111318;
+    --cw-ico-border: rgba(17, 19, 24, 0.06);
+    --cw-sw-on-bg: #111318;
+    --cw-sw-on-fg: #FFFFFF;
+    --cw-sw-off-bg: #D5D9E2;
+    --cw-sw-off-fg: #FFFFFF;
+    --cw-sw-knob-on: #FFFFFF;
+    --cw-sw-knob-off: #FFFFFF;
+    --cw-go-bg: #111318;
+    --cw-go-fg: #FFFFFF;
+    --cw-go-border: transparent;
+    --cw-meter-track: #F1F2F6;
+    --cw-meter-fill: #111318;
+    --cw-meter-fill-fg: #FFFFFF;
+    --cw-dial-off: #D7DCE4;
+    --cw-dial-on: #111318;
+    --cw-dial-core: #FFFFFF;
+    --cw-dial-core-shadow: 0 10px 26px rgba(17, 19, 24, 0.10), 0 0 0 1px rgba(17, 19, 24, 0.05);
+    --cw-wave-off: #D5D9E2;
+    --cw-wave-on: #111318;
+    --cw-chip-bg: rgba(17, 19, 24, 0.06);
+    --cw-spot: rgba(17, 19, 24, 0.05);
+    --cw-spot-ring: rgba(17, 19, 24, 0.16);
+  }
+
+  .ayl-cw-bento {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: 214px 210px 210px;
+    gap: 16px;
+  }
+
+  .ayl-cw-card {
+    --cw-mx: 50%;
+    --cw-my: 50%;
+    --cw-px: 0px;
+    --cw-py: 0px;
+    --cw-gx: 0px;
+    --cw-gy: 0px;
+    position: relative;
+    border-radius: 28px;
+    padding: 20px 22px;
+    background: var(--cw-card-bg);
+    color: var(--cw-ink-1);
+    border: 1px solid var(--cw-card-border);
+    box-shadow: var(--cw-card-shadow);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+    transform: none;
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 240ms ease,
+      opacity 240ms ease;
+  }
+
+  .ayl-cw-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--cw-card-shadow-hover);
+    border-color: var(--cw-spot-ring);
+  }
+
+  .ayl-cw-card:focus-visible {
+    box-shadow: 0 0 0 2px var(--cw-ink-1), var(--cw-card-shadow-hover);
+  }
+
+  .ayl-cw-card.is-pressing {
+    transform: scale(0.984);
+    transition: transform 95ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* 1px machined metallic specular rim following pointer (zero text raster blur) */
+  .ayl-cw-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0;
+    background: radial-gradient(220px circle at var(--cw-mx) var(--cw-my), rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.06) 55%, transparent 75%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    transition: opacity 260ms ease;
+  }
+  html[data-theme="light"] .ayl-cw-card::before {
+    background: radial-gradient(220px circle at var(--cw-mx) var(--cw-my), rgba(17, 19, 24, 0.24), transparent 72%);
+  }
+  .ayl-cw-card:hover::before { opacity: 1; }
+
+  /* Monochrome pointer radial optical sheen */
+  .ayl-cw-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+    background: radial-gradient(300px circle at var(--cw-mx) var(--cw-my), var(--cw-spot), transparent 65%);
+    transition: opacity 260ms ease;
+  }
+  .ayl-cw-card:hover::after { opacity: 1; }
+
+  .ayl-cw-card > * { position: relative; z-index: 2; }
+
+  .ayl-cw-hero {
+    background: var(--cw-hero-bg);
+    color: var(--cw-hero-fg);
+    border-color: var(--cw-hero-border);
+    box-shadow: var(--cw-hero-shadow);
+  }
+  .ayl-cw-hero::after {
+    background: radial-gradient(340px circle at var(--cw-mx) var(--cw-my), rgba(255, 255, 255, 0.11), transparent 65%);
+  }
+
+  /* Topographic silk contour parallax layer */
+  .ayl-cw-topo-bg {
+    position: absolute;
+    inset: -14px;
+    z-index: 0 !important;
+    pointer-events: none;
+    opacity: 0.85;
+    transform: translate3d(var(--cw-px), var(--cw-py), 0);
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease;
+  }
+  .ayl-cw-card:hover .ayl-cw-topo-bg { opacity: 1; }
+
+  .ayl-cw-span2 { grid-column: span 2; }
+  .ayl-cw-tall { grid-row: span 2; }
+
+  /* Inactive visual dampening when hardware switch is Off */
+  .ayl-cw-card[data-active="0"] .ayl-cw-dimmable {
+    opacity: 0.42;
+    filter: grayscale(0.5);
+    transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), filter 320ms ease;
+  }
+  .ayl-cw-card[data-active="1"] .ayl-cw-dimmable {
+    opacity: 1;
+    filter: none;
+    transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), filter 320ms ease;
+  }
+
+  /* Header */
+  .ayl-cw-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .ayl-cw-id {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .ayl-cw-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--cw-ico-bg);
+    color: var(--cw-ico-fg);
+    border: 1px solid var(--cw-ico-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-weight: 700;
+    font-size: 14px;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ayl-cw-card:hover .ayl-cw-ico { transform: scale(1.05); }
+  .ayl-cw-hero .ayl-cw-ico {
+    background: #FFFFFF;
+    color: #111318;
+    border-color: transparent;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  }
+  .ayl-cw-title {
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+  }
+  .ayl-cw-sub {
+    font-size: 11.5px;
+    color: var(--cw-ink-3);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ayl-cw-hero .ayl-cw-sub { color: var(--cw-hero-sub); }
+
+  /* Hardware Physical Pill Switch (On / Off with rubber squish physics) */
+  .ayl-cw-stage button.ayl-cw-switch {
+    position: relative;
+    width: 58px;
+    min-width: 58px;
+    height: 28px;
+    min-height: 28px;
+    border-radius: 999px;
+    border: none;
+    padding: 0;
+    margin: 0;
+    line-height: 1;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+    background: var(--cw-sw-off-bg);
+    color: var(--cw-sw-off-fg);
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    transition: background-color 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ayl-cw-stage button.ayl-cw-switch:hover {
+    background: var(--cw-sw-off-bg);
+    transform: scale(1.04);
+  }
+  .ayl-cw-stage button.ayl-cw-switch:active { transform: scale(0.95); }
+  .ayl-cw-stage button.ayl-cw-switch[aria-pressed="true"],
+  .ayl-cw-stage button.ayl-cw-switch[aria-pressed="true"]:hover {
+    background: var(--cw-sw-on-bg);
+    color: var(--cw-sw-on-fg);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  }
+  .ayl-cw-stage .ayl-cw-hero button.ayl-cw-switch[aria-pressed="true"],
+  .ayl-cw-stage .ayl-cw-hero button.ayl-cw-switch[aria-pressed="true"]:hover {
+    background: #FFFFFF;
+    color: #111318;
+  }
+  .ayl-cw-stage button.ayl-cw-switch .ayl-cw-switch-label {
+    position: absolute;
+    top: 50%;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    pointer-events: none;
+    transition: opacity 200ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ayl-cw-stage button.ayl-cw-switch .ayl-cw-switch-label.is-on-lbl { left: 10px; opacity: 0; transform: translate(-3px, -50%); }
+  .ayl-cw-stage button.ayl-cw-switch .ayl-cw-switch-label.is-off-lbl { right: 9px; opacity: 1; transform: translate(0, -50%); }
+  .ayl-cw-stage button.ayl-cw-switch[aria-pressed="true"] .is-on-lbl { opacity: 1; transform: translate(0, -50%); }
+  .ayl-cw-stage button.ayl-cw-switch[aria-pressed="true"] .is-off-lbl { opacity: 0; transform: translate(3px, -50%); }
+
+  .ayl-cw-stage button.ayl-cw-switch .ayl-cw-knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--cw-sw-knob-off);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+    transform: translate3d(0, 0, 0);
+    transition:
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 240ms ease;
+  }
+  .ayl-cw-stage button.ayl-cw-switch[aria-pressed="true"] .ayl-cw-knob {
+    background: var(--cw-sw-knob-on);
+    transform: translate3d(30px, 0, 0);
+  }
+  .ayl-cw-stage .ayl-cw-hero button.ayl-cw-switch[aria-pressed="true"] .ayl-cw-knob { background: #111318; }
+  .ayl-cw-stage button.ayl-cw-switch:active .ayl-cw-knob { width: 27px; }
+  .ayl-cw-stage button.ayl-cw-switch[aria-pressed="true"]:active .ayl-cw-knob { transform: translate3d(25px, 0, 0); }
+
+  /* Circular Go Button (>) */
+  .ayl-cw-go {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--cw-go-bg);
+    color: var(--cw-go-fg);
+    border: 1px solid var(--cw-go-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transform: translate(var(--cw-gx), var(--cw-gy));
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
+  }
+  .ayl-cw-go svg {
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ayl-cw-card:hover .ayl-cw-go { transform: translate(var(--cw-gx), var(--cw-gy)) scale(1.06); }
+  .ayl-cw-card:hover .ayl-cw-go svg { transform: translateX(1.8px); }
+  .ayl-cw-hero .ayl-cw-go {
+    background: #FFFFFF;
+    color: #111318;
+    border-color: transparent;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+  }
+  .ayl-cw-go.is-sm { width: 28px; height: 28px; }
+
+  /* 1) WeChat Moect — Fanning Stacked Cards */
+  .ayl-cw-moect-body {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: auto;
+  }
+  .ayl-cw-big-num {
+    font-size: 38px;
+    font-weight: 750;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .ayl-cw-big-num small {
+    font-size: 14px;
+    font-weight: 500;
+    opacity: 0.6;
+    margin-left: 4px;
+    letter-spacing: 0;
+  }
+  .ayl-cw-moect-meta {
+    font-size: 12px;
+    opacity: 0.64;
+    margin-top: 8px;
+  }
+  .ayl-cw-stack {
+    position: relative;
+    width: 210px;
+    height: 118px;
+    flex-shrink: 0;
+  }
+  .ayl-cw-stk {
+    position: absolute;
+    right: 0;
+    width: 184px;
+    height: 58px;
+    border-radius: 15px;
+    padding: 9px 13px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), background-color 280ms ease;
+    will-change: transform;
+  }
+  .ayl-cw-stk-b2 {
+    top: 2px;
+    right: 20px;
+    transform: rotate(5.5deg);
+    background: rgba(255, 255, 255, 0.10);
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 11px;
+  }
+  .ayl-cw-stk-b1 {
+    top: 25px;
+    right: 10px;
+    transform: rotate(2.2deg);
+    background: rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 11.5px;
+  }
+  .ayl-cw-stk-f {
+    bottom: 0;
+    right: 0;
+    height: 62px;
+    background: #23262E;
+    color: #FFFFFF;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.48);
+  }
+  .ayl-cw-card:hover .ayl-cw-stk-b2 { transform: translate3d(-6px, -8px, 0) rotate(9.5deg); }
+  .ayl-cw-card:hover .ayl-cw-stk-b1 { transform: translate3d(-3px, -4px, 0) rotate(4.2deg); }
+  .ayl-cw-card:hover .ayl-cw-stk-f { transform: translate3d(0, 2px, 0); }
+  .ayl-cw-stk-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11.5px; }
+  .ayl-cw-stk-row span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .ayl-cw-stk-row span:last-child { flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 82px; }
+  .ayl-cw-stk-num { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ayl-cw-dual-dots { display: inline-flex; align-items: center; }
+  .ayl-cw-dual-dots i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .ayl-cw-dual-dots i:first-child { background: #E5E7EB; }
+  .ayl-cw-dual-dots i:last-child { background: #71717A; margin-left: -4px; }
+
+  /* 2) PC Perception — Tactile Thick Pill Meter */
+  .ayl-cw-pc-main {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .ayl-cw-pc-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .ayl-cw-pc-app {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ayl-cw-pc-idle {
+    font-size: 12px;
+    color: var(--cw-ink-3);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .ayl-cw-meter {
+    height: 36px;
+    border-radius: 999px;
+    background: var(--cw-meter-track);
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid var(--cw-line);
+    overflow: hidden;
+  }
+  .ayl-cw-meter-fill {
+    height: 100%;
+    width: var(--meter-pct, 62%);
+    min-width: 78px;
+    border-radius: 999px;
+    background: var(--cw-meter-fill);
+    color: var(--cw-meter-fill-fg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    font-size: 11.5px;
+    font-weight: 600;
+    transition: width 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ayl-cw-meter-fill::after {
+    content: "";
+    width: 2px;
+    height: 12px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.52;
+  }
+  .ayl-cw-card[data-active="0"] .ayl-cw-meter-fill { width: 22% !important; }
+  .ayl-cw-meter-val {
+    padding: 0 14px 0 8px;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* 3) iPhone Tall Card — 270° Precision Dial */
+  .ayl-cw-dial-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin: auto 0;
+    gap: 2px;
+  }
+  .ayl-cw-dial-tag {
+    font-size: 10.5px;
+    font-weight: 650;
+    color: var(--cw-ink-3);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .ayl-cw-dial-box {
+    position: relative;
+    width: 184px;
+    height: 162px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ayl-cw-dial-svg { width: 184px; height: 184px; overflow: visible; }
+  .ayl-cw-dial-tick {
+    stroke: var(--cw-dial-off);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    transition: stroke 300ms ease, stroke-width 220ms ease;
+  }
+  .ayl-cw-dial-tick.is-on { stroke: var(--cw-dial-on); stroke-width: 2.15; }
+  .ayl-cw-dial-tick.is-major { stroke-width: 2.6; }
+  .ayl-cw-card[data-active="0"] .ayl-cw-dial-tick.is-on { stroke: var(--cw-dial-off); }
+  .ayl-cw-dial-core {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -44%);
+    width: 108px;
+    height: 108px;
+    border-radius: 50%;
+    background: var(--cw-dial-core);
+    box-shadow: var(--cw-dial-core-shadow);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    text-align: center;
+    transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 340ms ease;
+  }
+  .ayl-cw-card:hover .ayl-cw-dial-core {
+    transform: translate(-50%, -44%) scale(1.045);
+  }
+  .ayl-cw-dial-app {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    max-width: 92px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ayl-cw-dial-ago {
+    font-size: 11px;
+    color: var(--cw-ink-3);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ayl-cw-dial-foot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--cw-line);
+  }
+  .ayl-cw-dial-kv span { display: block; font-size: 11px; color: var(--cw-ink-3); }
+  .ayl-cw-dial-kv strong { display: block; font-size: 15px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+  /* 4) NetEase Music — Monochrome Vinyl + Breathing Symmetric Waveform */
+  .ayl-cw-ncm-body {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-top: auto;
+  }
+  .ayl-cw-vinyl {
+    width: 92px;
+    height: 92px;
+    border-radius: 20px;
+    flex-shrink: 0;
+    background:
+      radial-gradient(circle at 50% 50%, #F4F5F7 0 9%, #181A20 10% 13%, #DFE3EA 14% 25%, #2B2F3A 26% 27%, #BFC6D1 28% 36%, #242832 37% 38%, #68707F 39% 46%, #14161C 47% 100%);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    border: 1px solid var(--cw-line);
+    position: relative;
+    overflow: hidden;
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ayl-cw-card:hover .ayl-cw-vinyl {
+    border-radius: 50%;
+    transform: rotate(32deg) scale(1.03);
+  }
+  .ayl-cw-ncm-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .ayl-cw-ncm-track {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ayl-cw-ncm-artist {
+    font-size: 12px;
+    color: var(--cw-ink-3);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ayl-cw-wave {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 32px;
+  }
+  .ayl-cw-wbar {
+    width: 3px;
+    border-radius: 99px;
+    background: var(--cw-wave-off);
+    transform-origin: center;
+    transition: transform 240ms ease, background-color 240ms ease;
+  }
+  .ayl-cw-wbar.is-on { background: var(--cw-wave-on); }
+  .ayl-cw-card:hover .ayl-cw-wbar.is-on {
+    animation: aylCwWavePulse 1.15s ease-in-out infinite alternate;
+    animation-delay: var(--d, 0ms);
+  }
+  @keyframes aylCwWavePulse {
+    from { transform: scaleY(0.72); }
+    to { transform: scaleY(1.18); }
+  }
+  .ayl-cw-ncm-foot {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--cw-ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 5) X Card — Silk Contour Quote */
+  .ayl-cw-x-quote {
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.55;
+    letter-spacing: -0.01em;
+    margin-top: auto;
+    color: var(--cw-hero-fg);
+    opacity: 0.94;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .ayl-cw-x-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .ayl-cw-x-time {
+    font-size: 11.5px;
+    opacity: 0.56;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 6 & 7) Small 1x1 Hardware Tiles (Bilibili & Douyin) */
+  .ayl-cw-sm-foot {
+    margin-top: auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ayl-cw-sm-name { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+  .ayl-cw-sm-pill {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--cw-chip-bg);
+    color: var(--cw-ink-2);
+  }
+
+  /* Drill-down Top Navigation Bar (when inside a specific app's config) */
+  .ayl-cw-drillbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    border-radius: 16px;
+    background: var(--ln-bg-surface, #12151C);
+    border: 1px solid var(--ln-border-default, rgba(255, 255, 255, 0.085));
+    box-shadow: var(--ln-card-shadow);
+  }
+  .ayl-cw-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 13px 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--ln-border-default, rgba(255, 255, 255, 0.10));
+    background: var(--ln-bg-control, rgba(255, 255, 255, 0.06));
+    color: var(--ln-text-primary, #F2F4F8);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+  }
+  .ayl-cw-back-btn:hover { background: var(--ln-bg-hover, rgba(255, 255, 255, 0.11)); transform: translateX(-2px); }
+  .ayl-cw-back-btn:active { transform: scale(0.96); }
+  .ayl-cw-drill-left { display: inline-flex; align-items: center; gap: 10px; }
+  .ayl-cw-drill-title { font-size: 13.5px; font-weight: 650; color: var(--ln-text-primary); }
+  .ayl-cw-quick-bar { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .ayl-cw-qpill {
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ln-text-muted, #848C9E);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease, transform 140ms ease;
+  }
+  .ayl-cw-qpill:hover { color: var(--ln-text-primary); background: var(--ln-bg-hover); }
+  .ayl-cw-qpill:active { transform: scale(0.96); }
+  .ayl-cw-qpill.is-active {
+    background: var(--ln-text-primary, #F4F5F7);
+    color: var(--ln-bg-app, #08090A);
+    font-weight: 650;
+  }
+
+  @media (max-width: 1120px) {
+    .ayl-cw-bento {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto;
+    }
+    .ayl-cw-card { min-height: 196px; }
+    .ayl-cw-tall { grid-row: span 1; }
+  }
+  @media (max-width: 680px) {
+    .ayl-cw-bento { grid-template-columns: 1fr; }
+    .ayl-cw-span2 { grid-column: span 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ayl-cw-card, .ayl-cw-stk, .ayl-cw-vinyl, .ayl-cw-wbar, .ayl-cw-knob {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
 }

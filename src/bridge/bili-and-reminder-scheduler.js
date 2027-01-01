@@ -48,9 +48,15 @@ export function createBiliAndReminderRuntime(deps) {
     selfIdentityTextV2,
     noteReceiveHealth,
     onReminderTriggered = null,
+    getPublicInterestSeeds = null,
     appendActivity,
     log,
   } = deps;
+
+  let interestSeedsProvider = typeof getPublicInterestSeeds === 'function' ? getPublicInterestSeeds : null;
+  function setPublicInterestSeedsProvider(fn) {
+    interestSeedsProvider = typeof fn === 'function' ? fn : null;
+  }
 
   let dshReady = false;
   let currentMode = 'chat';
@@ -120,7 +126,15 @@ export function createBiliAndReminderRuntime(deps) {
 
     biliRuntime.roamBusy = true;
     try {
-      const pick = await biliClient.runSilentRoamPick(bCfg, { force });
+      let extraKeywords = [];
+      if (typeof interestSeedsProvider === 'function') {
+        try {
+          const res = interestSeedsProvider();
+          const list = Array.isArray(res) ? res : (Array.isArray(res?.seeds) ? res.seeds : []);
+          extraKeywords = list.map((x) => (typeof x === 'string' ? x : x?.term)).filter(Boolean);
+        } catch {}
+      }
+      const pick = await biliClient.runSilentRoamPick(bCfg, { force, extraKeywords });
       if (!pick.triggered || !pick.video) {
         return { ok: true, ...pick };
       }
@@ -662,5 +676,6 @@ export function createBiliAndReminderRuntime(deps) {
     reportOnebotHealth,
     pollOnebotStatus,
     startOnebotWatch,
+    setPublicInterestSeedsProvider,
   };
 }

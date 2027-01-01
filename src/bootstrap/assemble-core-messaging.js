@@ -1081,6 +1081,7 @@ export async function assembleCoreMessaging(ctx) {
   const autonomyPortProxy = {
     buildNotebookContextLine: (...a) => services.optional('autonomy')?.buildNotebookContextLine?.(...a) || '',
     buildLiveWorldBriefLine: (o) => services.optional('perception.hub')?.buildLiveWorldBrief?.(o)?.text || '',
+    buildMoodPromptHint: (...a) => services.optional('autonomy')?.buildMoodPromptHint?.(...a) || '',
     getCompatOwnerStatus: (...a) => services.optional('autonomy')?.getCompatOwnerStatus?.(...a) || null,
     buildProactivePromptContext: (...a) => services.optional('autonomy')?.buildProactivePromptContext?.(...a) || { zoneC: '' },
     listAlarms: (...a) => services.optional('autonomy')?.listAlarms?.(...a) || [],

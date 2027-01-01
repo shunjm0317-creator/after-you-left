@@ -27,7 +27,7 @@
     slang: 'daily',
     interact: 'behavior',
     channels: 'channels',
-    onboarding: 'channels',
+    onboarding: 'ops',
     sessions: 'channels',
     bilibili: 'channels',
     douyin: 'channels',

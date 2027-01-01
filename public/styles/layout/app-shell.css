@@ -16,24 +16,34 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 精简自动淡出滚条，告别 Windows 粗灰原生滚动条 */
-.ts-context-sidebar #mainNav::-webkit-scrollbar,
+/* 隐藏侧边栏原生滚动条，改由 iOS 18 液态玻璃浮层指示条接管；副栏保留无背景细玻璃条 */
+.ts-context-sidebar #mainNav::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 .ts-companion-rail::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
-.ts-context-sidebar #mainNav::-webkit-scrollbar-track,
+.ts-companion-rail::-webkit-scrollbar-button {
+  display: none;
+}
 .ts-companion-rail::-webkit-scrollbar-track {
   background: transparent;
 }
-.ts-context-sidebar #mainNav::-webkit-scrollbar-thumb,
 .ts-companion-rail::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.24);
   border-radius: 999px;
 }
-.ts-context-sidebar #mainNav:hover::-webkit-scrollbar-thumb,
 .ts-companion-rail:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.42);
+}
+[data-theme="light"] .ts-companion-rail::-webkit-scrollbar-thumb {
   background: rgba(15, 23, 42, 0.20);
+}
+[data-theme="light"] .ts-companion-rail:hover::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.38);
 }
 
 /* ── Top Header Bar (52px fixed · Frosted Daylight + Overflow-Proof) ── */
@@ -560,7 +570,16 @@ body {
   color: var(--text-muted);
 }
 
-/* Main nav inside Context Sidebar */
+/* Main nav scroll shell + iOS 18 Liquid-Glass Home-Indicator Scrollbar */
+.ts-context-sidebar .nav-scroll-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .ts-context-sidebar #mainNav {
   display: flex;
   flex-direction: column;
@@ -570,7 +589,111 @@ body {
   overflow-y: auto;
   overflow-x: hidden;
   padding-bottom: 8px;
-  scrollbar-width: thin;
+  padding-right: 10px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.ts-context-sidebar .ios-glass-scrollbar {
+  position: absolute;
+  top: 8px;
+  bottom: 12px;
+  right: 0;
+  width: 10px;
+  background: transparent;
+  pointer-events: none;
+  z-index: 8;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.ts-context-sidebar .ios-glass-scrollbar.is-scrollable {
+  opacity: 1;
+}
+
+.ts-context-sidebar .ios-glass-scroll-thumb {
+  position: absolute;
+  top: 0;
+  right: 1px;
+  width: 3px;
+  height: 22px;
+  border-radius: 999px;
+  pointer-events: auto;
+  cursor: grab;
+  /* 深色背景：纤细液态小白条 */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.66) 0%, rgba(235, 241, 255, 0.34) 100%);
+  border: 0.5px solid rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.80),
+    0 1px 6px rgba(0, 0, 0, 0.28);
+  opacity: 0.86;
+  transition:
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.38s ease,
+    background 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+/* 1秒静止后：平滑缩短收拢到正中并完全淡出隐藏 */
+.ts-context-sidebar .ios-glass-scrollbar.is-idle .ios-glass-scroll-thumb {
+  width: 2.5px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.42s ease;
+}
+
+/* 唤醒过渡态：从中间一小节丝滑舒展回真实滚动条 */
+.ts-context-sidebar .ios-glass-scrollbar.is-waking .ios-glass-scroll-thumb {
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease;
+}
+
+.ts-context-sidebar .ios-glass-scroll-thumb:hover,
+.ts-context-sidebar .ios-glass-scrollbar.is-dragging .ios-glass-scroll-thumb {
+  width: 4px;
+  opacity: 0.96;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(235, 241, 255, 0.56) 100%);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.94),
+    0 1px 10px rgba(255, 255, 255, 0.14);
+}
+
+.ts-context-sidebar .ios-glass-scrollbar.is-dragging .ios-glass-scroll-thumb {
+  cursor: grabbing;
+}
+
+/* 浅色背景：纤细液态小黑条 */
+[data-theme="light"] .ts-context-sidebar .ios-glass-scroll-thumb {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.58) 0%, rgba(30, 41, 59, 0.32) 100%);
+  border: 0.5px solid rgba(15, 23, 42, 0.22);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.24),
+    0 1px 5px rgba(15, 23, 42, 0.14);
+}
+
+[data-theme="light"] .ts-context-sidebar .ios-glass-scroll-thumb:hover,
+[data-theme="light"] .ts-context-sidebar .ios-glass-scrollbar.is-dragging .ios-glass-scroll-thumb {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.80) 0%, rgba(30, 41, 59, 0.54) 100%);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.30),
+    0 1px 8px rgba(15, 23, 42, 0.20);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-context-sidebar .ios-glass-scroll-thumb,
+  .ts-context-sidebar .ios-glass-scrollbar.is-idle .ios-glass-scroll-thumb,
+  .ts-context-sidebar .ios-glass-scrollbar.is-waking .ios-glass-scroll-thumb {
+    transition: none;
+  }
 }
 
 .ts-context-sidebar .nav-module-group {

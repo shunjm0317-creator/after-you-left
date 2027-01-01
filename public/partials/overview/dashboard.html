@@ -2,8 +2,47 @@
   <!-- Flat underline Sub-Tabs (immediately under Page Heading — 1:1 Studio Daylight Blueprint) -->
   <div id="ovMainTabs" class="ts-subtabs" role="tablist" aria-label="猫的世界视图">
     <button type="button" role="tab" id="ovTabBtnSummary" class="is-active" data-ov-tab="summary" aria-selected="true" aria-controls="ovPanelSummary">概览</button>
+    <button type="button" role="tab" id="ovTabBtnMood" data-ov-tab="mood" aria-selected="false" aria-controls="ovPanelMood" tabindex="-1">心境</button>
     <button type="button" role="tab" id="ovTabBtnEngine" data-ov-tab="engine" aria-selected="false" aria-controls="section-engine" tabindex="-1">模型与引擎</button>
     <button type="button" role="tab" id="ovTabBtnDiagnostics" data-ov-tab="diagnostics" aria-selected="false" aria-controls="ovPanelDiagnostics" tabindex="-1">测速与并发</button>
+    <button type="button" role="tab" id="ovTabBtnLife" data-ov-tab="life" aria-selected="false" aria-controls="section-after-you-life" tabindex="-1">日程与衣柜</button>
+  </div>
+
+  <!-- Panel 1.5: Mood (WebGL SiriSheet Orb + 24h Traceable Smooth Curve, strictly read-only) -->
+  <div id="ovPanelMood" class="ts-ov-panel" role="tabpanel" aria-labelledby="ovTabBtnMood" data-ov-panel="mood" hidden>
+    <div class="mo-stage">
+      <div class="mo-hero" id="moodHeroStage">
+        <div class="mo-orb-host" id="moodOrbHost" role="img" aria-label="此刻心境">
+          <canvas id="moodSiriCanvas" class="mo-orb-canvas" aria-hidden="true"></canvas>
+          <div id="moodSiriFallback" class="mo-orb-fallback" aria-hidden="true" hidden></div>
+        </div>
+        <p class="mo-hint-line" id="moodHintLine" role="status">
+          <span class="mo-hint-dot" id="moodHintDot" aria-hidden="true"></span>
+          <span class="mo-hint-state" id="moodHintState">平稳松弛</span>
+          <span class="mo-hint-sep" id="moodHintSep" aria-hidden="true">·</span>
+          <span class="mo-hint-reason" id="moodHintReason">心境平稳清透，波澜不惊</span>
+        </p>
+      </div>
+
+      <div class="mo-curve-card">
+        <div class="mo-curve-head">
+          <h3 class="mo-curve-title">24 小时心境流转</h3>
+          <span class="mo-curve-sub">移动至曲线节点追溯情绪变化原因</span>
+        </div>
+        <div class="mo-curve-stage">
+          <svg id="moodCurveSvg" class="mo-curve-svg" viewBox="0 0 960 220" preserveAspectRatio="none" aria-label="24 小时平滑心情曲线"></svg>
+          <div class="mo-curve-tooltip" id="moodCurveTooltip" aria-hidden="true">
+            <div class="mo-tt-top">
+              <span class="mo-tt-dot"></span>
+              <span class="mo-tt-label">平稳松弛</span>
+              <span class="mo-tt-time">--:--</span>
+            </div>
+            <div class="mo-tt-reason"></div>
+          </div>
+          <div class="mo-curve-empty" id="moodCurveEmpty" hidden>静默记录中…</div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Panel 1: Summary (1:1 Studio Daylight Blueprint) -->
@@ -15,7 +54,7 @@
         <span class="ts-section-meta">24H · LIVE</span>
       </div>
       <div class="ts-kpi-grid" aria-label="核心运行指标">
-        <button type="button" class="ts-kpi-card is-interactive" data-view="channels" title="OneBot 连通与活跃会话">
+        <button type="button" class="ts-kpi-card is-interactive" data-view="onboarding" title="OneBot 连通与活跃会话">
           <div class="ts-kpi-top">
             <span class="ts-kpi-label">活跃会话</span>
             <span class="ts-kpi-ico is-blue" aria-hidden="true">
@@ -28,7 +67,7 @@
           </div>
           <div class="ts-kpi-foot">
             <span class="ts-delta-chip is-up" id="ovKpiConnPill">检测连接中</span>
-            <span class="ts-kpi-cta">频道 →</span>
+            <span class="ts-kpi-cta">接入 →</span>
           </div>
         </button>
 
@@ -87,7 +126,7 @@
           </div>
         </button>
 
-        <button type="button" id="ovAutonomyTile" class="ts-ring-card" data-view="life" data-target="section-autonomy-center" title="点击进入生活与自驱作息">
+        <button type="button" id="ovAutonomyTile" class="ts-ring-card" data-view="life" data-target="section-autonomy-center" title="点击进入自驱中心">
           <span class="ts-wl-ring-slot" id="ovAutonomyRing" aria-hidden="true"></span>
           <div class="ts-ring-card-body">
             <div class="ts-ring-card-title" id="ovAutonomyTitle">自驱作息 · 就绪</div>

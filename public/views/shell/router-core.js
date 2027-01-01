@@ -2,15 +2,16 @@
   const __run = function (AYL) {
 // Presentation layer: keep every existing control mounted so drafts and API contracts survive navigation.
 const consolePages = {
-  overview: ['猫的世界', '让每一次连接，都自然发生。', '首页保持晴空极简呼吸感，模型路由与极速测速收进顶部标签。'],
+  overview: ['猫的世界', '让每一次连接，都自然发生。', '首页保持晴空极简呼吸感，模型路由、极速测速与日程衣柜收进顶部标签。'],
   live: ['猫猫围观', '所思所行，尽收眼底。', '实时透视智能体思考摘要与工具调用流水，支持随时注入管理员指令。'],
   memory: ['记忆中心', '记住每一份默契，也守住边界。', '分层记忆档案、今日滚动记忆与日志手账、L0 真源与人物档案。'],
   'world-end': ['世界的尽头', '最懂你的镜子，而非复刻你。', '全插件唯一学习与 AI 蒸馏总入口，含按需断电门禁、四列光纤矩阵与只读 3D 记忆神经星环。'],
-  life: ['生活与衣柜', '日常节律与文字衣柜，同屏联动。', '每日日程时间轴、6 标签文字衣柜与自驱作息、思绪夜思统一编排。'],
+  life: ['自驱中心', '自主作息节律与深度夜思编排。', '自驱心跳、作息节律、主动陪伴触发器与思绪夜思统一调度。'],
   persona: ['形象与声音', '赋予角色独特灵魂与声音。', '角色卡与世界书、声线 TTS（配 Voice Glow 试听）、生图锁脸与表情包统一归口。'],
   'social-v2': ['聊天策略', '自主参与，恰到好处。', '场景预设、群聊白名单、分群主动冒泡、工具开关与扩展玩法。'],
-  channels: ['平台接入', '一个入口管理全部外部频道与全局感知。', 'QQ/微信/Moect流、B站、抖音、网易云、本机电脑、苹果手机与 X 统一集中接入。'],
+  channels: ['平台接入', '一个入口管理全部外部频道与全局感知。', '微信 Moect 流、B站、抖音、网易云、本机电脑、苹果手机与 X 统一集中接入。'],
   interact: ['互动桌面', '在桌面与牌桌间随时互动。', 'Live2D 桌宠交互标定与联机小游戏牌桌同台收纳。'],
+  onboarding: ['QQ 与微信', '稳定接入，实时在线。', 'OneBot / SnowLuma 协议端连接、后台进程托管、微信并发通道与端口自愈守护。'],
   usage: ['花费账本', '每一次思考，都算得清楚。', '丝滑曲线滑动查询全天 Token 花费、吞吐量与缓存节省，附单轮 Prompt 构成与模型明细。'],
   ops: ['安全与运维', '明确边界，井然有序。', '22 项动作权限、入群 0-Token 审批、/agy 远程派活与一键环境体检自愈。'],
   'social-v1': ['一代仿真', '为自然对话，设定合适的节奏。', '调整一代仿真参与概率、周期与分条发送。'],
@@ -19,7 +20,8 @@ const consolePages = {
 };
 
 const consolePageAliases = {
-  onboarding: 'channels',
+  qq: 'onboarding',
+  'qq-wechat': 'onboarding',
   sessions: 'social-v2',
   whitelist: 'social-v2',
   bilibili: 'channels',
@@ -90,6 +92,9 @@ function ensurePageBootLoaded(page) {
     if (typeof window.hydrateBlueprintHub === 'function') window.hydrateBlueprintHub('life');
   } else if (page === 'channels') {
     if (typeof window.hydrateBlueprintHub === 'function') window.hydrateBlueprintHub('channels');
+  } else if (page === 'onboarding') {
+    if (typeof loadOnboardingConfig === 'function') void loadOnboardingConfig();
+    if (typeof loadAfterYouPanel === 'function') void loadAfterYouPanel();
   } else if (page === 'interact') {
     if (typeof window.hydrateBlueprintHub === 'function') window.hydrateBlueprintHub('interact');
   } else if (page === 'social-v2') {
@@ -252,15 +257,25 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
     setPersonaMainTab(targetPersonaPanel || (typeof currentPersonaTab === 'string' ? currentPersonaTab : 'role'), { animate: false });
   }
   if (typeof window.syncBlueprintHubVisibility === 'function') {
+    const wantChannelsHome = page === 'channels' && !routeHint?.hubTab && !resolvedTarget;
     window.syncBlueprintHubVisibility(page, {
-      tab: routeHint?.hubTab || '',
+      tab: routeHint?.hubTab || (wantChannelsHome ? 'home' : ''),
       subTarget: resolvedTarget,
-      animate: false,
+      animate: wantChannelsHome && isInteractiveSwitch,
     });
   } else if (resolvedTarget && typeof window.revealSectionInSubTabs === 'function') {
     window.revealSectionInSubTabs(page, resolvedTarget);
   } else if (typeof window.syncActivePageSubTabs === 'function') {
     window.syncActivePageSubTabs(page);
+  }
+  if (page === 'onboarding') {
+    if (resolvedTarget && typeof window.setOnboardingSubTab === 'function') {
+      window.setOnboardingSubTab(resolvedTarget, { animate: false });
+    } else if (typeof window.syncOnboardingSectionVisibility === 'function') {
+      window.syncOnboardingSectionVisibility();
+    }
+  } else if (typeof window.syncOnboardingSectionVisibility === 'function') {
+    window.syncOnboardingSectionVisibility();
   }
   syncLiquidBottomDock(page);
   let activePrimaryNavBtn = null;
@@ -372,6 +387,9 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
       if (typeof refreshMemoryV3Center === 'function') void refreshMemoryV3Center();
     } else if (page === 'life' || page === 'channels' || page === 'interact' || page === 'ops') {
       if (typeof window.hydrateBlueprintHub === 'function') window.hydrateBlueprintHub(page);
+    } else if (page === 'onboarding') {
+      if (typeof loadOnboardingConfig === 'function') void loadOnboardingConfig();
+      if (typeof loadAfterYouPanel === 'function') void loadAfterYouPanel();
     } else if (page === 'market') {
       if (typeof renderMarketPage === 'function') renderMarketPage();
       if (typeof refreshExtensionMarket === 'function') void refreshExtensionMarket({ force: false });

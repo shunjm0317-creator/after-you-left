@@ -83,6 +83,17 @@ export function createDouyinDenoisingFunnel({ getCircadianStatus = () => null } 
 
   return {
     observeLikeOrFavorite,
+    getPromotedThemes: (nowMs = Date.now()) => {
+      prune(nowMs);
+      const out = [];
+      for (const [themeKey, list] of buckets.entries()) {
+        const distinctDays = new Set(list.map((x) => x.bioDayKey)).size;
+        if (list.length >= MIN_HITS && distinctDays >= MIN_BIO_DAYS) {
+          out.push({ themeKey, hits: list.length, distinctDays });
+        }
+      }
+      return out.sort((a, b) => b.hits - a.hits);
+    },
     getStats: (nowMs = Date.now()) => {
       prune(nowMs);
       let promotedThemes = 0;
@@ -100,6 +111,7 @@ export function createDouyinPersonalConnector({
   runtimeDb,
   getConfig = () => ({}),
   getDouyinCdp = () => null,
+  getDouyinWatch = () => null,
   worldEndManager = null,
   perceptionHub = null,
   sceneSocialHooks = null,
@@ -113,6 +125,7 @@ export function createDouyinPersonalConnector({
   const sameDayRawSamples = []; // 近 24h 原始喜欢/收藏摘要（专供每日全景蒸馏看当日情绪氛围，不直接晋升长期爱好）
   let timer = null;
   let polling = false;
+  let pendingPersonalPoll = false;
 
   function pruneSameDaySamples(nowMs) {
     const cutoff = nowMs - 24 * 3_600_000;
@@ -239,12 +252,22 @@ export function createDouyinPersonalConnector({
     };
   }
 
-  async function pollOnce({ inlineSnapshot = null } = {}) {
+  async function pollOnce({ inlineSnapshot = null, force = false } = {}) {
     if (polling) return { ok: false, reason: 'busy' };
     const socCfg = getConfig()?.socialWatch || {};
     if (!socCfg.douyinPersonalEnabled && !inlineSnapshot) {
       return { ok: false, reason: 'douyin_personal_disabled' };
     }
+    // 温和让行机制：若自驱正在刷抖音且非手动强制采集，先挂待办等本轮刷完顺势复用浏览器秒采，零切屏打断
+    if (!inlineSnapshot && !force) {
+      const watchRunning = Boolean(getDouyinWatch?.()?.getWatchSnapshot?.()?.runtime?.running);
+      if (watchRunning) {
+        pendingPersonalPoll = true;
+        log?.('[douyin-personal] 检测到自驱正在刷抖音，已挂起 8h 采集待本轮结束后顺势执行（温和让行）');
+        return { ok: true, deferred: true, reason: 'yield_to_active_watch' };
+      }
+    }
+    pendingPersonalPoll = false;
     polling = true;
     const nowMs = now();
     try {
@@ -300,6 +323,21 @@ export function createDouyinPersonalConnector({
     }
   }
 
+  function onAutonomousWatchStopped({ delayMs = 1500 } = {}) {
+    if (!pendingPersonalPoll || polling) return false;
+    pendingPersonalPoll = false;
+    const waitMs = Math.max(0, Number(delayMs) || 0);
+    if (waitMs === 0) {
+      return pollOnce({ force: true }).catch(() => ({ ok: false }));
+    }
+    // 稍延 1.5s 等视频暂停稳态后顺势复用同一浏览器秒采
+    const t = setTimeout(() => {
+      void pollOnce({ force: true }).catch(() => {});
+    }, waitMs);
+    t.unref?.();
+    return true;
+  }
+
   return {
     start,
     stop,
@@ -307,6 +345,10 @@ export function createDouyinPersonalConnector({
     pollOnce,
     ingestPersonalSnapshot,
     getRecentSameDayLikes,
+    getPromotedThemes: (ts = now()) => funnel.getPromotedThemes(ts),
     getFunnelStats: () => funnel.getStats(now()),
+    isPolling: () => polling,
+    hasPendingPoll: () => pendingPersonalPoll,
+    onAutonomousWatchStopped,
   };
 }

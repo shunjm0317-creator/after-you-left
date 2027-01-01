@@ -2058,7 +2058,7 @@ export function createBiliClient({
    * 仅在作息时间窗内且未超日配额时搜索候选，过滤黑名单与历史已读视频后，
    * 预先提取好字幕 + 热评 + 九宫格雪碧图，最后一次性交付给上层唤醒大模型（绝不空转烧 Token，绝不自动点赞）。
    */
-  async function runSilentRoamPick(biliCfg = {}, { force = false } = {}) {
+  async function runSilentRoamPick(biliCfg = {}, { force = false, extraKeywords = [] } = {}) {
     const cfg = normalizeBiliConfig(biliCfg);
     if (!force && !cfg.roamEnabled) {
       return { triggered: false, reason: 'roam_disabled' };
@@ -2082,10 +2082,19 @@ export function createBiliClient({
       return { triggered: false, reason: 'ban_cooldown' };
     }
 
-    const keywords = cfg.roamKeywords.length > 0 ? [...cfg.roamKeywords] : ['哈基米'];
-    for (let i = keywords.length - 1; i > 0; i -= 1) {
+    const baseKeywords = cfg.roamKeywords.length > 0 ? [...cfg.roamKeywords] : ['哈基米'];
+    for (let i = baseKeywords.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));
-      [keywords[i], keywords[j]] = [keywords[j], keywords[i]];
+      [baseKeywords[i], baseKeywords[j]] = [baseKeywords[j], baseKeywords[i]];
+    }
+    const cleanSeeds = (Array.isArray(extraKeywords) ? extraKeywords : [])
+      .map((k) => String(typeof k === 'string' ? k : (k?.term || '')).trim())
+      .filter((s) => s.length >= 2 && s.length <= 16);
+    let keywords = baseKeywords;
+    // 60% 公开兴趣反哺优先 + 40% 随机保留探索空间
+    if (cleanSeeds.length > 0 && Math.random() < 0.6) {
+      const seedPick = cleanSeeds[Math.floor(Math.random() * Math.min(cleanSeeds.length, 5))];
+      keywords = [seedPick, ...baseKeywords.filter((k) => k.toLowerCase() !== seedPick.toLowerCase())];
     }
     const seenSet = new Set(Array.isArray(store.seenBvids) ? store.seenBvids : []);
     const blackLower = cfg.roamBlacklist.map((w) => w.toLowerCase());

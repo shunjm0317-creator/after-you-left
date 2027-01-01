@@ -218,6 +218,54 @@ export function createAutonomyRoutes(ctx) {
       return true;
     }
 
+    // ── 公开记忆兴趣反哺种子与屏蔽词管理
+    if (req.method === 'GET' && p === '/api/v3/autonomy/interest-seeds') {
+      const res = typeof v3.getPublicInterestSeeds === 'function'
+        ? v3.getPublicInterestSeeds(Date.now())
+        : { seeds: [], blockedKeywords: [] };
+      sendJson({ ok: true, ...res });
+      return true;
+    }
+    if (req.method === 'POST' && p === '/api/v3/autonomy/interest-block') {
+      const body = (await readBody()) || {};
+      const res = typeof v3.updateBlockedInterestKeywords === 'function'
+        ? v3.updateBlockedInterestKeywords({
+            action: body.action === 'unblock' ? 'unblock' : 'block',
+            keyword: String(body.keyword || '').trim(),
+          })
+        : { ok: false, error: '兴趣种子模块未就绪' };
+      sendJson(res, res?.ok === false ? 400 : 200);
+      return true;
+    }
+
+    // ── 双时间尺度情感动力学最小定性状态与一键重置平稳
+    if (req.method === 'GET' && p === '/api/v3/autonomy/mood') {
+      const snap = typeof v3.getMoodSnapshot === 'function' ? v3.getMoodSnapshot(Date.now()) : null;
+      sendJson({
+        ok: Boolean(snap),
+        mood: snap
+          ? {
+              dominant: snap.dominant,
+              moodLabel: snap.moodLabel,
+              reason: snap.reason || '',
+              afterglowActive: Boolean(snap.afterglowActive),
+              afterglowReason: snap.afterglowReason || '',
+              modulation: snap.modulation || null,
+              history24h: Array.isArray(snap.history24h) ? snap.history24h : [],
+              hourlyOrbs: Array.isArray(snap.hourlyOrbs) ? snap.hourlyOrbs : [],
+            }
+          : null,
+      });
+      return true;
+    }
+    if (req.method === 'POST' && p === '/api/v3/autonomy/mood/reset') {
+      const res = typeof v3.resetMoodToCalm === 'function'
+        ? v3.resetMoodToCalm(Date.now())
+        : { ok: false, error: '心情引擎未就绪' };
+      sendJson({ ...res, snapshot: v3.getLiveSnapshot(Date.now()) }, res?.ok === false ? 400 : 200);
+      return true;
+    }
+
     // ── 动作端点
     if (req.method === 'POST' && p === '/api/v3/autonomy/actions/test-proactive') {
       try {

@@ -18,15 +18,14 @@ function syncOnboardingSectionVisibility() {
   const connectSec = document.getElementById('section-onboarding-step2');
   const launcherSec = document.getElementById('section-onboarding-launcher');
   const wechatSec = document.getElementById('section-onboarding-wechat-dual');
-  const wxMoectSec = document.getElementById('section-perception-wechat-moect');
   const checkSec = document.getElementById('section-onboarding-checklist');
   const watchdogSec = document.getElementById('section-after-you-watchdog');
   const jumpNav = document.getElementById('obJumpNav');
   const editBtn = document.getElementById('obStatusEditBtn');
 
-  // 严禁跨页泄漏：非 QQ 与微信子视图时强制保持全部 onboarding 卡片隐藏！
+  // 严禁跨页泄漏：非 QQ 与微信视图时强制保持全部 onboarding 卡片隐藏！
   if (!onPage) {
-    for (const el of [jumpNav, statusSec, connectSec, launcherSec, wechatSec, wxMoectSec, checkSec, watchdogSec]) {
+    for (const el of [jumpNav, statusSec, connectSec, launcherSec, wechatSec, checkSec, watchdogSec]) {
       if (el) el.hidden = true;
     }
     return;
@@ -49,12 +48,6 @@ function syncOnboardingSectionVisibility() {
   if (connectSec) connectSec.hidden = !showConnect;
   if (launcherSec) launcherSec.hidden = tab !== 'section-onboarding-launcher';
   if (wechatSec) wechatSec.hidden = tab !== 'section-onboarding-wechat-dual';
-  if (wxMoectSec) {
-    wxMoectSec.hidden = tab !== 'section-perception-wechat-moect';
-    if (!wxMoectSec.hidden && typeof window.refreshExternalSourcesLists === 'function') {
-      void window.refreshExternalSourcesLists();
-    }
-  }
   if (checkSec) checkSec.hidden = !(tab === 'section-onboarding-checklist' || (tab === 'section-onboarding-status' && liveConnected && !obEditExpanded));
   if (watchdogSec) {
     watchdogSec.classList.remove('persona-tab-hidden');
@@ -69,7 +62,7 @@ function syncOnboardingSectionVisibility() {
 window.syncOnboardingSectionVisibility = syncOnboardingSectionVisibility;
 
 window.setOnboardingSubTab = function (targetId, { animate = true } = {}) {
-  const obOrder = ['section-onboarding-status', 'section-onboarding-step2', 'section-onboarding-launcher', 'section-onboarding-wechat-dual', 'section-perception-wechat-moect', 'section-onboarding-checklist', 'section-after-you-watchdog'];
+  const obOrder = ['section-onboarding-status', 'section-onboarding-step2', 'section-onboarding-launcher', 'section-onboarding-wechat-dual', 'section-onboarding-checklist', 'section-after-you-watchdog'];
   const prevTab = obActiveJumpTarget || 'section-onboarding-status';
   const nextTab = targetId || 'section-onboarding-status';
   const onObPage = typeof window.isBlueprintSubViewActive === 'function'
@@ -78,7 +71,7 @@ window.setOnboardingSubTab = function (targetId, { animate = true } = {}) {
   const motion = typeof window.resolveTabDirection === 'function'
     ? window.resolveTabDirection(obOrder, prevTab, nextTab)
     : { dir: 1, span: 1, changed: prevTab !== nextTab };
-  const managed = ['section-onboarding-step2', 'section-onboarding-launcher', 'section-onboarding-wechat-dual', 'section-perception-wechat-moect', 'section-onboarding-checklist', 'section-after-you-watchdog']
+  const managed = ['section-onboarding-step2', 'section-onboarding-launcher', 'section-onboarding-wechat-dual', 'section-onboarding-checklist', 'section-after-you-watchdog']
     .map((id) => document.getElementById(id))
     .filter(Boolean);
   const prevVisible = managed.filter((el) => !el.hidden);

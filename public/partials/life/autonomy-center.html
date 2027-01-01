@@ -443,16 +443,28 @@
         </div>
         <div class="setting-row">
           <div class="setting-row-info">
-            <span class="setting-row-title">后台冲浪车道（抖音 / B 站，0 QQ 额度消耗）</span>
-            <div class="setting-row-desc">空闲独占后台刷片并提炼高光进思绪信箱，主人发消息即刻中断。</div>
+            <span class="setting-row-title">后台冲浪车道（抖音 / B 站 / X，0 QQ 额度消耗）</span>
+            <div class="setting-row-desc">空闲独占后台刷片/刷推并按热度提炼高光进思绪信箱，主人发消息即刻中断。</div>
           </div>
           <div class="setting-row-ctrl u-gap-8 u-wrap">
             <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.douyinEnabled" class="u-w-auto"> 抖音</label>
             <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.biliEnabled" class="u-w-auto"> B站</label>
+            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.xEnabled" class="u-w-auto"> X</label>
             <label class="ac-inline-field">日上限<input type="number" min="0" max="30" data-ac-bind="lanes.surf.dailyCap" class="u-w-80"></label>
             <label class="ac-inline-field">间隔(分)<input type="number" min="5" max="360" data-ac-bind="lanes.surf.cooldownMin" class="u-w-80"></label>
             <button type="button" class="small" id="acStartDouyinBtn">立即刷抖音</button>
             <button type="button" class="small" id="acStopDouyinBtn">停止刷抖音</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-row-info">
+            <span class="setting-row-title">公开记忆兴趣反哺（三道隐私防火墙）</span>
+            <div class="setting-row-desc">仅提取全局公开爱好反哺 B站/抖音/X 冲浪，绝不读取私密情绪或隐私词；点击标签可一键屏蔽或恢复。</div>
+          </div>
+          <div class="setting-row-ctrl u-gap-6 u-wrap" style="max-width:560px;justify-content:flex-end">
+            <div class="row u-gap-6 u-wrap" id="acInterestSeedsList"><span class="meta">暂无公开兴趣种子</span></div>
+            <div class="row u-gap-6 u-wrap" id="acInterestBlockedList"></div>
+            <button type="button" class="small" id="acInterestRefreshBtn">刷新种子</button>
           </div>
         </div>
         <div class="setting-row">
@@ -613,6 +625,13 @@
           </div>
           <div class="ac-health-list ts-recessed-tray u-mt-8" id="acHealthList"><div class="meta">点击「重新体检」检测全链路状态</div></div>
         </div>
+        <details class="ts-details-bento u-mt-12">
+          <summary class="meta">高级运维 · 心境基线归零</summary>
+          <div class="ts-details-body row u-items-center u-justify-between u-gap-8 u-wrap">
+            <span class="meta">仅用于排障测试；日常心境由真实互动自然演进，无需手动干预。</span>
+            <button type="button" class="small is-subtle-danger" id="acMoodResetBtn">归零至平稳基线</button>
+          </div>
+        </details>
       </div>
     </div>
   </div>

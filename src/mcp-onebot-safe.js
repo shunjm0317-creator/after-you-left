@@ -375,7 +375,7 @@ function isPrivateBiliDouyinToolAllowedForSelfEnv(name) {
 }
 
 function isOwnerProactiveToolAllowedForSelfEnv(name) {
-  if (name !== 'qq_owner_proactive_control' && name !== 'qq_memory_remember' && name !== 'qq_check_owner_x') return true;
+  if (name !== 'qq_owner_proactive_control' && name !== 'qq_memory_remember' && name !== 'qq_check_owner_x' && name !== 'qq_x_watchlist_manage') return true;
   const hasAnyOwner = Boolean(RAW_OWNER_QQ_FOR_MCP || RAW_OWNER_WX_FOR_MCP || String(cfg.wechat?.ownerWechatId ?? '').trim());
   if (!hasAnyOwner) return false;
   if (!RAW_SELF_KEY_ENV) return true;
@@ -429,6 +429,7 @@ const GROUP_FORBIDDEN_TOOLS = new Set([
   'qq_remote_task',
   'qq_memory_remember',
   'qq_check_owner_x',
+  'qq_x_watchlist_manage',
 ]);
 
 const GROUP_READONLY_WRITE_TEXT_TOOLS = new Set([
@@ -463,6 +464,7 @@ const GROUP_ACTION_TOOL_CATEGORY = new Map([
   ['qq_schedule_adjust', 'scheduleAdjust'],
   ['qq_wardrobe_wear', 'scheduleAdjust'],
   ['qq_qzone', 'qzone'],
+  ['qq_read_x_tweet', 'xRead'],
 ]);
 
 const CLIENT_LS_SLIM_REDUNDANT_TOOLS = new Set([
@@ -536,6 +538,8 @@ const CLIENT_LS_SLIM_TOOL_DESCRIPTIONS = Object.freeze({
   qq_wardrobe_wear: '【仅主人私聊】从 6 标签文字衣柜换装并锁定此刻穿着（或 clear=true 留白）。',
   qq_owner_proactive_control: '主人私聊专用：管理主动搭话、休眠与三档催促闹钟。',
   qq_check_owner_x: '【仅主人私聊·默认不调】仅当他直问刚发的推文或情绪骤变毫无头绪时，只读翻看最近 X 公开推文（绝不定时打卡）。',
+  qq_read_x_tweet: '【私聊/群聊通用】读取 X / Twitter 推文链接正文、引用、回复与沙盒配图（有图后调 read_file 查看）。',
+  qq_x_watchlist_manage: '【仅主人私聊】管理主人让你留意的 X 博主/话题清单（增删查/普通或重点；巡检由后台自动进行，切勿主动打卡）。',
   bili_read_video: '解析 B 站视频（BV/av/bilibili.com/b23.tv/bili2233.cn）标题、UP主、字幕、热评与 3×3 九宫格画面或封面。',
   bili_search_videos: '按关键词搜索 B 站视频列表。',
   music_listen: '解析网易云/QQ音乐歌曲信息、歌词、热评及试听音频 filePath（供 read_file 原生收听）。',

@@ -15,6 +15,8 @@ import { createOutboxPlanner, rowToAlarmObj, rowToOutboxObj } from './outbox-pla
 import { createHeartbeatScheduler } from './heartbeat-scheduler.js';
 import { createNightReflectionRunner } from './night-reflection.js';
 import { resolveCurrentSlot, getBeijingParts, createDefaultAutonomyV3Config } from './drive-engine.js';
+import { createMoodEngineController } from './mood-engine.js';
+import { collectPublicInterestSeeds, normalizeBlockedKeywords } from './interest-feed.js';
 
 export function createAutonomySystemV3(opts = {}) {
   const {
@@ -45,6 +47,10 @@ export function createAutonomySystemV3(opts = {}) {
     getRoleName = () => '',
     getPetScreenWatch = () => null,
     getPerceptionHub = () => null,
+    getXWatchAndReader = () => null,
+    getDouyinPersonal = () => null,
+    getWorldEndManager = () => null,
+    getDesktopPetRuntime = () => null,
     transientSlots = null,
     semanticAux = null,
     pendingNcmEventByKey = null,
@@ -69,6 +75,12 @@ export function createAutonomySystemV3(opts = {}) {
   };
 
   const gatekeeper = createGatekeeper({ repo, getCircadianStatus: getCirc });
+  const moodEngine = createMoodEngineController({
+    repo,
+    getCircadianStatus: getCirc,
+    getPerceptionSnapshot: () => getPerceptionHub?.()?.getSnapshot?.() || null,
+    log,
+  });
 
   let scheduler = null;
   const planner = createOutboxPlanner({
@@ -134,6 +146,9 @@ export function createAutonomySystemV3(opts = {}) {
     getSqliteMemory,
     getPetScreenWatch,
     getPerceptionHub,
+    getXWatchAndReader,
+    getDouyinPersonal,
+    moodEngine,
     semanticAux,
     nightReflection,
     pendingNcmEventByKey,
@@ -227,23 +242,108 @@ export function createAutonomySystemV3(opts = {}) {
 
   function getMoodSnapshot(nowMs = Date.now()) {
     try {
-      const ds = repo.getDriveState() || {};
       const circ = getCirc(nowMs) || {};
-      const social = Math.max(0.05, Math.min(1, Number(ds.social_energy ?? 0.88)));
+      const ds = repo.getDriveState() || {};
       const isSleeping = Number(ds.is_sleeping) === 1;
       const drowsiness = isSleeping ? 1 : Math.max(0, Math.min(1, Number(circ.drowsiness) || 0));
-      const unanswered = Math.max(0, Math.min(5, Number(ds.unanswered_count) || 0));
-      const arousal = Math.max(10, Math.min(95, Math.round(50 + (social - 0.5) * 34 - drowsiness * 30)));
-      const valence = Math.max(-60, Math.min(65, Math.round(12 + (social - 0.65) * 36 - Math.min(3, unanswered) * 8 - drowsiness * 10)));
-      let moodLabel = '安静';
-      if (isSleeping || drowsiness >= 0.52) moodLabel = '犯困';
-      else if (social < 0.3) moodLabel = '疲惫';
-      else if (valence <= -15) moodLabel = '低落';
-      else if (valence >= 18 && arousal >= 55) moodLabel = '轻快';
-      return { valence, arousal, drowsiness, social, moodLabel };
+      return moodEngine.getSnapshot(nowMs, { isSleeping, drowsiness });
     } catch {
       return null;
     }
+  }
+
+  function emitMoodEvent(event = {}, extra = {}) {
+    try {
+      const res = moodEngine.emitEvent(event, extra);
+      const snap = moodEngine.getSnapshot(Number(event?.nowMs) || Date.now());
+      try {
+        getDesktopPetRuntime?.()?.setMoodExpression?.(snap?.modulation?.petExpression || 'neutral', snap?.dominant || 'calm');
+      } catch {}
+      scheduler?.broadcast?.('heartbeat', scheduler.getLiveSnapshot());
+      return { ok: true, ...res, mood: { dominant: snap.dominant, moodLabel: snap.moodLabel, reason: snap.reason, afterglowActive: snap.afterglowActive } };
+    } catch (err) {
+      return { ok: false, error: err?.message ?? String(err) };
+    }
+  }
+
+  function evaluateSurfWithMood(opts = {}) {
+    try {
+      const res = moodEngine.evaluateSurfStimulus(opts);
+      const snap = moodEngine.getSnapshot(Number(opts?.nowMs) || Date.now());
+      try {
+        getDesktopPetRuntime?.()?.setMoodExpression?.(snap?.modulation?.petExpression || 'neutral', snap?.dominant || 'calm');
+      } catch {}
+      scheduler?.broadcast?.('heartbeat', scheduler.getLiveSnapshot());
+      return res;
+    } catch {
+      return { action: 'silent_digest', moodDominant: 'calm' };
+    }
+  }
+
+  function resetMoodToCalm(nowMs = Date.now()) {
+    moodEngine.resetToCalm(nowMs);
+    const snap = moodEngine.getSnapshot(nowMs);
+    scheduler?.broadcast?.('heartbeat', scheduler.getLiveSnapshot(nowMs));
+    return {
+      ok: true,
+      mood: {
+        dominant: snap.dominant,
+        moodLabel: snap.moodLabel,
+        reason: snap.reason,
+        afterglowActive: snap.afterglowActive,
+        afterglowReason: snap.afterglowReason,
+        modulation: snap.modulation,
+      },
+    };
+  }
+
+  function buildMoodPromptHint(scope = 'owner_private', nowMs = Date.now()) {
+    try {
+      return moodEngine.buildPromptHint(scope, nowMs);
+    } catch {
+      return '';
+    }
+  }
+
+  function getPublicInterestSeeds(nowMs = Date.now()) {
+    try {
+      const cfg = repo.getConfigRecord().config;
+      const blocked = cfg?.lanes?.surf?.blockedInterestKeywords || [];
+      const xWatchlist = getCfg?.()?.perception?.socialWatch?.xWatchlist || [];
+      return collectPublicInterestSeeds({
+        sqliteMemory: getSqliteMemory?.(),
+        worldEndManager: getWorldEndManager?.(),
+        douyinPersonal: getDouyinPersonal?.(),
+        xWatchlist,
+        blockedKeywords: blocked,
+        nowMs,
+      });
+    } catch {
+      return { seeds: [], blockedKeywords: [] };
+    }
+  }
+
+  function updateBlockedInterestKeywords({ action = 'block', keyword = '' } = {}) {
+    const clean = String(keyword || '').trim().slice(0, 24);
+    if (!clean) return { ok: false, error: '关键词不能为空' };
+    const rec = repo.getConfigRecord();
+    const curBlocked = normalizeBlockedKeywords(rec.config?.lanes?.surf?.blockedInterestKeywords || []);
+    const low = clean.toLowerCase();
+    let nextBlocked = curBlocked;
+    if (action === 'unblock') {
+      nextBlocked = curBlocked.filter((k) => k.toLowerCase() !== low);
+    } else if (!curBlocked.some((k) => k.toLowerCase() === low)) {
+      nextBlocked = [...curBlocked, clean].slice(0, 60);
+    }
+    const upd = updateConfig({
+      lanes: {
+        surf: {
+          blockedInterestKeywords: nextBlocked,
+        },
+      },
+    }, { expectedVersion: rec.version });
+    if (!upd.ok) return upd;
+    return { ok: true, ...getPublicInterestSeeds(Date.now()) };
   }
 
   return {
@@ -253,7 +353,14 @@ export function createAutonomySystemV3(opts = {}) {
     planner,
     scheduler,
     migration,
+    moodEngine,
     getMoodSnapshot,
+    emitMoodEvent,
+    evaluateSurfWithMood,
+    resetMoodToCalm,
+    buildMoodPromptHint,
+    getPublicInterestSeeds,
+    updateBlockedInterestKeywords,
     start: () => scheduler.start(),
     stop: () => { scheduler.stop(); dbHandle.close(); },
     close: () => { scheduler.stop(); dbHandle.close(); },

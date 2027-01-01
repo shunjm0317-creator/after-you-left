@@ -256,6 +256,7 @@ export function createPetTactileEngine({
   petManager = null,
   petSessionBridge = null,
   getCompanionState = () => null,
+  getAutonomyV3 = () => null,
   getAffectionScore = () => 40,
   getOwnerKey = () => '',
   getSocialV2State = () => null,
@@ -749,7 +750,17 @@ export function createPetTactileEngine({
     state.stage = nextStageObj.level;
     const stageTransitioned = nextStageObj.level > prevStage;
 
-    // 已移除旧 companion-state，保留 4 维触感状态机独立运行
+    // 已移除旧 companion-state，保留 4 维触感状态机独立运行；向双时间尺度情感动力学同步轻抚/乱戳冲量
+    try {
+      const aut = getAutonomyV3?.();
+      if (aut?.emitMoodEvent) {
+        if ((zoneKey === 'head' || zoneKey === 'face') && (gesture === 'pat_rub' || gesture === 'hold' || gentleness >= 0.6)) {
+          aut.emitMoodEvent({ type: 'pet_headpat', scope: 'owner_private', reason: '刚被轻轻摸了摸头顺毛', nowMs: ts });
+        } else if (gesture === 'multi_tap' || (gesture === 'tap' && tapCount >= 3)) {
+          aut.emitMoodEvent({ type: 'pet_poke_annoy', scope: 'owner_private', reason: '被连续乱戳了好几下', nowMs: ts });
+        }
+      }
+    } catch {}
 
     const livePayload = buildLivePayload(ts);
     petManager?.broadcast?.('pet_tactile_state', livePayload);

@@ -1,0 +1,280 @@
+/* ============================================================================
+ * 猫的世界 · 心境（SiriSheet 光学极光球 + 24h 可追溯平滑心情曲线）
+ * 严格声明 @layer views；纯观测只读，零数值血条与修改控件
+ * ============================================================================ */
+
+@layer views {
+  .mo-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 4px 0 18px;
+  }
+
+  /* ── 首屏：极简深空 + 唯一 SiriSheet 球 + 一行心情提示 ── */
+  .mo-hero {
+    position: relative;
+    min-height: 460px;
+    border-radius: 24px;
+    background:
+      radial-gradient(520px 300px at 50% 44%, var(--mo-ambient-a, rgba(130, 244, 255, 0.07)), transparent 72%),
+      radial-gradient(460px 280px at 50% 56%, var(--mo-ambient-b, rgba(142, 108, 255, 0.08)), transparent 76%),
+      linear-gradient(180deg, rgba(13, 16, 24, 0.94) 0%, rgba(9, 11, 17, 0.98) 100%);
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.075));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 42px 28px 36px;
+    overflow: hidden;
+    transition: background 1.2s ease;
+  }
+
+  .mo-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.85), transparent 70%);
+    pointer-events: none;
+  }
+
+  .mo-orb-host {
+    position: relative;
+    width: 288px;
+    height: 288px;
+    display: grid;
+    place-items: center;
+    z-index: 2;
+    cursor: default;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mo-orb-host:hover {
+    transform: scale(1.025);
+  }
+
+  .mo-orb-host[data-still="true"]:hover {
+    transform: none;
+  }
+
+  .mo-orb-canvas {
+    width: 288px;
+    height: 288px;
+    display: block;
+    pointer-events: none;
+  }
+
+  .mo-orb-fallback {
+    position: absolute;
+    inset: 8%;
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse 72% 16% at 50% 50%, color-mix(in oklab, var(--mo-from, #82f4ff) 45%, white) 0%, var(--mo-from, #82f4ff) 32%, transparent 72%),
+      radial-gradient(ellipse 86% 36% at 50% 52%, color-mix(in oklab, var(--mo-to, #8e6cff) 68%, transparent) 0%, transparent 72%),
+      radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.16), transparent 38%),
+      radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--mo-to, #8e6cff) 16%, #07060f) 55%, color-mix(in oklab, var(--mo-from, #82f4ff) 36%, #07060f) 100%);
+    box-shadow:
+      0 0 28px color-mix(in oklab, var(--mo-to, #8e6cff) 34%, transparent),
+      inset 0 0 18px color-mix(in oklab, var(--mo-from, #82f4ff) 42%, transparent);
+    transition: opacity 0.8s ease, filter 0.8s ease;
+  }
+
+  .mo-orb-host[data-still="true"] .mo-orb-fallback {
+    filter: grayscale(0.92) brightness(0.62);
+    opacity: 0.65;
+  }
+
+  /* 唯一的一行心情提示 */
+  .mo-hint-line {
+    position: relative;
+    z-index: 2;
+    margin: 18px 0 0;
+    max-width: 600px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+    font-size: 14.5px;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+    color: rgba(236, 241, 252, 0.78);
+    transition: opacity 0.45s ease;
+  }
+
+  .mo-hint-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--mo-from, #82f4ff);
+    box-shadow: 0 0 10px var(--mo-from, #82f4ff);
+    transition: background 0.9s ease, box-shadow 0.9s ease, opacity 0.9s ease;
+  }
+
+  .mo-hint-state {
+    font-weight: 600;
+    color: var(--text-primary, #f5f7fc);
+    flex: none;
+  }
+
+  .mo-hint-sep {
+    color: rgba(255, 255, 255, 0.22);
+    flex: none;
+  }
+
+  .mo-hint-reason {
+    color: rgba(226, 232, 246, 0.62);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 460px;
+  }
+
+  /* ── 下滑：24 小时可追溯平滑心情曲线 ── */
+  .mo-curve-card {
+    position: relative;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(13, 16, 24, 0.92), rgba(9, 11, 17, 0.96));
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.075));
+    padding: 20px 24px 18px;
+  }
+
+  .mo-curve-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .mo-curve-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: rgba(240, 244, 252, 0.86);
+    margin: 0;
+  }
+
+  .mo-curve-sub {
+    font-size: 11.5px;
+    color: rgba(210, 220, 242, 0.42);
+  }
+
+  .mo-curve-stage {
+    position: relative;
+    border-radius: 16px;
+    background: rgba(6, 8, 13, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    padding: 16px 14px 10px;
+    overflow: hidden;
+  }
+
+  .mo-curve-svg {
+    width: 100%;
+    height: 224px;
+    display: block;
+    overflow: visible;
+    user-select: none;
+  }
+
+  .mo-curve-node {
+    cursor: pointer;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .mo-curve-node:hover,
+  .mo-curve-node.is-active {
+    transform: scale(1.38);
+  }
+
+  .mo-curve-tooltip {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    max-width: 340px;
+    padding: 10px 14px;
+    border-radius: 13px;
+    background: rgba(14, 18, 28, 0.90);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), left 0.18s ease, top 0.18s ease;
+    z-index: 6;
+  }
+
+  .mo-curve-tooltip.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .mo-tt-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .mo-tt-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex: none;
+  }
+
+  .mo-tt-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #f4f7ff;
+  }
+
+  .mo-tt-time {
+    margin-left: auto;
+    font-size: 11px;
+    color: rgba(215, 224, 244, 0.48);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mo-tt-reason {
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(226, 232, 248, 0.72);
+  }
+
+  .mo-curve-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    color: rgba(210, 220, 242, 0.38);
+    pointer-events: none;
+  }
+
+  /* 浅色主题柔和适配 */
+  [data-theme="light"] .mo-hero {
+    background:
+      radial-gradient(520px 300px at 50% 44%, rgba(14, 165, 233, 0.08), transparent 72%),
+      radial-gradient(460px 280px at 50% 56%, rgba(139, 92, 246, 0.08), transparent 76%),
+      linear-gradient(180deg, #10141f 0%, #0a0d16 100%);
+  }
+
+  [data-theme="light"] .mo-curve-card {
+    background: linear-gradient(180deg, #10141f, #0b0e17);
+  }
+
+  @media (max-width: 720px) {
+    .mo-hero { min-height: 380px; padding: 30px 18px 26px; }
+    .mo-orb-host, .mo-orb-canvas { width: 228px; height: 228px; }
+    .mo-hint-line { flex-wrap: wrap; font-size: 13.5px; }
+    .mo-hint-reason { white-space: normal; max-width: 100%; }
+  }
+}

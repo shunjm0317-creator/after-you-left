@@ -178,6 +178,10 @@ export function createDefaultAutonomyV3Config() {
         biliMaxMin: 8,
         biliWeight: 0.7,
         biliWindow: [10, 23],
+        xEnabled: false,
+        xWeight: 0.85,
+        xWindow: [9, 23],
+        blockedInterestKeywords: [],
       },
     },
     judge: {
@@ -382,6 +386,12 @@ export function normalizeAutonomyV3Config(raw = {}, base = null) {
         biliMaxMin: clampInt(src.lanes?.surf?.biliMaxMin, 1, 30, 8),
         biliWeight: Math.round(clampNum(src.lanes?.surf?.biliWeight, 0.1, 3.0, 0.7) * 10) / 10,
         biliWindow: normalizeWindow(src.lanes?.surf?.biliWindow, [10, 23]),
+        xEnabled: src.lanes?.surf?.xEnabled === true,
+        xWeight: Math.round(clampNum(src.lanes?.surf?.xWeight, 0.1, 3.0, 0.85) * 10) / 10,
+        xWindow: normalizeWindow(src.lanes?.surf?.xWindow, [9, 23]),
+        blockedInterestKeywords: Array.isArray(src.lanes?.surf?.blockedInterestKeywords)
+          ? [...new Set(src.lanes.surf.blockedInterestKeywords.map((x) => String(x || '').trim().slice(0, 24)).filter(Boolean))].slice(0, 60)
+          : [],
       },
     },
     judge: {

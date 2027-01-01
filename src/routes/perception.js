@@ -24,6 +24,7 @@ export function createPerceptionRoutes(ctx) {
     const hub = ctx.perceptionHub || ctx.services?.optional?.('perception.hub');
     const mobileHandler = ctx.mobileWebhookHandler || ctx.services?.optional?.('perception.mobile');
     const xConnector = ctx.xPersonalConnector || ctx.services?.optional?.('perception.x');
+    const xWatcher = ctx.xWatchAndReader || ctx.services?.optional?.('perception.xWatch');
     const dyPersonal = ctx.douyinPersonalConnector || ctx.services?.optional?.('perception.douyin');
     const cfg = ctx.cfg || {};
     const log = ctx.log || (() => {});
@@ -88,6 +89,61 @@ export function createPerceptionRoutes(ctx) {
       return true;
     }
 
+    // 1.6) 推文链接真看图读取 qq_read_x_tweet：主人私聊与群聊均可调用（只需有效会话 Agent Token）
+    if (req.method === 'POST' && p === '/api/perception/agent/x-read') {
+      const agentTok = String(req.headers['x-agent-token'] || '').trim();
+      const ident = agentTok && typeof ctx.resolveAgentTokenIdentity === 'function'
+        ? ctx.resolveAgentTokenIdentity(agentTok)
+        : null;
+      const validAgent = Boolean(
+        ident?.valid
+        || (agentTok && typeof ctx.isLiveAgentToken === 'function' && ctx.isLiveAgentToken(agentTok))
+        || (agentTok && typeof ctx.isOwnerAgentToken === 'function' && ctx.isOwnerAgentToken(agentTok)),
+      );
+      if (!validAgent) {
+        sendJson({ ok: false, error: '无效会话令牌，拒绝读取 X 推文链接' }, 403);
+        return true;
+      }
+      if (!xWatcher?.readTweetByUrl) {
+        sendJson({ ok: false, error: 'X 推文读取器尚未初始化' }, 503);
+        return true;
+      }
+      const body = await readBody();
+      const res = await xWatcher.readTweetByUrl({
+        url: String(body?.url || '').trim(),
+        includeReplies: body?.includeReplies !== false,
+      });
+      sendJson(res, res?.ok ? 200 : 400);
+      return true;
+    }
+
+    // 1.7) 主人私聊专属 X 关注清单管理 qq_x_watchlist_manage（群聊严格 403 Fail-Closed）
+    if (req.method === 'POST' && p === '/api/perception/agent/x-watchlist') {
+      const agentTok = String(req.headers['x-agent-token'] || '').trim();
+      const ownerOk = agentTok && typeof ctx.isOwnerAgentToken === 'function'
+        ? ctx.isOwnerAgentToken(agentTok)
+        : false;
+      if (!ownerOk) {
+        sendJson({ ok: false, error: 'X 关注清单管理仅限主人私聊会话可用' }, 403);
+        return true;
+      }
+      if (!xWatcher?.manageWatchlist) {
+        sendJson({ ok: false, error: 'X 关注清单模块尚未初始化' }, 503);
+        return true;
+      }
+      const body = (await readBody()) || {};
+      const res = await xWatcher.manageWatchlist({
+        action: body.action || 'list',
+        kind: body.kind || 'user',
+        target: body.target || '',
+        priority: body.priority || 'normal',
+        note: body.note || '',
+        addedBy: 'owner_chat',
+      });
+      sendJson(res, res?.ok ? 200 : 400);
+      return true;
+    }
+
     // 其余全部接口严格仅限控制台管理员（禁 Agent Token）
     if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
       sendJson({ ok: false, error: '该接口仅控制台管理员可用' }, 403);
@@ -99,7 +155,49 @@ export function createPerceptionRoutes(ctx) {
       const hookStats = ctx.services?.optional?.('perception.socialHooks')?.getStats?.() || {};
       const dyFunnel = dyPersonal?.getFunnelStats?.() || {};
       const xCdp = xConnector?.getCdpStatus ? await xConnector.getCdpStatus().catch(() => null) : null;
-      sendJson({ ...snap, hookStats, douyinFunnel: dyFunnel, xCdp });
+      const xWatchlist = xWatcher?.getWatchlist?.() || [];
+      const xRecentDigest = xWatcher?.getRecentDigest?.(8) || [];
+      sendJson({ ...snap, hookStats, douyinFunnel: dyFunnel, xCdp, xWatchlist, xRecentDigest });
+      return true;
+    }
+
+    if (req.method === 'GET' && p === '/api/perception/x/watchlist') {
+      sendJson({
+        ok: true,
+        items: xWatcher?.getWatchlist?.() || [],
+        browseHome: normalizePerceptionConfig(cfg.perception)?.socialWatch?.xBrowseHome !== false,
+        recentDigest: xWatcher?.getRecentDigest?.(8) || [],
+      });
+      return true;
+    }
+
+    if (req.method === 'POST' && p === '/api/perception/x/watchlist') {
+      if (!xWatcher?.manageWatchlist) {
+        sendJson({ ok: false, error: 'X 关注清单模块尚未初始化' }, 503);
+        return true;
+      }
+      const body = (await readBody()) || {};
+      const res = await xWatcher.manageWatchlist({
+        action: body.action || 'list',
+        kind: body.kind || 'user',
+        target: body.target || '',
+        priority: body.priority || 'normal',
+        note: body.note || '',
+        addedBy: 'console',
+      });
+      sendJson(res, res?.ok ? 200 : 400);
+      return true;
+    }
+
+    if (req.method === 'POST' && p === '/api/perception/x/surf-now') {
+      if (!xWatcher?.runAutonomousXSurf) {
+        sendJson({ ok: false, error: 'X 自主刷推模块尚未初始化' }, 503);
+        return true;
+      }
+      const res = await xWatcher.runAutonomousXSurf({
+        allowBrowseHome: normalizePerceptionConfig(cfg.perception)?.socialWatch?.xBrowseHome !== false,
+      });
+      sendJson(res, res?.ok ? 200 : 400);
       return true;
     }
 

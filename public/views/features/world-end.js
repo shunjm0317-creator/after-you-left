@@ -443,10 +443,10 @@
           const targetTab = card.dataset.weJump || '';
           if (!targetTab) return;
           if (targetTab.startsWith('channels:')) {
-            const chTab = targetTab.slice('channels:'.length);
-            const sub = chTab === 'qq' ? 'section-perception-wechat-moect' : '';
+            const rawChTab = targetTab.slice('channels:'.length);
+            const chTab = rawChTab === 'qq' ? 'wechat-moect' : rawChTab;
             globalScope.setConsolePage?.('channels', { focus: true });
-            globalScope.setBlueprintHubTab?.('channels', chTab, { subTarget: sub, animate: true, hydrate: true });
+            globalScope.setBlueprintHubTab?.('channels', chTab, { animate: true, hydrate: true });
             return;
           }
           if (targetTab.startsWith('profile:')) {

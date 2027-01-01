@@ -163,11 +163,37 @@ export function createDouyinWatchManager({
   decideFn = null,
   onShareToMemory = null,
   onIncomingChat = null,
+  onWatchStopped = null,
+  getPublicInterestSeeds = null,
   hasKnownTokenFragment = null,
   log = () => {},
 } = {}) {
   const storePath = path.join(stateDir, 'douyin-state.json');
   const reportsDir = path.join(stateDir, 'douyin-reports');
+  let onWatchStoppedCb = typeof onWatchStopped === 'function' ? onWatchStopped : null;
+  let interestSeedsProvider = typeof getPublicInterestSeeds === 'function' ? getPublicInterestSeeds : null;
+
+  function setOnWatchStopped(fn) {
+    onWatchStoppedCb = typeof fn === 'function' ? fn : null;
+  }
+
+  function setInterestSeedsProvider(fn) {
+    interestSeedsProvider = typeof fn === 'function' ? fn : null;
+  }
+
+  function getExternalInterestTerms() {
+    if (typeof interestSeedsProvider !== 'function') return [];
+    try {
+      const res = interestSeedsProvider();
+      const arr = Array.isArray(res) ? res : (Array.isArray(res?.seeds) ? res.seeds : []);
+      return arr
+        .map((x) => String(typeof x === 'string' ? x : (x?.term || '')).trim())
+        .filter((s) => s.length >= 2)
+        .slice(0, 8);
+    } catch {
+      return [];
+    }
+  }
 
   function createEmptyLedger(dateStr = getBeijingDateParts().dateStr) {
     return {
@@ -504,9 +530,15 @@ export function createDouyinWatchManager({
         worthSharing: false,
       };
 
+      const externalSeeds = getExternalInterestTerms();
+
       if (typeof decideFn === 'function') {
         try {
-          const topTopics = state.interests.slice(0, 6).map((i) => i.topic).join('、') || '暂无';
+          const mergedTopics = [
+            ...state.interests.slice(0, 6).map((i) => i.topic),
+            ...externalSeeds.filter((s) => !state.interests.some((i) => String(i?.topic || '').toLowerCase() === s.toLowerCase())).slice(0, 4),
+          ];
+          const topTopics = mergedTopics.join('、') || '暂无';
           const llmOut = await decideFn({
             roleName: getRoleName(),
             topTopics,
@@ -525,15 +557,20 @@ export function createDouyinWatchManager({
               worthSharing: Boolean(llmOut.worthSharing),
             };
           } else {
-            // 0-Token 本地高光兜底：当 semanticAux 未开启时，按标题/兴趣命中/弹幕活跃度本地挑出值得分享的视频
+            // 0-Token 本地高光兜底：当 semanticAux 未开启时，按标题/兴趣命中/公开记忆种子/弹幕活跃度本地挑出值得分享的视频
             const rawTitle = cleanShortText(obs?.state?.title || obs?.state?.pageTitle || '', 80);
             const dmArr = Array.isArray(obs?.state?.danmaku) ? obs.state.danmaku : [];
             const matchedInterest = state.interests.find((i) => i?.topic && rawTitle.toLowerCase().includes(String(i.topic).toLowerCase()));
-            if (rawTitle.length >= 6 && (matchedInterest || dmArr.length >= 2)) {
+            const matchedSeed = !matchedInterest
+              ? externalSeeds.find((term) => rawTitle.toLowerCase().includes(term.toLowerCase()))
+              : '';
+            if (rawTitle.length >= 6 && (matchedInterest || matchedSeed || dmArr.length >= 2)) {
               decision.signal = 'like';
-              decision.topic = matchedInterest ? matchedInterest.topic : '';
+              decision.topic = matchedInterest ? matchedInterest.topic : (matchedSeed || '');
               decision.worthSharing = true;
-              decision.comment = dmArr.length ? `弹幕挺热闹（${cleanShortText(dmArr[0], 24)}）` : '刷到个合胃口的视频';
+              decision.comment = matchedSeed
+                ? `刷到和「${matchedSeed}」有关的内容`
+                : (dmArr.length ? `弹幕挺热闹（${cleanShortText(dmArr[0], 24)}）` : '刷到个合胃口的视频');
             }
           }
         } catch (err) {
@@ -661,6 +698,11 @@ export function createDouyinWatchManager({
     }
     if (wasRunning) {
       log(`[douyin-watch] 已停止自主刷抖音: ${runtime.stopReason}`);
+      if (typeof onWatchStoppedCb === 'function') {
+        try {
+          Promise.resolve(onWatchStoppedCb({ reason: runtime.stopReason, nowMs: Date.now() })).catch(() => {});
+        } catch {}
+      }
     }
     return getWatchSnapshot();
   }
@@ -1320,6 +1362,8 @@ export function createDouyinWatchManager({
     syncChatPoller,
     stopChatPoller,
     clearOutboundPause,
+    setOnWatchStopped,
+    setInterestSeedsProvider,
     getWatchSnapshot,
   };
 }

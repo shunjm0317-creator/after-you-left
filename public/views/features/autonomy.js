@@ -1174,6 +1174,37 @@
       toast('🗑 已取消事件闹钟');
     });
 
+    document.getElementById('acMoodResetBtn')?.addEventListener('click', async () => {
+      if (typeof window.confirm === 'function' && !window.confirm('确认将猫猫当前心境归零至平稳基线？（仅用于高级调试）')) return;
+      const r = await postAction('/api/v3/autonomy/mood/reset', {}, '✅ 已将心境归零至平稳基线');
+      if (r?.snapshot) renderSnapshot(r.snapshot);
+      if (typeof window.refreshMoodOrbView === 'function') void window.refreshMoodOrbView();
+    });
+
+    document.getElementById('acInterestRefreshBtn')?.addEventListener('click', () => void refreshInterestSeeds());
+    document.getElementById('acInterestSeedsList')?.addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('[data-ac-block-seed]');
+      if (!btn) return;
+      const kw = btn.getAttribute('data-ac-block-seed') || '';
+      if (!kw) return;
+      const r = await api('/api/v3/autonomy/interest-block', 'POST', { action: 'block', keyword: kw });
+      if (r?.ok) {
+        renderInterestSeeds(r);
+        toast(`已屏蔽兴趣种子：${kw}`);
+      }
+    });
+    document.getElementById('acInterestBlockedList')?.addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('[data-ac-unblock-seed]');
+      if (!btn) return;
+      const kw = btn.getAttribute('data-ac-unblock-seed') || '';
+      if (!kw) return;
+      const r = await api('/api/v3/autonomy/interest-block', 'POST', { action: 'unblock', keyword: kw });
+      if (r?.ok) {
+        renderInterestSeeds(r);
+        toast(`已恢复兴趣种子：${kw}`);
+      }
+    });
+
     document.getElementById('acExportBtn')?.addEventListener('click', async () => {
       const r = await api('/api/v3/autonomy/export');
       if (!r?.ok) return;
@@ -1200,6 +1231,30 @@
     });
   }
 
+  function renderInterestSeeds(data) {
+    const seedsBox = document.getElementById('acInterestSeedsList');
+    const blockedBox = document.getElementById('acInterestBlockedList');
+    const seeds = Array.isArray(data?.seeds) ? data.seeds : [];
+    const blocked = Array.isArray(data?.blockedKeywords) ? data.blockedKeywords : [];
+    if (seedsBox) {
+      seedsBox.innerHTML = seeds.length
+        ? seeds.map((s) => `<button type="button" class="small" data-ac-block-seed="${esc(s.term)}" title="点击一键屏蔽">${esc(s.term)} ×</button>`).join('')
+        : '<span class="meta">暂无公开兴趣种子</span>';
+    }
+    if (blockedBox) {
+      blockedBox.innerHTML = blocked.length
+        ? blocked.map((kw) => `<button type="button" class="small" style="opacity:.6;text-decoration:line-through" data-ac-unblock-seed="${esc(kw)}" title="点击恢复">${esc(kw)}</button>`).join('')
+        : '';
+    }
+  }
+
+  async function refreshInterestSeeds() {
+    try {
+      const r = await api('/api/v3/autonomy/interest-seeds');
+      if (r?.ok) renderInterestSeeds(r);
+    } catch {}
+  }
+
   function stopAutonomyCenterTimers() {
     if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
     if (fallbackPollTimer) { clearInterval(fallbackPollTimer); fallbackPollTimer = null; }
@@ -1210,6 +1265,7 @@
     bindEvents();
     setSubTab(activeTab);
     await fetchStatus({ forceHydrate: true });
+    void refreshInterestSeeds();
     void fetchNightReflections();
     void loadSemanticAuxConfig();
     if (typeof window.refreshPerceptionPanels === 'function') void window.refreshPerceptionPanels();

@@ -74,6 +74,7 @@
 <link rel="stylesheet" href="/styles/views/onboarding.css">
 <link rel="stylesheet" href="/styles/views/media-platforms.css">
 <link rel="stylesheet" href="/styles/views/perception-channels.css">
+<link rel="stylesheet" href="/styles/views/mood-orb.css">
 <link rel="stylesheet" href="/styles/views/live-and-sessions.css">
 <link rel="stylesheet" href="/styles/views/persona.css">
 <link rel="stylesheet" href="/styles/views/memory-shell.css">
@@ -197,7 +198,8 @@
       <span id="sidebarDrawerCount" class="sidebar-drawer-count">3 项</span>
     </div>
 
-    <nav id="mainNav">
+    <div class="nav-scroll-shell" id="mainNavScrollShell">
+      <nav id="mainNav">
       <div class="nav-module-group" data-nav-module="daily">
         <div class="nav-label"><span>常用工作台</span><span class="nav-label-count">4</span></div>
         <div class="nav-module-items">
@@ -210,7 +212,7 @@
       <div class="nav-module-group" data-nav-module="behavior">
         <div class="nav-label"><span>角色与频道</span><span class="nav-label-count">5</span></div>
         <div class="nav-module-items">
-          <button data-view="life" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg></span>生活与衣柜</button>
+          <button data-view="life" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v4.5l3 2.2"/></svg></span>自驱中心</button>
           <button data-view="persona" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>形象与声音</button>
           <button data-view="social-v2" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></span>聊天策略</button>
           <button data-view="channels" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5v5M15 2.5v5"/><path d="M6 7.5h12v3.5a6 6 0 0 1-12 0z"/><path d="M12 17v4.5"/></svg></span>平台接入<span class="nav-note" id="navChannelsBadge">—</span></button>
@@ -223,8 +225,9 @@
         <div class="nav-module-items"></div>
       </div>
       <div class="nav-module-group" data-nav-module="ops">
-        <div class="nav-label"><span>系统与账单</span><span class="nav-label-count">2</span></div>
+        <div class="nav-label"><span>系统与账单</span><span class="nav-label-count">3</span></div>
         <div class="nav-module-items">
+          <button data-view="onboarding" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14.5a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8.5 9.5h7M8.5 13h4.5"/></svg></span>QQ 与微信<span class="nav-note" id="navOnebotBadge">向导</span></button>
           <button data-view="usage" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.5h18"/><path d="M6.5 16.5v-5M11.5 16.5V6M16.5 16.5v-3M21 16.5V9"/></svg></span>花费账本</button>
           <button data-view="ops" class="nav-item"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>安全与运维</button>
           <button data-view="reference" class="nav-item" style="display:none"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg></span>工具参考</button>
@@ -241,6 +244,10 @@
         <div class="nav-hidden-items" id="navHiddenPluginsList" hidden></div>
       </div>
     </nav>
+      <div class="ios-glass-scrollbar" id="mainNavGlassScrollbar" aria-hidden="true">
+        <div class="ios-glass-scroll-thumb" id="mainNavGlassThumb"></div>
+      </div>
+    </div>
 
     <div class="sidebar-bottom service-monitor" id="sidebarServiceMonitor" role="status" aria-live="polite" title="点击前往猫的世界">
       <div class="sm-head">
@@ -276,25 +283,42 @@
         <button type="button" class="primary" id="onboardingBannerBtn" data-view="onboarding">打开接入向导 →</button>
       </div>
       <div id="overviewSummary" class="overview-summary span-all" hidden aria-hidden="true">
-        <button class="metric metric-link" data-view="channels" data-target="section-onboarding-status"><span>OneBot 机器人</span><strong id="metricOnebot">读取中</strong><small id="metricOnebotHint">点击配置接入 ↗</small></button>
+        <button class="metric metric-link" data-view="onboarding" data-target="section-onboarding-status"><span>OneBot 机器人</span><strong id="metricOnebot">读取中</strong><small id="metricOnebotHint">点击配置接入 ↗</small></button>
         <button class="metric metric-link" data-view="persona"><span>当前角色</span><strong id="metricOverviewRole">—</strong><small id="metricOverviewRoleHint">读取中 · 切换角色 ↗</small></button>
         <button class="metric metric-link" data-view="usage"><span>今日花费</span><strong id="metricOverviewCost">—</strong><small id="metricOverviewCostHint">累计花费读取中 <span aria-hidden="true">↗</span></small></button>
         <button class="metric metric-link" data-view="social-v2" data-target="section-sessions"><span>已建立会话</span><strong id="metricSessions">—</strong><small>管理白名单与会话 <span aria-hidden="true">↗</span></small></button>
       </div>
       <!-- Blueprint Unified Hub Primary Sub-Tab Bars -->
-      <div id="lifeMainTabs" class="ts-subtabs span-all" data-page="life" role="tablist" aria-label="生活与衣柜分组" hidden>
-        <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-life-tab="schedule">日程与衣柜</button>
-        <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-life-tab="autonomy" tabindex="-1">自驱与作息<span class="ts-tab-badge" id="navAutonomyBadge">待机</span></button>
+      <div id="lifeMainTabs" class="ts-subtabs span-all" data-page="life" role="tablist" aria-label="自驱中心分组" hidden>
+        <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-life-tab="autonomy">自驱与作息<span class="ts-tab-badge" id="navAutonomyBadge">待机</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-life-tab="thoughts" tabindex="-1">思绪与夜思</button>
       </div>
-      <div id="channelsMainTabs" class="ts-subtabs span-all" data-page="channels" role="tablist" aria-label="平台接入频道切换" hidden>
-        <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-channels-tab="qq">QQ 与微信<span class="ts-tab-badge" id="navOnebotBadge">向导</span></button>
+      <div id="channelsMainTabs" class="ts-subtabs span-all" data-page="channels" role="tablist" aria-label="平台接入频道切换" hidden style="display:none" aria-hidden="true">
+        <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-channels-tab="wechat-moect">微信 Moect 流<span class="ts-tab-badge" id="navWxMoectBadge">0 源</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="bilibili" tabindex="-1">B站<span class="ts-tab-badge" id="navBiliBadge">扫码</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="douyin" tabindex="-1">抖音<span class="ts-tab-badge" id="navDouyinBadge">空闲</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="ncm" tabindex="-1">网易云<span class="ts-tab-badge" id="navNcmBadge">扫码</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="pc" tabindex="-1">本机电脑<span class="ts-tab-badge" id="navPcBadge">关闭</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="mobile" tabindex="-1">苹果手机<span class="ts-tab-badge" id="navMobileBadge">未启</span></button>
         <button type="button" class="v2-main-tab" role="tab" aria-selected="false" data-channels-tab="x" tabindex="-1">X<span class="ts-tab-badge" id="navXBadge">未启</span></button>
+      </div>
+      <div id="channelsDrillBar" class="ayl-cw-drillbar span-all" data-page="channels" hidden>
+        <div class="ayl-cw-drill-left">
+          <button type="button" class="ayl-cw-back-btn" id="cwBackToHomeBtn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>所有应用</span>
+          </button>
+          <span class="ayl-cw-drill-title" id="cwDrillTitle">平台配置</span>
+        </div>
+        <div class="ayl-cw-quick-bar" id="cwQuickSwitchBar" role="tablist" aria-label="快速切换接入应用">
+          <button type="button" class="ayl-cw-qpill" role="tab" data-cw-jump="wechat-moect">微信 Moect 流</button>
+          <button type="button" class="ayl-cw-qpill" role="tab" data-cw-jump="pc">本机电脑</button>
+          <button type="button" class="ayl-cw-qpill" role="tab" data-cw-jump="mobile">苹果手机</button>
+          <button type="button" class="ayl-cw-qpill" role="tab" data-cw-jump="ncm">网易云</button>
+          <button type="button" class="ayl-cw-qpill" role="tab" data-cw-jump="x">X</button>
+          <button type="button" class="ayl-cw-qpill" role="tab" data-cw-jump="bilibili">B站</button>
+          <button type="button" class="ayl-cw-qpill" role="tab" data-cw-jump="douyin">抖音</button>
+        </div>
       </div>
       <div id="interactMainTabs" class="ts-subtabs span-all" data-page="interact" role="tablist" aria-label="互动桌面分组" hidden>
         <button type="button" class="v2-main-tab is-active" role="tab" aria-selected="true" data-interact-tab="pet">Live2D 桌宠<span class="ts-tab-badge" id="navPetBadge">未启动</span></button>
@@ -767,6 +791,7 @@
 <script src="/views/features/channels-perception.js" defer></script>
 <script src="/views/services/overview-activity-service.js" defer></script>
 <script src="/views/features/overview-dashboard.js" defer></script>
+<script src="/views/features/mood-orb.js" defer></script>
 <script src="/views/shell/blueprint-hubs.js" defer></script>
 <script src="/views/shell/shell-transitions.js" defer></script>
 <script src="/views/shell/shell-dialogs.js" defer></script>
@@ -797,6 +822,7 @@
 <script src="/views/features/ncm.js" defer></script>
 <script src="/views/shell/sidebar-nav-logic.js" defer></script>
 <script src="/views/shell/sidebar-nav.js" defer></script>
+<script src="/views/shell/glass-scrollbar.js" defer></script>
 <script src="/views/shell/companion-rail.js" defer></script>
 <script src="/views/shell/brand-updater.js" defer></script>
 <script src="/views/features/views-lifecycle.js" defer></script>

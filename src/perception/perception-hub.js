@@ -21,6 +21,7 @@ import {
   buildLiveWorldBrief as buildLiveWorldBriefImpl,
   classifyBriefTweetMood,
 } from './live-world-brief.js';
+import { normalizeXWatchlist } from './x-watch-and-reader.js';
 
 export const EMOTIONAL_GUARD_DEFAULT_MS = 8 * 60_000;
 export const CROSS_HOOK_COOLDOWN_DEFAULT_MS = 15 * 60_000;
@@ -47,6 +48,8 @@ export const DEFAULT_PERCEPTION_CONFIG = Object.freeze({
     xMoodThreshold: 0.65,
     xCooldownMin: 90,
     xDailyCap: 3,
+    xBrowseHome: true,
+    xWatchlist: Object.freeze([]),
     douyinPersonalEnabled: false,
     douyinPollIntervalHours: 8,
     crossSignalEnabled: true,
@@ -91,6 +94,8 @@ export function normalizePerceptionConfig(raw = {}, prev = DEFAULT_PERCEPTION_CO
       xMoodThreshold: Math.round(clamp(srcSoc.xMoodThreshold ?? baseSoc.xMoodThreshold, 0.3, 0.95, 0.65) * 100) / 100,
       xCooldownMin: Math.round(clamp(srcSoc.xCooldownMin ?? baseSoc.xCooldownMin, 15, 480, 90)),
       xDailyCap: Math.round(clamp(srcSoc.xDailyCap ?? baseSoc.xDailyCap, 0, 10, 3)),
+      xBrowseHome: srcSoc.xBrowseHome !== undefined ? srcSoc.xBrowseHome !== false : baseSoc.xBrowseHome !== false,
+      xWatchlist: normalizeXWatchlist(srcSoc.xWatchlist !== undefined ? srcSoc.xWatchlist : baseSoc.xWatchlist),
       douyinPersonalEnabled: srcSoc.douyinPersonalEnabled !== undefined ? srcSoc.douyinPersonalEnabled === true : baseSoc.douyinPersonalEnabled === true,
       douyinPollIntervalHours: Math.round(clamp(srcSoc.douyinPollIntervalHours ?? baseSoc.douyinPollIntervalHours, 2, 24, 8)),
       crossSignalEnabled: srcSoc.crossSignalEnabled !== undefined ? srcSoc.crossSignalEnabled !== false : baseSoc.crossSignalEnabled !== false,
@@ -137,6 +142,7 @@ export function createPerceptionHub({
 
   // 延迟绑定的多维提供者（避免 DI 参数膨胀与循环引用）
   let xConnectorProvider = () => null;
+  let xWatchProvider = () => null;
   let douyinConnectorProvider = () => null;
   let worldEndProvider = () => null;
   let autonomyProvider = () => null;
@@ -544,6 +550,7 @@ export function createPerceptionHub({
     return buildLiveWorldBriefImpl({
       perceptionHub: api,
       xConnector: xConnectorProvider?.() || null,
+      xWatchAndReader: xWatchProvider?.() || null,
       douyinConnector: douyinConnectorProvider?.() || null,
       ncmTogether: getNcmTogether?.() || null,
       worldEndManager: worldEndProvider?.() || null,
@@ -654,6 +661,7 @@ export function createPerceptionHub({
     getRecentXTweets,
     requestXOnDemandPoll,
     setXConnectorProvider: (fn) => { if (typeof fn === 'function') xConnectorProvider = fn; },
+    setXWatchProvider: (fn) => { if (typeof fn === 'function') xWatchProvider = fn; },
     setDouyinConnectorProvider: (fn) => { if (typeof fn === 'function') douyinConnectorProvider = fn; },
     setWorldEndProvider: (fn) => { if (typeof fn === 'function') worldEndProvider = fn; },
     setAutonomyProvider: (fn) => { if (typeof fn === 'function') autonomyProvider = fn; },

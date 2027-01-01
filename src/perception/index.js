@@ -45,3 +45,10 @@ export {
   classifyBriefTweetMood,
   buildLiveWorldBrief,
 } from './live-world-brief.js';
+
+export {
+  parseXStatusUrl,
+  normalizeXWatchlist,
+  downloadTweetImagesToSandbox,
+  createXWatchAndReaderController,
+} from './x-watch-and-reader.js';

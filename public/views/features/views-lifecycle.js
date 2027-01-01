@@ -72,7 +72,7 @@
       {
         id: 'life',
         domain: 'behavior',
-        title: '生活与衣柜',
+        title: '自驱中心',
         unmount: () => { callIfFn('stopAutonomyCenterTimers'); },
         refresh: () => {
           callIfFn('hydrateBlueprintHub', 'life');
@@ -137,6 +137,16 @@
         },
         refresh: () => {
           callIfFn('hydrateBlueprintHub', 'interact');
+          return true;
+        },
+      },
+      {
+        id: 'onboarding',
+        domain: 'ops',
+        title: 'QQ 与微信',
+        refresh: () => {
+          callIfFn('loadOnboardingConfig');
+          callIfFn('loadAfterYouPanel');
           return true;
         },
       },

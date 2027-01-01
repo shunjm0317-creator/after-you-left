@@ -12,7 +12,7 @@
      * - 升级近期动态卡片（最多 6 条实时回合 + 分类筛选 + 跳转实时围观）
      */
     const OV_TAB_STORAGE_KEY = 'ayl-ov-active-tab';
-    const OV_VALID_TABS = new Set(['summary', 'engine', 'diagnostics']);
+    const OV_VALID_TABS = new Set(['summary', 'mood', 'engine', 'diagnostics', 'life']);
     let __ovActiveTab = 'summary';
     let __ovActivityFilter = 'all';
     let __ovCachedActivityItems = [];
@@ -63,12 +63,19 @@
         safeSessionSet(OV_TAB_STORAGE_KEY, forceTab);
       }
       const onOverview = typeof globalScope.currentConsolePage === 'undefined' || globalScope.currentConsolePage === 'overview';
+      const showMood = Boolean(onOverview && __ovActiveTab === 'mood');
       const showEngine = Boolean(onOverview && __ovActiveTab === 'engine');
+      const showLife = Boolean(onOverview && __ovActiveTab === 'life');
       const silentSec = document.getElementById('section-silent');
       const engineSec = document.getElementById('section-engine');
+      const lifeSec = document.getElementById('section-after-you-life');
       const footnote = document.getElementById('overviewFootnote');
       if (silentSec) silentSec.hidden = !showEngine;
       if (engineSec) engineSec.hidden = !showEngine;
+      if (lifeSec) {
+        lifeSec.classList.remove('persona-tab-hidden');
+        lifeSec.hidden = !showLife;
+      }
       if (footnote) footnote.hidden = !showEngine;
 
       const tabBar = document.getElementById('ovMainTabs');
@@ -90,6 +97,13 @@
       });
       if (showEngine && typeof globalScope.syncLiquidEffortThumb === 'function') {
         requestAnimationFrame(() => globalScope.syncLiquidEffortThumb({ immediate: true }));
+      }
+      if (typeof globalScope.syncOverviewMoodOrb === 'function') {
+        globalScope.syncOverviewMoodOrb(showMood);
+      }
+      if (showLife) {
+        if (typeof globalScope.loadAfterYouPanel === 'function') void globalScope.loadAfterYouPanel();
+        if (typeof globalScope.loadAfterYouLifePanel === 'function') void globalScope.loadAfterYouLifePanel();
       }
     }
 
@@ -126,7 +140,7 @@
         if (target) setOvMainTab(target);
       });
       tabBar.addEventListener('keydown', (ev) => {
-        const order = ['summary', 'engine', 'diagnostics'];
+        const order = ['summary', 'mood', 'engine', 'diagnostics', 'life'];
         const curIdx = order.indexOf(__ovActiveTab);
         if (ev.key === 'ArrowRight') {
           ev.preventDefault();

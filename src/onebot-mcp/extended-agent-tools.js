@@ -760,4 +760,55 @@ server.tool(
   },
 );
 
+server.tool(
+  'qq_read_x_tweet',
+  '【主人私聊与群聊通用】当消息里出现 X / Twitter 推文链接（x.com / twitter.com / fxtwitter.com / status/...）时，只读拉取该推文的正文、作者、引用推文、高赞回复及下载至合规沙盒的配图 localImages（如有图片，紧接着调 read_file 查看图片后再自然聊）。',
+  {
+    url: z.string().min(8).describe('X / Twitter 推文链接'),
+    includeReplies: z.boolean().optional().describe('是否附带前几条高赞回复（默认 true）'),
+    token: z.string().optional().describe('当前会话令牌'),
+  },
+  async ({ url = '', includeReplies = true, token = '' } = {}) => {
+    try {
+      const tok = String(token || '').trim();
+      const data = await agentApi('/api/perception/agent/x-read', {
+        method: 'POST',
+        ...(tok ? { headers: { 'x-agent-token': tok } } : {}),
+        body: JSON.stringify({ url: String(url || '').trim(), includeReplies }),
+        timeoutMs: 35000,
+      });
+      return { content: [{ type: 'text', text: serializeModelData(data) }] };
+    } catch (error) {
+      return { content: [{ type: 'text', text: `读取 X 推文链接失败：${error?.message ?? error}` }], isError: true };
+    }
+  },
+);
+
+server.tool(
+  'qq_x_watchlist_manage',
+  '【仅主人私聊】管理主人想让你留意的 X 博主或话题清单（增/删/查/设为重点 focus 或普通 normal）。仅当主人明确要求添加、取消、调整或查看清单时调用；巡检由后台按作息自动进行，切勿主动打卡检查。',
+  {
+    action: z.enum(['list', 'add', 'remove', 'set_priority']).describe('操作类型'),
+    kind: z.enum(['user', 'topic']).optional().describe('类型：user=博主用户名，topic=话题关键词'),
+    target: z.string().optional().describe('目标用户名（如 elonmusk）或话题词'),
+    priority: z.enum(['normal', 'focus']).optional().describe('关注等级：normal=普通留意，focus=重点留意（最终分享方式由当下心境决定）'),
+    note: z.string().optional().describe('简短备注'),
+    token: z.string().optional().describe('当前会话令牌'),
+  },
+  async ({ action = 'list', kind = 'user', target = '', priority = 'normal', note = '', token = '' } = {}) => {
+    try {
+      const tok = String(token || '').trim();
+      const data = await agentApi('/api/perception/agent/x-watchlist', {
+        method: 'POST',
+        ...(tok ? { headers: { 'x-agent-token': tok } } : {}),
+        body: JSON.stringify({ action, kind, target, priority, note }),
+        timeoutMs: 15000,
+      });
+      return { content: [{ type: 'text', text: serializeModelData(data) }] };
+    } catch (error) {
+      return { content: [{ type: 'text', text: `管理 X 关注清单失败：${error?.message ?? error}` }], isError: true };
+    }
+  },
+);
+
 }

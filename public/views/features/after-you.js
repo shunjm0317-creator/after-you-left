@@ -33,8 +33,8 @@
     if (typeof window.setConsolePage === 'function') {
       if (currentTab === 'voice') window.setConsolePage('persona', { target: 'section-voice-tts' });
       else if (currentTab === 'nai') window.setConsolePage('persona', { target: 'section-after-you-nai' });
-      else if (currentTab === 'life') window.setConsolePage('life', { target: 'section-after-you-life' });
-      else if (currentTab === 'watchdog') window.setConsolePage('channels', { target: 'section-after-you-watchdog' });
+      else if (currentTab === 'life') window.setConsolePage('overview', { target: 'section-after-you-life' });
+      else if (currentTab === 'watchdog') window.setConsolePage('onboarding', { target: 'section-after-you-watchdog' });
     }
   }
 

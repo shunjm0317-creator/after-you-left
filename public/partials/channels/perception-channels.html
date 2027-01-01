@@ -1,5 +1,215 @@
 <!-- 全局感知与外部平台接入分片 (public/partials/channels/perception-channels.html) -->
-<!-- 收纳：微信 Moect 历史/增量源 · 本机电脑全局感知 · 苹果手机 iPhone 快捷指令 · X (Twitter) 个人连接器 -->
+<!-- 收纳：Apple Monochrome Hardware Widgets 桌面墙 + 微信 Moect · 本机电脑 · 苹果手机 · X 原配置页 -->
+
+<section id="section-channels-widgets-home" data-page="channels" class="span-all ayl-cw-stage" hidden>
+  <div class="ayl-cw-bento" id="cwWidgetsBento">
+    <!-- 1. 微信 Moect 流 (2x1 叠层丝纹黑卡) -->
+    <article class="ayl-cw-card ayl-cw-hero ayl-cw-span2" data-cw-app="wechat-moect" data-active="1" tabindex="0" role="button" aria-label="打开微信 Moect 流配置">
+      <svg class="ayl-cw-topo-bg" viewBox="0 0 420 220" preserveAspectRatio="none" fill="none" aria-hidden="true">
+        <g stroke="rgba(255,255,255,0.085)" stroke-width="1">
+          <path d="M-20 40 C 80 10, 140 120, 260 70 C 340 35, 390 80, 440 50"/>
+          <path d="M-20 60 C 88 28, 150 138, 270 88 C 348 54, 398 96, 440 70"/>
+          <path d="M-20 80 C 96 46, 160 156, 280 106 C 356 72, 406 112, 440 90"/>
+          <path d="M-20 100 C 104 64, 170 174, 290 124 C 364 90, 414 128, 440 110"/>
+          <path d="M-20 120 C 112 82, 180 192, 300 142 C 372 108, 422 144, 440 130"/>
+          <path d="M-20 140 C 120 100, 190 210, 310 160 C 380 126, 430 160, 440 150"/>
+        </g>
+      </svg>
+      <div class="ayl-cw-head">
+        <div class="ayl-cw-id">
+          <span class="ayl-cw-ico" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+          </span>
+          <div>
+            <div class="ayl-cw-title">微信 Moect 流</div>
+            <div class="ayl-cw-sub" id="cwMoectSub">C 级隔离底色池</div>
+          </div>
+        </div>
+        <span class="ayl-cw-go" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </span>
+      </div>
+      <div class="ayl-cw-moect-body">
+        <div>
+          <div class="ayl-cw-big-num"><span id="cwMoectTotal">—</span><small>条</small></div>
+          <div class="ayl-cw-moect-meta" id="cwMoectCountMeta">0 份源</div>
+        </div>
+        <div class="ayl-cw-stack" aria-hidden="true">
+          <div class="ayl-cw-stk ayl-cw-stk-b2"><div class="ayl-cw-stk-row"><span id="cwMoectStk2Name">归档源</span><span id="cwMoectStk2Val">—</span></div></div>
+          <div class="ayl-cw-stk ayl-cw-stk-b1"><div class="ayl-cw-stk-row"><span id="cwMoectStk1Name">挚友流</span><span id="cwMoectStk1Val">—</span></div></div>
+          <div class="ayl-cw-stk ayl-cw-stk-f">
+            <div class="ayl-cw-stk-row"><span style="opacity:.65">Anchor · Rolling</span><span class="ayl-cw-dual-dots"><i></i><i></i></span></div>
+            <div class="ayl-cw-stk-row"><span class="ayl-cw-stk-num" id="cwMoectStk0Val">—</span><span style="font-size:10.5px;opacity:.6" id="cwMoectStk0Name">主语料</span></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 2. 本机电脑 (2x1 粗胶囊进度卡 + 实体 On/Off) -->
+    <article class="ayl-cw-card ayl-cw-span2" data-cw-app="pc" data-active="1" tabindex="0" role="button" aria-label="打开本机电脑感知配置">
+      <div class="ayl-cw-head">
+        <div class="ayl-cw-id">
+          <span class="ayl-cw-ico" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 20h8M12 17v3"/></svg>
+          </span>
+          <div>
+            <div class="ayl-cw-title">本机电脑</div>
+            <div class="ayl-cw-sub" id="cwPcSub">win-watch v2.0</div>
+          </div>
+        </div>
+        <button type="button" class="ayl-cw-switch" data-cw-toggle="pc" aria-pressed="false" aria-label="切换本机电脑全局感知">
+          <span class="ayl-cw-switch-label is-on-lbl">On</span>
+          <span class="ayl-cw-switch-label is-off-lbl">Off</span>
+          <span class="ayl-cw-knob"></span>
+        </button>
+      </div>
+      <div class="ayl-cw-pc-main ayl-cw-dimmable">
+        <div class="ayl-cw-pc-row">
+          <span class="ayl-cw-pc-app" id="cwPcApp">待机</span>
+          <span class="ayl-cw-pc-idle" id="cwPcIdle">—</span>
+        </div>
+        <div class="ayl-cw-meter">
+          <div class="ayl-cw-meter-fill" id="cwPcMeterFill" style="--meter-pct:62%"><span id="cwPcCategory">前台感知</span></div>
+          <span class="ayl-cw-meter-val" id="cwPcRightVal">就绪</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- 3. 苹果手机 (1x2 纵向 270° 精密刻度高卡 + 实体 On/Off) -->
+    <article class="ayl-cw-card ayl-cw-tall" data-cw-app="mobile" data-active="1" tabindex="0" role="button" aria-label="打开苹果手机快捷指令配置">
+      <div class="ayl-cw-head">
+        <div class="ayl-cw-id">
+          <span class="ayl-cw-ico" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.4"/><line x1="10.5" y1="18.2" x2="13.5" y2="18.2"/></svg>
+          </span>
+          <div>
+            <div class="ayl-cw-title">苹果手机</div>
+            <div class="ayl-cw-sub">iOS Shortcuts</div>
+          </div>
+        </div>
+        <button type="button" class="ayl-cw-switch" data-cw-toggle="mobile" aria-pressed="false" aria-label="切换苹果手机快捷指令接收">
+          <span class="ayl-cw-switch-label is-on-lbl">On</span>
+          <span class="ayl-cw-switch-label is-off-lbl">Off</span>
+          <span class="ayl-cw-knob"></span>
+        </button>
+      </div>
+      <div class="ayl-cw-dial-wrap ayl-cw-dimmable">
+        <div class="ayl-cw-dial-tag" id="cwMobLiveTag">LIVE · WEBHOOK</div>
+        <div class="ayl-cw-dial-box">
+          <svg class="ayl-cw-dial-svg" id="cwMobDialSvg" viewBox="0 0 184 184" aria-hidden="true"></svg>
+          <div class="ayl-cw-dial-core">
+            <div class="ayl-cw-dial-app" id="cwMobApp">—</div>
+            <div class="ayl-cw-dial-ago" id="cwMobAgo">待收包</div>
+          </div>
+        </div>
+      </div>
+      <div class="ayl-cw-dial-foot ayl-cw-dimmable">
+        <div class="ayl-cw-dial-kv"><span>端口</span><strong id="cwMobPort">:3128</strong></div>
+        <div class="ayl-cw-dial-kv"><span>专注</span><strong id="cwMobFocus">关闭</strong></div>
+      </div>
+    </article>
+
+    <!-- 4. 网易云音乐 (2x1 黑白胶片年轮唱片 + 对称声波) -->
+    <article class="ayl-cw-card ayl-cw-span2" data-cw-app="ncm" data-active="1" tabindex="0" role="button" aria-label="打开网易云音乐配置">
+      <div class="ayl-cw-head">
+        <div class="ayl-cw-id">
+          <span class="ayl-cw-ico" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </span>
+          <div>
+            <div class="ayl-cw-title">网易云音乐</div>
+            <div class="ayl-cw-sub" id="cwNcmSub">一起听房间</div>
+          </div>
+        </div>
+        <span class="ayl-cw-go" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </span>
+      </div>
+      <div class="ayl-cw-ncm-body">
+        <div class="ayl-cw-vinyl" aria-hidden="true"></div>
+        <div class="ayl-cw-ncm-info">
+          <div>
+            <div class="ayl-cw-ncm-track" id="cwNcmTrack">雨后黑胶室</div>
+            <div class="ayl-cw-ncm-artist" id="cwNcmArtist">空闲 · 点击进入点歌与房间</div>
+          </div>
+          <div class="ayl-cw-wave" id="cwNcmWave" aria-hidden="true"></div>
+          <div class="ayl-cw-ncm-foot"><span id="cwNcmStateLeft">待播放</span><span id="cwNcmStateRight">牌桌 BGM</span></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 5. B站 (1x1 极简硬件方卡) -->
+    <article class="ayl-cw-card" data-cw-app="bilibili" data-active="1" tabindex="0" role="button" aria-label="打开 B站 接入配置">
+      <div class="ayl-cw-head">
+        <span class="ayl-cw-ico" aria-hidden="true">B</span>
+        <span class="ayl-cw-go is-sm" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </span>
+      </div>
+      <div class="ayl-cw-sm-foot">
+        <div>
+          <div class="ayl-cw-sm-name">B站</div>
+          <span class="ayl-cw-sm-pill" id="cwBiliPill">扫码登录</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- 6. X (Twitter) (2x1 丝绸暗纹焦点卡 + 实体 On/Off) -->
+    <article class="ayl-cw-card ayl-cw-hero ayl-cw-span2" data-cw-app="x" data-active="1" tabindex="0" role="button" aria-label="打开 X 动态配置">
+      <svg class="ayl-cw-topo-bg" viewBox="0 0 420 220" preserveAspectRatio="none" fill="none" aria-hidden="true">
+        <g stroke="rgba(255,255,255,0.085)" stroke-width="1">
+          <path d="M-20 50 C 90 15, 160 135, 280 75 C 350 40, 395 85, 440 58"/>
+          <path d="M-20 72 C 98 37, 168 155, 288 95 C 358 60, 403 105, 440 80"/>
+          <path d="M-20 94 C 106 59, 176 175, 296 115 C 366 80, 411 125, 440 102"/>
+          <path d="M-20 116 C 114 81, 184 195, 304 135 C 374 100, 419 145, 440 124"/>
+          <path d="M-20 138 C 122 103, 192 215, 312 155 C 382 120, 427 165, 440 146"/>
+        </g>
+      </svg>
+      <div class="ayl-cw-head">
+        <div class="ayl-cw-id">
+          <span class="ayl-cw-ico" aria-hidden="true">✕</span>
+          <div>
+            <div class="ayl-cw-title">X</div>
+            <div class="ayl-cw-sub" id="cwXSub">Chrome 无头就绪</div>
+          </div>
+        </div>
+        <button type="button" class="ayl-cw-switch" data-cw-toggle="x" aria-pressed="false" aria-label="切换 X 本人动态监控">
+          <span class="ayl-cw-switch-label is-on-lbl">On</span>
+          <span class="ayl-cw-switch-label is-off-lbl">Off</span>
+          <span class="ayl-cw-knob"></span>
+        </button>
+      </div>
+      <div class="ayl-cw-x-quote ayl-cw-dimmable" id="cwXQuote">暂无近 72h 推文缓存</div>
+      <div class="ayl-cw-x-foot ayl-cw-dimmable">
+        <span class="ayl-cw-x-time" id="cwXMeta">待同步</span>
+        <span class="ayl-cw-go" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </span>
+      </div>
+    </article>
+
+    <!-- 7. 抖音 (1x1 极简硬件方卡 + 实体 On/Off) -->
+    <article class="ayl-cw-card" data-cw-app="douyin" data-active="1" tabindex="0" role="button" aria-label="打开抖音接入配置">
+      <div class="ayl-cw-head">
+        <span class="ayl-cw-ico" aria-hidden="true">♪</span>
+        <button type="button" class="ayl-cw-switch" data-cw-toggle="douyin" aria-pressed="false" aria-label="切换抖音个人动态去噪采集">
+          <span class="ayl-cw-switch-label is-on-lbl">On</span>
+          <span class="ayl-cw-switch-label is-off-lbl">Off</span>
+          <span class="ayl-cw-knob"></span>
+        </button>
+      </div>
+      <div class="ayl-cw-sm-foot ayl-cw-dimmable">
+        <div>
+          <div class="ayl-cw-sm-name">抖音</div>
+          <span class="ayl-cw-sm-pill" id="cwDyPill">空闲</span>
+        </div>
+        <span class="ayl-cw-go is-sm" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </span>
+      </div>
+    </article>
+  </div>
+</section>
 
 <section id="section-perception-wechat-moect" data-page="channels" class="card ts-bento-card span-all" hidden>
   <div class="bili-section-head">
@@ -240,6 +450,7 @@
         <label class="pc-inline-chk">情绪阈值<input type="number" id="xPercThreshold" min="0.3" max="0.95" step="0.05" style="width:64px"></label>
         <label class="pc-inline-chk">日上限<input type="number" id="xPercDailyCap" min="0" max="10" style="width:56px"></label>
         <label class="pc-inline-chk"><input type="checkbox" id="xPercCardAttach" checked> 附凭证卡片图</label>
+        <label class="pc-inline-chk"><input type="checkbox" id="xPercBrowseHome" checked> 允许自主逛 X 首页推荐流</label>
       </div>
     </div>
     <div class="setting-row">
@@ -258,6 +469,28 @@
     <strong class="u-text-13">猫猫当前可见的最近推文（近 72h A 级明面缓存预览）</strong>
     <div class="pc-source-list u-mt-8" id="xRecentTweetsPreview">
       <div class="meta">暂无近 72h 已入库推文，点下方「立即拉取一次」同步最新动态。</div>
+    </div>
+  </div>
+
+  <div class="ts-recessed-tray u-mt-10" id="xWatchlistTray">
+    <div class="row u-items-center u-justify-between u-gap-8 u-wrap">
+      <strong class="u-text-13">每日关注博主 / 话题清单（私聊可直接增删 · 自主刷 X 优先巡检）</strong>
+      <button type="button" class="small" id="xSurfNowBtn">自主刷一轮 X</button>
+    </div>
+    <div class="row u-gap-8 u-wrap u-items-center u-mt-8">
+      <select id="xWatchKind" style="width:92px">
+        <option value="user" selected>博主 @</option>
+        <option value="topic">话题 #</option>
+      </select>
+      <input type="text" id="xWatchTarget" class="u-flex-1 u-minw-160" placeholder="输入用户名（如 elonmusk）或话题关键词">
+      <select id="xWatchPriority" style="width:96px">
+        <option value="normal" selected>普通关注</option>
+        <option value="focus">重点盯梢</option>
+      </select>
+      <button type="button" class="small" id="xWatchAddBtn">+ 加入清单</button>
+    </div>
+    <div class="pc-source-list u-mt-8" id="xWatchlistItems">
+      <div class="meta">暂无关注对象；在私聊让猫猫每天帮看某博主/话题，或在此直接添加。</div>
     </div>
   </div>
 

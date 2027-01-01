@@ -127,6 +127,17 @@ export function createAfterYouLifeRoutes(ctx) {
           reason: body.reason || '控制台手动换装',
           clear: body.clear === true,
         });
+        try {
+          const wornTag = r?.item?.tag || '';
+          if (wornTag) {
+            (ctx.autonomyV3 || ctx.services?.optional?.('autonomy'))?.emitMoodEvent?.({
+              type: 'life_wardrobe_changed',
+              scope: 'owner_private',
+              tag: wornTag,
+              reason: `换上了「${wornTag}」穿搭`,
+            });
+          }
+        } catch {}
         sendJson({ ok: true, worn: r, ...afterYouLife.getSnapshot() });
       } catch (err) {
         sendJson({ ok: false, error: err?.message ?? String(err) }, 400);

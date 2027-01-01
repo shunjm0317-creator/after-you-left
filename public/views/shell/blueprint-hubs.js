@@ -16,14 +16,14 @@
       life: {
         navId: 'lifeMainTabs',
         attr: 'data-life-tab',
-        defaultTab: 'schedule',
-        tabs: ['schedule', 'autonomy', 'thoughts'],
+        defaultTab: 'autonomy',
+        tabs: ['autonomy', 'thoughts'],
       },
       channels: {
         navId: 'channelsMainTabs',
         attr: 'data-channels-tab',
-        defaultTab: 'qq',
-        tabs: ['qq', 'bilibili', 'douyin', 'ncm', 'pc', 'mobile', 'x'],
+        defaultTab: 'home',
+        tabs: ['home', 'wechat-moect', 'bilibili', 'douyin', 'ncm', 'pc', 'mobile', 'x'],
       },
       interact: {
         navId: 'interactMainTabs',
@@ -40,8 +40,8 @@
     };
 
     const hubState = {
-      life: 'schedule',
-      channels: 'qq',
+      life: 'autonomy',
+      channels: 'home',
       interact: 'pet',
       ops: 'permissions',
     };
@@ -65,7 +65,9 @@
     });
 
     const LEGACY_ROUTE_MAP = {
-      onboarding: { page: 'channels', hubTab: 'qq' },
+      onboarding: { page: 'onboarding' },
+      qq: { page: 'onboarding' },
+      'qq-wechat': { page: 'onboarding' },
       bilibili: { page: 'channels', hubTab: 'bilibili' },
       bili: { page: 'channels', hubTab: 'bilibili' },
       douyin: { page: 'channels', hubTab: 'douyin' },
@@ -76,7 +78,7 @@
       sessions: { page: 'social-v2', v2Tab: 'sessions' },
       whitelist: { page: 'social-v2', v2Tab: 'sessions' },
       autonomy: { page: 'life', hubTab: 'autonomy' },
-      'after-you': { page: 'life', hubTab: 'schedule' },
+      'after-you': { page: 'overview', ovTab: 'life' },
       pet: { page: 'interact', hubTab: 'pet' },
       games: { page: 'interact', hubTab: 'games' },
       slang: { page: 'world-end', worldEndTab: 'slang' },
@@ -106,23 +108,23 @@
       'section-after-you-nai': { page: 'persona', personaTab: 'nai' },
       'section-after-you-guard': { page: 'persona', personaTab: 'nai' },
       'section-sticker-ops': { page: 'persona', personaTab: 'stickers' },
-      'section-after-you-life': { page: 'life', hubTab: 'schedule' },
+      'section-after-you-life': { page: 'overview', ovTab: 'life' },
       'section-autonomy-center': { page: 'life', hubTab: 'autonomy' },
       'section-slang': { page: 'world-end', worldEndTab: 'slang' },
       'section-world-end': { page: 'world-end', worldEndTab: 'overview' },
       'section-v2-factcheck': { page: 'social-v2', v2Tab: 'addons' },
       'section-v2-qzone': { page: 'social-v2', v2Tab: 'addons' },
       'section-v2-trpg': { page: 'social-v2', v2Tab: 'addons' },
-      'section-onboarding-status': { page: 'channels', hubTab: 'qq', subTarget: 'section-onboarding-status' },
-      'section-onboarding-step2': { page: 'channels', hubTab: 'qq', subTarget: 'section-onboarding-step2' },
-      'section-onboarding-launcher': { page: 'channels', hubTab: 'qq', subTarget: 'section-onboarding-launcher' },
-      'section-onboarding-wechat-dual': { page: 'channels', hubTab: 'qq', subTarget: 'section-onboarding-wechat-dual' },
-      'section-perception-wechat-moect': { page: 'channels', hubTab: 'qq', subTarget: 'section-perception-wechat-moect' },
+      'section-onboarding-status': { page: 'onboarding', subTarget: 'section-onboarding-status' },
+      'section-onboarding-step2': { page: 'onboarding', subTarget: 'section-onboarding-step2' },
+      'section-onboarding-launcher': { page: 'onboarding', subTarget: 'section-onboarding-launcher' },
+      'section-onboarding-wechat-dual': { page: 'onboarding', subTarget: 'section-onboarding-wechat-dual' },
+      'section-perception-wechat-moect': { page: 'channels', hubTab: 'wechat-moect' },
       'section-perception-pc': { page: 'channels', hubTab: 'pc' },
       'section-perception-mobile': { page: 'channels', hubTab: 'mobile' },
       'section-perception-x': { page: 'channels', hubTab: 'x' },
-      'section-onboarding-checklist': { page: 'channels', hubTab: 'qq', subTarget: 'section-onboarding-checklist' },
-      'section-after-you-watchdog': { page: 'channels', hubTab: 'qq', subTarget: 'section-after-you-watchdog' },
+      'section-onboarding-checklist': { page: 'onboarding', subTarget: 'section-onboarding-checklist' },
+      'section-after-you-watchdog': { page: 'onboarding', subTarget: 'section-after-you-watchdog' },
       'section-bili-auth': { page: 'channels', hubTab: 'bilibili', subTarget: 'section-bili-config' },
       'section-bili-config': { page: 'channels', hubTab: 'bilibili', subTarget: 'section-bili-config' },
       'section-bili-roam': { page: 'channels', hubTab: 'bilibili', subTarget: 'section-bili-roam' },
@@ -186,7 +188,7 @@
       const cur = getCurrentPage();
       switch (legacyPage) {
         case 'onboarding':
-          return cur === 'onboarding' || (cur === 'channels' && hubState.channels === 'qq');
+          return cur === 'onboarding';
         case 'bilibili':
           return cur === 'bilibili' || (cur === 'channels' && hubState.channels === 'bilibili');
         case 'douyin':
@@ -225,17 +227,18 @@
       });
     }
 
+    const CHANNEL_TITLES = {
+      'wechat-moect': '微信 Moect 流',
+      bilibili: 'B站',
+      douyin: '抖音',
+      ncm: '网易云音乐',
+      pc: '本机电脑',
+      mobile: '苹果手机',
+      x: 'X',
+    };
+
     const CHANNELS_ALL_SECTIONS = {
-      qq: [
-        'obJumpNav',
-        'section-onboarding-status',
-        'section-onboarding-step2',
-        'section-onboarding-launcher',
-        'section-onboarding-wechat-dual',
-        'section-perception-wechat-moect',
-        'section-onboarding-checklist',
-        'section-after-you-watchdog',
-      ],
+      'wechat-moect': ['section-perception-wechat-moect'],
       bilibili: [
         'biliJumpNav',
         'section-bili-auth',
@@ -280,19 +283,13 @@
     function applyLifeVisibility(onPage, subTarget) {
       const active = hubState.life;
       syncHubTabBar('life', active);
-      const lifeSec = document.getElementById('section-after-you-life');
       const acSec = document.getElementById('section-autonomy-center');
       if (!onPage) {
-        if (lifeSec) lifeSec.hidden = true;
         if (acSec) acSec.hidden = true;
         return;
       }
-      if (lifeSec) {
-        lifeSec.classList.remove('persona-tab-hidden');
-        lifeSec.hidden = active !== 'schedule';
-      }
       if (acSec) {
-        acSec.hidden = active === 'schedule';
+        acSec.hidden = false;
       }
       if (active === 'thoughts') {
         const ecoBtn = document.querySelector('#acSubTabs [data-ac-tab="ecosystem"]');
@@ -312,31 +309,94 @@
       }
     }
 
-    function applyChannelsVisibility(onPage, subTarget) {
-      const active = hubState.channels;
+    function animateChannelStage(el, kind) {
+      if (!el || typeof el.animate !== 'function') return;
+      if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      try {
+        if (el.__cwAnim) el.__cwAnim.cancel();
+        const frames = kind === 'home'
+          ? [
+              { opacity: 0, transform: 'scale(0.976) translate3d(0, 8px, 0)' },
+              { opacity: 1, transform: 'scale(1) translate3d(0, 0, 0)' },
+            ]
+          : [
+              { opacity: 0, transform: 'scale(1.016) translate3d(0, 10px, 0)' },
+              { opacity: 1, transform: 'scale(1) translate3d(0, 0, 0)' },
+            ];
+        const anim = el.animate(frames, {
+          duration: kind === 'home' ? 280 : 250,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        });
+        el.__cwAnim = anim;
+        anim.onfinish = () => { if (el.__cwAnim === anim) el.__cwAnim = null; };
+      } catch {}
+    }
+
+    function applyChannelsVisibility(onPage, subTarget, { animate = false } = {}) {
+      const active = hubState.channels || 'home';
       syncHubTabBar('channels', active);
+      const homeSec = document.getElementById('section-channels-widgets-home');
+      const drillBar = document.getElementById('channelsDrillBar');
+      const mainTabs = document.getElementById('channelsMainTabs');
+      if (mainTabs) mainTabs.hidden = true;
+
       // 先统一收起所有非激活频道的分组栏与卡片
       Object.keys(CHANNELS_ALL_SECTIONS).forEach((chKey) => {
         if (!onPage || chKey !== active) {
           CHANNELS_ALL_SECTIONS[chKey].forEach((id) => setElHidden(id, true));
         }
       });
-      if (!onPage) return;
 
-      if (active === 'qq') {
-        if (subTarget && typeof globalScope.setOnboardingSubTab === 'function') {
-          globalScope.setOnboardingSubTab(subTarget, { animate: false });
-        } else if (typeof globalScope.syncOnboardingSectionVisibility === 'function') {
-          globalScope.syncOnboardingSectionVisibility();
+      if (!onPage) {
+        if (homeSec) homeSec.hidden = true;
+        if (drillBar) drillBar.hidden = true;
+        return;
+      }
+
+      const isHome = active === 'home';
+      if (homeSec) homeSec.hidden = !isHome;
+      if (drillBar) {
+        drillBar.hidden = isHome;
+        if (!isHome) {
+          const titleEl = document.getElementById('cwDrillTitle');
+          if (titleEl) titleEl.textContent = CHANNEL_TITLES[active] || active;
+          drillBar.querySelectorAll('[data-cw-jump]').forEach((btn) => {
+            const on = btn.getAttribute('data-cw-jump') === active;
+            btn.classList.toggle('is-active', on);
+            btn.setAttribute('aria-selected', String(on));
+          });
         }
-      } else if (active === 'bilibili' || active === 'douyin' || active === 'ncm') {
+      }
+
+      if (isHome) {
+        if (animate && homeSec) {
+          animateChannelStage(homeSec, 'home');
+          if (typeof globalScope.animateChannelWidgetsEntrance === 'function') {
+            globalScope.animateChannelWidgetsEntrance();
+          }
+        }
+        return;
+      }
+
+      if (active === 'bilibili' || active === 'douyin' || active === 'ncm') {
         if (subTarget && typeof globalScope.revealSectionInSubTabs === 'function') {
           globalScope.revealSectionInSubTabs(active, subTarget);
         } else if (typeof globalScope.syncActivePageSubTabs === 'function') {
           globalScope.syncActivePageSubTabs(active);
         }
-      } else if (active === 'pc' || active === 'mobile' || active === 'x') {
+      } else if (active === 'wechat-moect' || active === 'pc' || active === 'mobile' || active === 'x') {
         (CHANNELS_ALL_SECTIONS[active] || []).forEach((id) => setElHidden(id, false));
+      }
+
+      if (animate) {
+        const ids = CHANNELS_ALL_SECTIONS[active] || [];
+        for (const id of ids) {
+          const el = document.getElementById(id);
+          if (el && !el.hidden && el.tagName === 'SECTION') {
+            animateChannelStage(el, 'detail');
+            break;
+          }
+        }
       }
     }
 
@@ -379,17 +439,16 @@
     function hydrateBlueprintHub(page) {
       const p = page || getCurrentPage();
       if (p === 'life') {
-        if (hubState.life === 'schedule') {
-          if (typeof globalScope.loadAfterYouPanel === 'function') void globalScope.loadAfterYouPanel();
-          if (typeof globalScope.loadAfterYouLifePanel === 'function') void globalScope.loadAfterYouLifePanel();
-        } else if (typeof globalScope.loadAutonomyCenter === 'function') {
+        if (typeof globalScope.loadAutonomyCenter === 'function') {
           void globalScope.loadAutonomyCenter();
         }
       } else if (p === 'channels') {
-        const ch = hubState.channels;
-        if (ch === 'qq') {
-          if (typeof globalScope.loadOnboardingConfig === 'function') void globalScope.loadOnboardingConfig();
-          if (typeof globalScope.loadAfterYouPanel === 'function') void globalScope.loadAfterYouPanel();
+        const ch = hubState.channels || 'home';
+        if (ch === 'home') {
+          if (typeof globalScope.refreshPerceptionPanels === 'function') void globalScope.refreshPerceptionPanels();
+          if (typeof globalScope.refreshExternalSourcesLists === 'function') void globalScope.refreshExternalSourcesLists();
+          if (typeof globalScope.syncChannelWidgetMediaStatus === 'function') void globalScope.syncChannelWidgetMediaStatus();
+        } else if (ch === 'wechat-moect') {
           if (typeof globalScope.refreshExternalSourcesLists === 'function') void globalScope.refreshExternalSourcesLists();
           if (typeof globalScope.refreshPerceptionPanels === 'function') void globalScope.refreshPerceptionPanels();
         } else if (ch === 'bilibili') {
@@ -436,7 +495,7 @@
         safeWriteTab(p, tab);
       }
       applyLifeVisibility(p === 'life', p === 'life' ? subTarget : '');
-      applyChannelsVisibility(p === 'channels', p === 'channels' ? subTarget : '');
+      applyChannelsVisibility(p === 'channels', p === 'channels' ? subTarget : '', { animate });
       applyInteractVisibility(p === 'interact');
       applyOpsVisibility(p === 'ops');
 
