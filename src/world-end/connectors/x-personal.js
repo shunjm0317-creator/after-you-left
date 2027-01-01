@@ -344,7 +344,7 @@ export function createXPersonalConnector({
     return created?.source || null;
   }
 
-  function loadPersistedState() {
+  function loadPersistedState(nowMs = now()) {
     const db = getRuntimeDb();
     if (!db) return { evaluatedIds: new Set(memoryEvaluatedIds), lastSyncedAtMs: lastSuccessPollAtMs };
     try {
@@ -354,7 +354,7 @@ export function createXPersonalConnector({
       const ids = Array.isArray(cur.evaluatedPostIds) ? cur.evaluatedPostIds.map(String) : [];
       for (const id of ids) memoryEvaluatedIds.add(id);
       const synced = Number(cur.last_synced_at_ms) || 0;
-      if (synced > lastSuccessPollAtMs) lastSuccessPollAtMs = synced;
+      if (synced > lastSuccessPollAtMs && synced <= nowMs) lastSuccessPollAtMs = synced;
       return { sourceId: row.source_id, evaluatedIds: new Set(memoryEvaluatedIds), lastSyncedAtMs: lastSuccessPollAtMs };
     } catch {
       return { evaluatedIds: new Set(memoryEvaluatedIds), lastSyncedAtMs: lastSuccessPollAtMs };
@@ -725,7 +725,7 @@ export function createXPersonalConnector({
     if (!socCfg.xEnabled || !socCfg.xHandle) {
       return { ok: false, polled: false, reason: 'x_disabled', posts: [] };
     }
-    loadPersistedState();
+    loadPersistedState(nowMs);
     const cooldownMs = Math.max(5, Number(socCfg.xOnDemandCooldownMin) || 20) * 60_000;
     const elapsed = lastSuccessPollAtMs > 0 ? Math.max(0, nowMs - lastSuccessPollAtMs) : Infinity;
 

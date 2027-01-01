@@ -48,7 +48,7 @@ export function buildExtensionScaffoldFiles({ cleanId, cleanName, cleanDesc, cle
     author: cleanAuthor,
     license: 'MIT',
     api: 1,
-    minPluginVersion: '3.2.0',
+    minPluginVersion: '1.0.0',
     capabilities: [],
   };
 

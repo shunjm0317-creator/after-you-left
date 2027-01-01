@@ -7,10 +7,10 @@
   "capsuleId": "persona",
   "capsuleLabel": "今日运势签",
   "tags": ["猫猫形象", "运势", "互动"],
-  "author": "HAKIMI☆PARA Community",
+  "author": "After You Left Community",
   "license": "MIT",
   "api": 1,
-  "minPluginVersion": "3.1.5",
+  "minPluginVersion": "1.0.0",
   "requires": [],
   "capabilities": []
 }

@@ -13,7 +13,52 @@
     let lastMobileLanStatus = null;
     let lastBoundPort = 3120;
     let lastWebhookPath = '/api/perception/mobile/event';
+    let mobileTokenRevealed = false;
     let bound = false;
+
+    async function copyPlainText(text) {
+      const s = String(text ?? '');
+      if (!s) return false;
+      if (typeof globalScope.copyTextWithFallback === 'function') {
+        try {
+          if (await globalScope.copyTextWithFallback(s)) return true;
+        } catch {}
+      }
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(s);
+          return true;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = s;
+        ta.setAttribute('readonly', 'readonly');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = Boolean(document.execCommand && document.execCommand('copy'));
+        ta.remove();
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    function renderMobileTokenDisplay(tokEl, rawTok) {
+      if (!tokEl) return;
+      tokEl.dataset.fullToken = rawTok;
+      if (!rawTok) {
+        tokEl.textContent = '（开启并保存后自动生成 32B 密钥）';
+      } else {
+        tokEl.textContent = mobileTokenRevealed
+          ? rawTok
+          : `${rawTok.slice(0, 10)}••••••••••${rawTok.slice(-6)}`;
+      }
+      const revealBtn = document.getElementById('mobRevealTokenBtn');
+      if (revealBtn) revealBtn.textContent = mobileTokenRevealed ? '隐藏明文' : '显示明文';
+    }
 
     function safeEsc(s) {
       if (typeof globalScope.esc === 'function') return globalScope.esc(s);
@@ -194,8 +239,7 @@
       const tokEl = document.getElementById('mobWebhookToken');
       if (tokEl) {
         const rawTok = String(mob.token || '');
-        tokEl.dataset.fullToken = rawTok;
-        tokEl.textContent = rawTok ? `${rawTok.slice(0, 10)}••••••••••${rawTok.slice(-6)}` : '（开启并保存后自动生成 32B 密钥）';
+        renderMobileTokenDisplay(tokEl, rawTok);
       }
     }
 
@@ -438,12 +482,31 @@
       });
       document.getElementById('mobCopyUrlBtn')?.addEventListener('click', async () => {
         const txt = document.getElementById('mobWebhookUrl')?.textContent || '';
-        try { await navigator.clipboard.writeText(txt); toast('已复制 Webhook 地址'); } catch {}
+        const ok = await copyPlainText(txt);
+        toast(ok ? '已复制 Webhook 地址' : '复制受限，请直接手动选中地址复制');
+        setMsg('mobPercMsg', ok ? '已复制 Webhook 地址' : '当前窗口剪贴板受限，请手动选中复制', !ok);
+      });
+      document.getElementById('mobRevealTokenBtn')?.addEventListener('click', () => {
+        const tokEl = document.getElementById('mobWebhookToken');
+        const rawTok = tokEl?.dataset?.fullToken || '';
+        if (!rawTok) { toast('请先开启并保存以生成密钥'); return; }
+        mobileTokenRevealed = !mobileTokenRevealed;
+        renderMobileTokenDisplay(tokEl, rawTok);
       });
       document.getElementById('mobCopyTokenBtn')?.addEventListener('click', async () => {
-        const txt = document.getElementById('mobWebhookToken')?.dataset?.fullToken || '';
+        const tokEl = document.getElementById('mobWebhookToken');
+        const txt = tokEl?.dataset?.fullToken || '';
         if (!txt) { toast('请先开启并保存以生成密钥'); return; }
-        try { await navigator.clipboard.writeText(txt); toast('已复制 X-Perception-Token'); } catch {}
+        const ok = await copyPlainText(txt);
+        if (ok) {
+          toast(`已复制完整密钥（${txt.length} 位）`);
+          setMsg('mobPercMsg', `已复制完整密钥（${txt.length} 位，尾号 ${txt.slice(-6)}）`, false);
+        } else {
+          mobileTokenRevealed = true;
+          renderMobileTokenDisplay(tokEl, txt);
+          toast('剪贴板受限，已展开明文密钥请手动选中复制');
+          setMsg('mobPercMsg', '当前窗口禁止自动写剪贴板，已自动展开完整密钥，可直接双击选中 Ctrl+C 复制', true);
+        }
       });
 
       // X 配置与立即拉取

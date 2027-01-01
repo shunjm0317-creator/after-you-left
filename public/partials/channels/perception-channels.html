@@ -78,7 +78,7 @@
       </div>
       <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="pcPercNativeCapture"></div>
     </label>
-    <label class="setting-row u-pointer">
+    <div class="setting-row">
       <div class="setting-row-info">
         <span class="setting-row-title">脱敏小时级应用时长统计 &amp; 喂养作息真相源</span>
         <div class="setting-row-desc">仅本地聚合类别分钟数供 3/7 天底色对比与 Borbély 作息校准，绝不报监控流水账。</div>
@@ -87,7 +87,7 @@
         <label class="pc-inline-chk"><input type="checkbox" id="pcPercTrackUsage" checked> 时长统计</label>
         <label class="pc-inline-chk"><input type="checkbox" id="pcPercFeedCircadian" checked> 喂养作息</label>
       </div>
-    </label>
+    </div>
   </div>
 
   <div class="ts-recessed-tray u-mt-12">
@@ -144,7 +144,7 @@
       </div>
       <div class="setting-row-ctrl"><input type="checkbox" role="switch" id="mobPercEnabled"></div>
     </label>
-    <label class="setting-row u-pointer">
+    <div class="setting-row">
       <div class="setting-row-info">
         <span class="setting-row-title">启用独立局域网安全监听（同一 Wi-Fi 直连）</span>
         <div class="setting-row-desc">仅开放 <code>/api/perception/mobile/event</code>（强校验 32B Token），绝不向局域网暴露管理员控制台；关闭则仅走本机 127.0.0.1（适配 Tailscale/FRP 转发）。</div>
@@ -153,8 +153,8 @@
         <label class="pc-inline-chk"><input type="checkbox" role="switch" id="mobLanEnabled" checked> 局域网监听</label>
         <label class="pc-inline-chk">端口<input type="number" id="mobLanPort" min="1024" max="65535" value="3128" style="width:76px"></label>
       </div>
-    </label>
-    <label class="setting-row u-pointer">
+    </div>
+    <div class="setting-row">
       <div class="setting-row-info">
         <span class="setting-row-title">跨端晚安破功 &amp; 作息同步</span>
         <div class="setting-row-desc">晚安观察窗内手机打开抖音/游戏/小红书/X 自动触发跨端破功；开启/关闭睡眠专注自动联动休眠。</div>
@@ -163,7 +163,7 @@
         <label class="pc-inline-chk"><input type="checkbox" id="mobPercSleepBust" checked> 跨端晚安破功</label>
         <label class="pc-inline-chk"><input type="checkbox" id="mobPercFeedCirc" checked> 同步作息</label>
       </div>
-    </label>
+    </div>
   </div>
 
   <div class="ts-recessed-tray u-mt-10">
@@ -176,6 +176,7 @@
       <span class="meta">X-Perception-Token</span>
       <code id="mobWebhookToken">（开启后自动生成）</code>
       <div class="row u-gap-6">
+        <button type="button" class="small" id="mobRevealTokenBtn">显示明文</button>
         <button type="button" class="small" id="mobCopyTokenBtn">复制密钥</button>
         <button type="button" class="small is-subtle-danger" id="mobRotateTokenBtn">重置密钥</button>
       </div>

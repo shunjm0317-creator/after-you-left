@@ -255,7 +255,7 @@ export async function buildModsRegistry({
       license: String(manifest.license || 'MIT'),
       homepage: String(manifest.homepage || ''),
       api: Number(manifest.api ?? 1) || 1,
-      minPluginVersion: String(manifest.minPluginVersion || '3.1.5'),
+      minPluginVersion: String(manifest.minPluginVersion || '1.0.0'),
       requires: Array.isArray(manifest.requires) ? manifest.requires : [],
       capabilities: caps,
       path: zipRelPath,

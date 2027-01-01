@@ -108,6 +108,7 @@ export function bumpProjectVersion(semver, root = defaultRoot) {
   }
 
   const replaceHtmlVersionBadges = (html) => html
+    .replace(/(id="brandVersionBadge">)v[0-9A-Za-z.·β-]+(<\/span>)/g, `$1v${display}$2`)
     .replace(/(id="brandVerBadge">)v[0-9A-Za-z.·β-]+(<\/span>)/g, `$1v${display}$2`)
     .replace(/(id="updateBtnLabel">)(?:⬆\s*)?v[0-9A-Za-z.·β-]+(<\/span>)/g, `$1v${display}$2`)
     .replace(/(id="footerVerBadge">)v[0-9A-Za-z.·β-]+(<\/b>)/g, `$1v${display}$2`);

@@ -302,7 +302,9 @@
     background: rgba(255, 255, 255, 0.13) !important;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10) !important;
   }
+  html[data-theme="dark"] input[type="checkbox"][role="switch"]:checked,
   input[type="checkbox"][role="switch"]:checked,
+  html[data-theme="dark"] .v2-switch > input:checked + span,
   .v2-switch > input:checked + span {
     background: var(--ln-accent) !important;
     box-shadow: 0 0 14px -2px rgba(94, 106, 210, 0.62) !important;

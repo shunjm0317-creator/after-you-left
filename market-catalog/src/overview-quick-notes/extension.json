@@ -7,10 +7,10 @@
   "capsuleId": "overview",
   "capsuleLabel": "快捷备忘",
   "tags": ["总览", "备忘录", "效率"],
-  "author": "HAKIMI☆PARA Community",
+  "author": "After You Left Community",
   "license": "MIT",
   "api": 1,
-  "minPluginVersion": "3.1.5",
+  "minPluginVersion": "1.0.0",
   "requires": [],
   "capabilities": []
 }

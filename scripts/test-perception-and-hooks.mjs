@@ -808,7 +808,7 @@ test('14. 60m 默认定时 + 20m 按需冷却 + 拉取重置定时 + qq_check_ow
     }));
     const pCfg = normalizePerceptionConfig({ socialWatch: { xEnabled: true, xHandle: 'demo_owner', xPollIntervalMin: 60, xOnDemandCooldownMin: 20 } });
     const hub = createPerceptionHub({ ROOT: tmpDir, getConfig: () => pCfg });
-    let clockMs = Date.UTC(2027, 0, 1, 0, 0, 0);
+    let clockMs = Date.now() + 60_000;
     let cdpCalls = 0;
 
     const xConn = createXPersonalConnector({
