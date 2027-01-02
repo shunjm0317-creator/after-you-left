@@ -24,7 +24,6 @@ import { buildAssistantStickerRecord, prepareOutboundV2Messages, raceAutoVoiceWi
 import path from 'node:path';
 import { ensureConfigStore } from '../kernel/config-store.js';
 import { normalizeAffectionConfig } from '../affection-system.js';
-import { normalizeTrpgConfig } from '../trpg-dice.js';
 import { normalizeFactCheckConfig } from '../fact-check.js';
 import { normalizeMaxConcurrentTurns } from '../agy-client.js';
 import { resolveCodexBinary } from '../codex-imagegen.js';
@@ -179,9 +178,6 @@ export function createSocialV2WakeAndWaitRoutes(ctx) {
       if (isPlainObj(body.factCheck)) {
         merged.factCheck = normalizeFactCheckConfig(body.factCheck, current.factCheck);
       }
-      if (isPlainObj(body.trpg)) {
-        merged.trpg = normalizeTrpgConfig(body.trpg, current.trpg);
-      }
       if (isPlainObj(body.affection)) {
         merged.affection = normalizeAffectionConfig(body.affection, current.affection);
         ctx.sqliteMemory?.setAffectionConfig?.(merged.affection);
@@ -209,7 +205,7 @@ export function createSocialV2WakeAndWaitRoutes(ctx) {
       }
       // tools：只接受布尔开关（setStickerRemark 与 sendVoice 默认必须为 false）
       const defaultOffTools = new Set(['setStickerRemark', 'sendVoice']);
-      const toolFlags = ['getPrompt', 'getUnread', 'getRecent', 'socialState', 'sendGroup', 'sendPrivate', 'reply', 'sendBurst', 'sendMessage', 'waitMessages', 'feedback', 'getMyRecent', 'getMessageDetail', 'getActiveMembers', 'setWakeConfig', 'markRead', 'memory', 'slangQuery', 'slangSubmit', 'getImages', 'getForwardMsg', 'sendPoke', 'reactEmoji', 'recallMessage', 'listStickers', 'getStickerImage', 'sendSticker', 'setStickerRemark', 'stickerNote', 'collectSticker', 'getSelfImage', 'sendSelfImage', 'sendGeneratedImage', 'sendWebImage', 'sendVoice', 'trpgDice', 'reminders', 'music'];
+      const toolFlags = ['getPrompt', 'getUnread', 'getRecent', 'socialState', 'sendGroup', 'sendPrivate', 'reply', 'sendBurst', 'sendMessage', 'waitMessages', 'feedback', 'getMyRecent', 'getMessageDetail', 'getActiveMembers', 'setWakeConfig', 'markRead', 'memory', 'slangQuery', 'slangSubmit', 'getImages', 'getForwardMsg', 'sendPoke', 'reactEmoji', 'recallMessage', 'listStickers', 'getStickerImage', 'sendSticker', 'setStickerRemark', 'stickerNote', 'collectSticker', 'getSelfImage', 'sendSelfImage', 'sendGeneratedImage', 'sendWebImage', 'sendVoice', 'reminders', 'music'];
       if (isPlainObj(body.tools)) {
         merged.tools = { ...(current.tools ?? {}), ...body.tools };
         for (const k of toolFlags) {
@@ -457,7 +453,7 @@ export function createSocialV2WakeAndWaitRoutes(ctx) {
       cfgStore.writeDisk(file, { section: 'socialV2', reason: 'route_social_v2_config' });
       ctx.cfg.socialV2 = { ...(ctx.cfg.socialV2 ?? {}), ...merged };
       const timingOnly = isPlainObj(body.fastPath) && Object.keys(body.fastPath).every(k => k === 'directAtTurbo' || k === 'simpleQuestionCompact');
-      if (body.tools !== undefined || (body.fastPath !== undefined && !timingOnly) || body.wake?.preSleepWaitEnabled !== undefined || body.trpg !== undefined) {
+      if (body.tools !== undefined || (body.fastPath !== undefined && !timingOnly) || body.wake?.preSleepWaitEnabled !== undefined) {
         import('../client-ls-runner.js')
           .then((m) => m.refreshClientLsOnebotMcp?.({ log: ctx.log }))
           .catch(() => {});

@@ -413,6 +413,17 @@ export function writeProfileToDiskAndShadow(memoryRoot, shadowDb, rawProfile) {
   const aliases = Array.isArray(rawProfile.aliases) ? [...new Set(rawProfile.aliases.map((a) => oneLine(a, 32)).filter(Boolean))].slice(0, 12) : [];
   const tags = Array.isArray(rawProfile.tags) ? [...new Set(rawProfile.tags.map((t) => oneLine(t, 24)).filter(Boolean))].slice(0, 12) : [];
 
+  const rawScript = rawProfile.relational_script ?? rawProfile.relational_script_json;
+  let relationalScript = {};
+  if (rawScript && typeof rawScript === 'object' && !Array.isArray(rawScript)) {
+    relationalScript = rawScript;
+  } else if (typeof rawScript === 'string' && rawScript.trim()) {
+    try {
+      const parsed = JSON.parse(rawScript);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) relationalScript = parsed;
+    } catch {}
+  }
+
   const profile = {
     scope,
     uin,
@@ -423,6 +434,7 @@ export function writeProfileToDiskAndShadow(memoryRoot, shadowDb, rawProfile) {
     color: String(rawProfile.color || '#38BDF8'),
     summary_body: summaryBody,
     tags,
+    relational_script: relationalScript,
     affection_score: Number(rawProfile.affection_score ?? 0) || 0,
     trust_score: Number(rawProfile.trust_score ?? 0) || 0,
     intimacy_score: Number(rawProfile.intimacy_score ?? 0) || 0,
@@ -441,6 +453,7 @@ export function writeProfileToDiskAndShadow(memoryRoot, shadowDb, rawProfile) {
     relation: profile.relation,
     color: profile.color,
     tags: profile.tags,
+    relational_script: profile.relational_script,
     affection_score: profile.affection_score,
     trust_score: profile.trust_score,
     intimacy_score: profile.intimacy_score,
@@ -454,13 +467,14 @@ export function writeProfileToDiskAndShadow(memoryRoot, shadowDb, rawProfile) {
     shadowDb.prepare(`
       INSERT INTO profiles_l3 (
         scope, uin, entity_id, display_name, aliases_json, relation, color,
-        summary_body, tags_json, affection_score, trust_score, intimacy_score,
+        summary_body, tags_json, relational_script_json, affection_score, trust_score, intimacy_score,
         interaction_cnt, updated_at, updated_at_ms, file_path
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(scope, uin) DO UPDATE SET
         entity_id=excluded.entity_id, display_name=excluded.display_name,
         aliases_json=excluded.aliases_json, relation=excluded.relation, color=excluded.color,
         summary_body=excluded.summary_body, tags_json=excluded.tags_json,
+        relational_script_json=excluded.relational_script_json,
         affection_score=excluded.affection_score, trust_score=excluded.trust_score,
         intimacy_score=excluded.intimacy_score, interaction_cnt=excluded.interaction_cnt,
         updated_at=excluded.updated_at, updated_at_ms=excluded.updated_at_ms, file_path=excluded.file_path
@@ -474,6 +488,7 @@ export function writeProfileToDiskAndShadow(memoryRoot, shadowDb, rawProfile) {
       profile.color,
       profile.summary_body,
       JSON.stringify(profile.tags),
+      JSON.stringify(profile.relational_script),
       profile.affection_score,
       profile.trust_score,
       profile.intimacy_score,
@@ -662,9 +677,9 @@ export function rebuildShadowIndexFromDisk(memoryRoot, shadowDb, { rebuildEdgesF
       shadowDb.prepare(`
         INSERT OR REPLACE INTO profiles_l3 (
           scope, uin, entity_id, display_name, aliases_json, relation, color,
-          summary_body, tags_json, affection_score, trust_score, intimacy_score,
+          summary_body, tags_json, relational_script_json, affection_score, trust_score, intimacy_score,
           interaction_cnt, updated_at, updated_at_ms, file_path
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         String(meta.scope),
         String(meta.uin),
@@ -675,6 +690,7 @@ export function rebuildShadowIndexFromDisk(memoryRoot, shadowDb, { rebuildEdgesF
         String(meta.color || '#38BDF8'),
         sanitizeForDisk(body).slice(0, 260),
         JSON.stringify(Array.isArray(meta.tags) ? meta.tags : []),
+        JSON.stringify(meta.relational_script && typeof meta.relational_script === 'object' && !Array.isArray(meta.relational_script) ? meta.relational_script : {}),
         Number(meta.affection_score ?? 0) || 0,
         Number(meta.trust_score ?? 0) || 0,
         Number(meta.intimacy_score ?? 0) || 0,

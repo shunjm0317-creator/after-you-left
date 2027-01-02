@@ -528,7 +528,7 @@
         <div class="ln-cmdk-dialog">
           <div class="ln-cmdk-head">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
-            <input id="lnCmdkInput" class="ln-cmdk-input" type="text" placeholder="跳转页面、切换主题或执行命令…" autocomplete="off">
+            <input id="lnCmdkInput" class="ln-cmdk-input" type="text" placeholder="搜索页面、具体设置项或执行命令…" autocomplete="off">
             <span class="ln-cmdk-esc">ESC</span>
           </div>
           <div id="lnCmdkList" class="ln-cmdk-list"></div>
@@ -589,12 +589,40 @@
       active.scrollIntoView?.({ block: 'nearest' });
     }
 
+    const CMDK_ICO_CHEVRON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+    const CMDK_ICO_SETTING = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="17" r="2.2"/></svg>';
+
     function renderCmdkList(rawQuery = '') {
       const q = String(rawQuery || '').trim().toLowerCase();
-      const all = [...CMD_NAV_ITEMS, ...CMD_ACTION_ITEMS];
-      cmdkItems = q
-        ? all.filter((it) => `${it.label} ${it.tag} ${it.group}`.toLowerCase().includes(q))
-        : all;
+      const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+      const baseAll = [...CMD_NAV_ITEMS, ...CMD_ACTION_ITEMS];
+      if (!q) {
+        cmdkItems = baseAll;
+      } else {
+        const navAndActions = baseAll.filter((it) => {
+          const hay = `${it.label} ${it.tag} ${it.group}`.toLowerCase();
+          return tokens.every((t) => hay.includes(t));
+        });
+        const featureMatches = typeof globalScope.searchConsoleFeatures === 'function'
+          ? globalScope.searchConsoleFeatures(q, { limit: 24 })
+          : [];
+        const sectionItems = [];
+        const settingItems = [];
+        for (const entry of featureMatches) {
+          const mapped = {
+            id: `feat:${entry.page}:${entry.label}`,
+            group: entry.kind === 'setting' ? '具体设置' : '功能板块',
+            icon: entry.kind === 'setting' ? 'setting' : 'chevron',
+            label: entry.label,
+            tag: entry.caption || entry.pageName || entry.page || '',
+            kbd: [],
+            run: () => globalScope.activateConsoleFeatureEntry?.(entry),
+          };
+          if (entry.kind === 'setting') settingItems.push(mapped);
+          else sectionItems.push(mapped);
+        }
+        cmdkItems = [...navAndActions, ...sectionItems, ...settingItems];
+      }
       cmdkIdx = 0;
 
       cmdkList.innerHTML = '';
@@ -606,7 +634,7 @@
       if (!cmdkItems.length) {
         const empty = document.createElement('div');
         empty.style.cssText = 'padding:28px 12px;text-align:center;color:var(--ln-text-muted);font-size:12.5px';
-        empty.textContent = '没有匹配的命令或页面';
+        empty.textContent = '没有匹配的页面、设置项或命令';
         cmdkList.appendChild(empty);
         return;
       }
@@ -623,8 +651,34 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ln-cmdk-item' + (idx === 0 ? ' is-selected' : '');
-        const kbds = (item.kbd || []).map((k) => `<kbd>${k}</kbd>`).join('');
-        btn.innerHTML = `<span class="ln-cmdk-item-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span><span>${item.label}</span><span class="ln-cmdk-item-tag">${item.tag}</span><span class="ln-cmdk-item-kbd">${kbds}</span>`;
+
+        const icoSpan = document.createElement('span');
+        icoSpan.className = 'ln-cmdk-item-ico';
+        icoSpan.setAttribute('aria-hidden', 'true');
+        icoSpan.innerHTML = item.icon === 'setting' ? CMDK_ICO_SETTING : CMDK_ICO_CHEVRON;
+
+        const lblSpan = document.createElement('span');
+        lblSpan.className = 'ln-cmdk-item-label';
+        lblSpan.textContent = item.label || '';
+
+        const tagSpan = document.createElement('span');
+        tagSpan.className = 'ln-cmdk-item-tag';
+        tagSpan.textContent = item.tag || '';
+
+        const hasKbd = Array.isArray(item.kbd) && item.kbd.length > 0;
+        if (hasKbd) {
+          const kbdSpan = document.createElement('span');
+          kbdSpan.className = 'ln-cmdk-item-kbd';
+          for (const k of item.kbd) {
+            const kbdEl = document.createElement('kbd');
+            kbdEl.textContent = k;
+            kbdSpan.appendChild(kbdEl);
+          }
+          btn.append(icoSpan, lblSpan, tagSpan, kbdSpan);
+        } else {
+          tagSpan.style.marginLeft = 'auto';
+          btn.append(icoSpan, lblSpan, tagSpan);
+        }
         btn.addEventListener('pointerenter', () => { cmdkIdx = idx; updateCmdkSelection(); });
         btn.addEventListener('click', () => executeCmdkItem(item));
         cmdkList.appendChild(btn);

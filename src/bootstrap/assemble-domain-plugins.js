@@ -413,11 +413,20 @@ export function assembleDomainPlugins(ctx) {
     sendWakePromptV2: wakePromptAndScheduler.sendWakePromptV2,
     getDouyinWatch: () => companionAndSlow.douyinWatch,
     getBiliRuntime: () => biliRuntime,
+    getBiliClient: () => biliClient,
     triggerBiliRoamShare: biliAndReminder.triggerBiliRoamShare,
     getNcmTogether: () => companionAndSlow.ncmTogether,
     getDailyScheduleSlot: (ts) => afterYouLife?.buildAutonomyScheduleContext?.(ts) ?? null,
     getSqliteMemory: () => sqliteMemory,
     getRoleName: () => String(readRoleState()?.role || '').trim(),
+    getRoleText: () => {
+      try {
+        const rn = String(readRoleState()?.role || '').trim();
+        return rn && typeof rolePresetFiles?.readRoleContent === 'function' ? (rolePresetFiles.readRoleContent(rn) || '') : '';
+      } catch {
+        return '';
+      }
+    },
     getPetScreenWatch: () => services.optional('pet.screen'),
     getPerceptionHub: () => services.optional('perception.hub'),
     getXWatchAndReader: () => services.optional('perception.xWatch'),

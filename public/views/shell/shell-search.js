@@ -2,21 +2,323 @@
   const __run = function (AYL) {
 const searchInput = document.getElementById('consoleSearch');
 const searchResults = document.getElementById('searchResults');
-const featureIndex = [];
-document.querySelectorAll('section[data-page]').forEach(section => {
-  if (section.style.display === 'none') return;
-  const page = section.dataset.page;
-  const secTitle = section.querySelector('h2')?.textContent || section.querySelector('strong')?.textContent || page;
-  featureIndex.push({ page, label: secTitle, target: section });
-  section.querySelectorAll('details.settings-group>summary,input,textarea,select').forEach(el => {
-    const hid = el.closest('[hidden]');
-    if (hid && hid !== section && !hid.hasAttribute('data-v2-panel') && !hid.classList.contains('mem-panel')) return;
-    const det = el.closest('details.settings-group');
-    if (det && (det.hidden || det.style.display === 'none')) return;
-    let label = el.tagName === 'SUMMARY' ? el.textContent : (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.placeholder);
-    if (label) featureIndex.push({ page, label: label.trim(), target: el });
+const KNOWN_SUBTAB_PANEL_SELECTOR = '[data-v2-panel], [data-persona-panel], [data-ov-panel], [data-ac-panel], [data-mv3-panel], [data-gc-panel], .mem-panel, .slang-panel, .we-pane, [data-we-pane]';
+
+function extractCleanElementText(node, skipSelectors = []) {
+  if (!node) return '';
+  if (typeof node.cloneNode !== 'function') return String(node.textContent || '').replace(/\s+/g, ' ').trim();
+  const clone = node.cloneNode(true);
+  const rmList = ['svg', '.apple-help-tip', 'button', ...skipSelectors];
+  try {
+    clone.querySelectorAll?.(rmList.join(',')).forEach((n) => n.remove());
+  } catch {}
+  return String(clone.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function isHiddenBackingControl(el, section) {
+  if (!el || el.hidden || el.type === 'hidden') return true;
+  if (el.style?.display === 'none') return true;
+  let cur = el.parentElement;
+  while (cur && cur !== section) {
+    if (cur.style?.display === 'none') return true;
+    if (cur.hidden) {
+      const isKnownPanel = typeof cur.matches === 'function' && cur.matches(KNOWN_SUBTAB_PANEL_SELECTOR);
+      if (!isKnownPanel) return true;
+    }
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
+function findPrecedingSiblingLabel(el) {
+  let prev = el.previousElementSibling;
+  let hops = 0;
+  while (prev && hops < 4) {
+    hops += 1;
+    if (prev.tagName === 'LABEL') {
+      const hasOwnCtrl = typeof prev.querySelector === 'function' && Boolean(prev.querySelector('input,select,textarea'));
+      if (!hasOwnCtrl) return prev;
+      return null;
+    }
+    if (prev.tagName === 'INPUT' || prev.tagName === 'SELECT' || prev.tagName === 'TEXTAREA') {
+      // Allow range pairs like `<label>条间间隔</label><input> ~ <input>` to resolve to the same label.
+      prev = prev.previousElementSibling;
+      continue;
+    }
+    if (prev.tagName === 'SPAN' || prev.tagName === 'SMALL') {
+      prev = prev.previousElementSibling;
+      continue;
+    }
+    break;
+  }
+  return null;
+}
+
+function extractControlSearchMeta(el) {
+  if (!el) return { label: '', desc: '' };
+  if (el.tagName === 'SUMMARY') {
+    return { label: extractCleanElementText(el), desc: '' };
+  }
+  let label = '';
+  let desc = '';
+
+  const wrapLabel = typeof el.closest === 'function' ? el.closest('label') : null;
+  const wrapRow = typeof el.closest === 'function'
+    ? el.closest('.setting-row, .bili-switch-item, .ts-inset-row, .v2-tool-item')
+    : null;
+  const container = wrapLabel || wrapRow;
+
+  if (container && typeof container.querySelector === 'function') {
+    const titleEl = container.querySelector('.setting-row-title, strong, b');
+    const descEl = container.querySelector('.setting-row-desc, .meta');
+    if (titleEl) {
+      label = extractCleanElementText(titleEl);
+    } else {
+      label = extractCleanElementText(container, ['.setting-row-desc', '.meta', 'small']);
+    }
+    if (descEl) desc = extractCleanElementText(descEl);
+  }
+
+  if (!label && el.labels?.[0]) {
+    const lbl = el.labels[0];
+    label = extractCleanElementText(lbl, ['.setting-row-desc', '.meta']);
+  }
+
+  if (!label && el.id && typeof document.querySelector === 'function') {
+    try {
+      const explicitLbl = document.querySelector(`label[for="${CSS.escape ? CSS.escape(el.id) : el.id}"]`);
+      if (explicitLbl) label = extractCleanElementText(explicitLbl, ['.setting-row-desc', '.meta']);
+    } catch {}
+  }
+
+  if (!label) {
+    const sibLabel = findPrecedingSiblingLabel(el);
+    if (sibLabel) label = extractCleanElementText(sibLabel);
+  }
+
+  if (!label) {
+    label = String(el.getAttribute?.('aria-label') || el.placeholder || '').replace(/\s+/g, ' ').trim();
+  }
+
+  if (!desc && el.placeholder && el.placeholder !== label) {
+    desc = String(el.placeholder).replace(/\s+/g, ' ').trim();
+  }
+
+  return { label, desc };
+}
+
+function buildFeatureIndex() {
+  const index = [];
+  const seenControls = new Set();
+  document.querySelectorAll('section[data-page]').forEach((section) => {
+    if (section.style?.display === 'none') return;
+    const page = section.dataset.page;
+    const pageName = (typeof consolePages !== 'undefined' && consolePages[page]?.[0]) || page;
+    const secTitle = extractCleanElementText(section.querySelector('h2') || section.querySelector('h3') || section.querySelector('strong')) || pageName;
+    index.push({
+      kind: 'section',
+      page,
+      pageName,
+      sectionId: section.id || '',
+      groupLabel: '',
+      label: secTitle,
+      desc: '',
+      target: section,
+    });
+
+    section.querySelectorAll('details>summary, input, textarea, select').forEach((el) => {
+      if (el.tagName !== 'SUMMARY' && isHiddenBackingControl(el, section)) return;
+      const det = el.closest?.('details');
+      if (det && (det.hidden || det.style?.display === 'none')) return;
+      const { label, desc } = extractControlSearchMeta(el);
+      if (!label || label.length < 2) return;
+      const isSummary = el.tagName === 'SUMMARY';
+      const parentDet = isSummary ? null : el.closest?.('details');
+      const groupLabel = parentDet ? extractCleanElementText(parentDet.querySelector(':scope > summary')) : '';
+      const dedupeKey = `${page}|${section.id || ''}|${groupLabel}|${label}`;
+      if (!isSummary && seenControls.has(dedupeKey)) return;
+      if (!isSummary) seenControls.add(dedupeKey);
+      index.push({
+        kind: isSummary ? 'group' : 'setting',
+        page,
+        pageName,
+        sectionId: section.id || '',
+        groupLabel: isSummary ? secTitle : (groupLabel || (secTitle !== pageName ? secTitle : '')),
+        label,
+        desc,
+        target: el,
+      });
+    });
   });
-});
+  return index;
+}
+
+const featureIndex = buildFeatureIndex();
+
+function collectV2HubSearchEntries(tokens, fullQuery) {
+  const getter = globalScope.getV2HubFeatureEntries;
+  if (typeof getter !== 'function') return [];
+  const rawList = getter() || [];
+  const hits = [];
+  for (const f of rawList) {
+    const label = String(f.name || '').trim();
+    const desc = [f.short, f.desc].filter(Boolean).join(' ');
+    const hay = `聊天策略 功能开关中心 ${f.catName || ''} ${label} ${desc} ${f.id || ''} ${f.elId || ''}`.toLowerCase();
+    if (!tokens.every((t) => hay.includes(t))) continue;
+    const lowLabel = label.toLowerCase();
+    let score = 26;
+    if (lowLabel === fullQuery) score = 100;
+    else if (lowLabel.startsWith(fullQuery)) score = 84;
+    else if (lowLabel.includes(fullQuery)) score = 68;
+    else if (tokens.every((t) => lowLabel.includes(t))) score = 54;
+    hits.push({
+      kind: 'setting',
+      page: 'social-v2',
+      pageName: '聊天策略',
+      label,
+      desc: f.short || f.desc || '',
+      caption: `聊天策略 · ${f.catName || '功能开关'}`,
+      score,
+      onSelect: () => globalScope.focusV2HubFeature?.(f.id),
+    });
+  }
+  return hits;
+}
+
+function searchConsoleFeatures(rawQuery, { limit = 16 } = {}) {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q) return [];
+  const tokens = q.split(/\s+/).filter(Boolean);
+  if (!tokens.length) return [];
+
+  const liveIndex = featureIndex.length ? featureIndex : buildFeatureIndex();
+  const scored = [];
+  for (const entry of liveIndex) {
+    const pageName = (typeof consolePages !== 'undefined' && consolePages[entry.page]?.[0]) || entry.pageName || entry.page;
+    const label = String(entry.label || '').trim();
+    const groupLabel = String(entry.groupLabel || '').trim();
+    const desc = String(entry.desc || '').trim();
+    const targetId = String(entry.target?.id || '').trim();
+    const lowLabel = label.toLowerCase();
+    const lowGroup = groupLabel.toLowerCase();
+    const hay = `${pageName} ${groupLabel} ${label} ${desc} ${targetId}`.toLowerCase();
+    if (!tokens.every((t) => hay.includes(t))) continue;
+
+    let score = 20;
+    if (lowLabel === q) score = 100;
+    else if (lowLabel.startsWith(q)) score = 82;
+    else if (lowLabel.includes(q)) score = 66;
+    else if (tokens.every((t) => lowLabel.includes(t))) score = 52;
+    else if (lowGroup.includes(q)) score = 38;
+    else if (targetId.toLowerCase().includes(q)) score = 34;
+
+    if (entry.kind === 'section') score += 4;
+    else if (entry.kind === 'group') score += 2;
+
+    const caption = groupLabel && groupLabel !== pageName
+      ? `${pageName} · ${groupLabel}`
+      : pageName;
+
+    scored.push({
+      ...entry,
+      pageName,
+      caption,
+      score,
+    });
+  }
+
+  const hubHits = collectV2HubSearchEntries(tokens, q);
+  const dynHits = collectDynamicExtensionSearchMatches(q);
+  for (const e of dynHits.primaryEntries) {
+    scored.push({ kind: 'section', ...e, score: 70 });
+  }
+  for (const e of dynHits.settingEntries) {
+    scored.push({ kind: 'setting', ...e, score: 62 });
+  }
+  scored.push(...hubHits);
+
+  scored.sort((a, b) => (b.score - a.score) || a.label.length - b.label.length);
+  const seenOut = new Set();
+  const deduped = [];
+  for (const item of scored) {
+    const key = `${item.kind}|${item.page}|${item.label}|${item.caption}`;
+    if (seenOut.has(key)) continue;
+    seenOut.add(key);
+    deduped.push(item);
+    if (deduped.length >= limit) break;
+  }
+  return deduped;
+}
+
+function activateConsoleFeatureEntry(entry) {
+  if (!entry) return;
+  if (typeof entry.onSelect === 'function') {
+    closeConsoleSearch();
+    entry.onSelect();
+    return;
+  }
+  if (entry.openUpdaterModal) {
+    closeConsoleSearch();
+    openUpdaterSearchBtn?.click?.();
+    return;
+  }
+  const el = entry.target;
+  if (!el) return;
+  const hostSec = typeof el.closest === 'function' ? el.closest('section[id]') : null;
+  if (typeof setConsolePage === 'function') {
+    setConsolePage(entry.page, { target: hostSec ? hostSec.id : (el.id || '') });
+  }
+  const personaPanel = el.closest?.('[data-persona-panel]');
+  if (personaPanel && typeof setPersonaMainTab === 'function') {
+    setPersonaMainTab(personaPanel.dataset.personaPanel, { animate: false });
+  }
+  const v2Panel = el.closest?.('[data-v2-panel]');
+  if (v2Panel && typeof setV2MainTab === 'function') {
+    setV2MainTab(v2Panel.dataset.v2Panel, { animate: false });
+  } else if ((hostSec?.id === 'section-whitelist-hub' || hostSec?.id === 'section-sessions' || hostSec?.id === 'section-sessions-v2-tools') && typeof setV2MainTab === 'function') {
+    setV2MainTab('sessions', { animate: false, subTarget: hostSec.id });
+  } else if ((hostSec?.id === 'section-v2-factcheck' || hostSec?.id === 'section-v2-qzone') && typeof setV2MainTab === 'function') {
+    setV2MainTab('addons', { animate: false });
+  }
+  const ovPanel = el.closest?.('[data-ov-panel]');
+  if (ovPanel) {
+    const ovTab = ovPanel.dataset.ovPanel;
+    if (typeof globalScope.setOvMainTab === 'function') globalScope.setOvMainTab(ovTab);
+    else document.querySelector(`[data-ov-tab="${ovTab}"]`)?.click?.();
+  }
+  const acPanel = el.closest?.('[data-ac-panel]');
+  if (acPanel) document.querySelector(`[data-ac-tab="${acPanel.dataset.acPanel}"]`)?.click?.();
+  const mv3Panel = el.closest?.('[data-mv3-panel]');
+  if (mv3Panel) document.querySelector(`[data-mv3-tab="${mv3Panel.dataset.mv3Panel}"]`)?.click?.();
+  const gcPanel = el.closest?.('[data-gc-panel]');
+  if (gcPanel) document.querySelector(`[data-gc-tab="${gcPanel.dataset.gcPanel}"]`)?.click?.();
+  if (hostSec && typeof window.revealSectionInSubTabs === 'function') {
+    window.revealSectionInSubTabs(entry.page, hostSec.id);
+  }
+  let ancestor = el.closest?.('details');
+  while (ancestor) {
+    ancestor.open = true;
+    ancestor = ancestor.parentElement?.closest?.('details') || null;
+  }
+  if (el.closest?.('.slang-panel') && typeof setSlangTab === 'function') {
+    const panels = { slangPanelCandidate: 'candidate', slangPanelConfirmed: 'confirmed', slangPanelRejected: 'rejected' };
+    setSlangTab(panels[el.closest('.slang-panel').id]);
+  }
+  closeConsoleSearch();
+  const highlightTarget = el.closest?.('.setting-row, .bili-switch-item, .ts-inset-row') || el;
+  const focusAndHighlight = () => {
+    highlightTarget.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+    if (!el.hasAttribute?.('tabindex') && !el.matches?.('input,textarea,select,button,summary')) el.tabIndex = -1;
+    el.focus?.({ preventScroll: true });
+    highlightTarget.classList?.add?.('search-highlight');
+    setTimeout(() => highlightTarget.classList?.remove?.('search-highlight'), 2200);
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => focusAndHighlight());
+  } else {
+    focusAndHighlight();
+  }
+}
 function isConsoleSearchOpen() {
   return Boolean(searchResults && !searchResults.hidden && !(searchResults.classList && searchResults.classList.contains('is-pop-closing')));
 }
@@ -134,14 +436,10 @@ searchInput.addEventListener('input', () => {
   const popCtrl = typeof window !== 'undefined' ? window.__lgPopover : null;
   if (popCtrl && typeof popCtrl.cancelClose === 'function') popCtrl.cancelClose(searchResults);
   searchResults.replaceChildren();
-  const staticHits = featureIndex.filter(entry => ((consolePages[entry.page]?.[0] || entry.page) + entry.label + (entry.target?.id || '')).toLowerCase().includes(query));
-  const staticSections = staticHits.filter(entry => entry.target?.tagName === 'SECTION');
-  const staticControls = staticHits.filter(entry => entry.target?.tagName !== 'SECTION');
-  const dynHits = collectDynamicExtensionSearchMatches(query);
-  const matches = [...staticSections, ...dynHits.primaryEntries, ...dynHits.settingEntries, ...staticControls].slice(0, 12);
+  const matches = searchConsoleFeatures(query, { limit: 14 });
   if (!matches.length) {
     const empty = document.createElement('p');
-    empty.textContent = '未找到匹配功能，试试「唤醒」「白名单」或「插件商店」。';
+    empty.textContent = '未找到匹配功能，试试「唤醒」「防抢话」「表情包」或「白名单」。';
     searchResults.append(empty);
   } else {
     const hl = document.createElement('div');
@@ -157,47 +455,7 @@ searchInput.addEventListener('input', () => {
     const caption = document.createElement('small');
     caption.textContent = entry.caption || (entry.openUpdaterModal ? '升级控制面板' : (consolePages[entry.page]?.[0] || entry.page));
     button.append(title,caption);
-    button.addEventListener('click', () => {
-      if (typeof entry.onSelect === 'function') {
-        closeConsoleSearch();
-        entry.onSelect();
-        return;
-      }
-      if (entry.openUpdaterModal) {
-        closeConsoleSearch();
-        openUpdaterSearchBtn.click();
-        return;
-      }
-      const hostSec = entry.target.closest('section[id]');
-      setConsolePage(entry.page, { target: hostSec ? hostSec.id : (entry.target.id || '') });
-      const personaPanel = entry.target.closest('[data-persona-panel]');
-      if (personaPanel && typeof setPersonaMainTab === 'function') {
-        setPersonaMainTab(personaPanel.dataset.personaPanel);
-      }
-      const v2Panel = entry.target.closest('[data-v2-panel]');
-      if (v2Panel && typeof setV2MainTab === 'function') {
-        setV2MainTab(v2Panel.dataset.v2Panel);
-      } else if ((hostSec?.id === 'section-whitelist-hub' || hostSec?.id === 'section-sessions' || hostSec?.id === 'section-sessions-v2-tools') && typeof setV2MainTab === 'function') {
-        setV2MainTab('sessions', { subTarget: hostSec.id });
-      } else if ((hostSec?.id === 'section-v2-factcheck' || hostSec?.id === 'section-v2-trpg' || hostSec?.id === 'section-v2-qzone') && typeof setV2MainTab === 'function') {
-        setV2MainTab('addons');
-      }
-      if (hostSec && typeof window.revealSectionInSubTabs === 'function') {
-        window.revealSectionInSubTabs(entry.page, hostSec.id);
-      }
-      let ancestor = entry.target.closest('details');
-      while (ancestor) { ancestor.open = true; ancestor = ancestor.parentElement.closest('details'); }
-      if (entry.target.closest('.slang-panel')) {
-        const panels = { slangPanelCandidate: 'candidate', slangPanelConfirmed: 'confirmed', slangPanelRejected: 'rejected' };
-        setSlangTab(panels[entry.target.closest('.slang-panel').id]);
-      }
-      closeConsoleSearch();
-      entry.target.scrollIntoView({ block:'center', behavior:'instant' });
-      if (!entry.target.hasAttribute('tabindex') && !entry.target.matches('input,textarea,select,button,summary')) entry.target.tabIndex = -1;
-      entry.target.focus({ preventScroll:true });
-      entry.target.classList.add('search-highlight');
-      setTimeout(() => entry.target.classList.remove('search-highlight'), 2000);
-    });
+    button.addEventListener('click', () => activateConsoleFeatureEntry(entry));
     searchResults.append(button);
   });
   if (popCtrl && typeof popCtrl.open === 'function') {
@@ -343,7 +601,7 @@ document.addEventListener('keydown', (event) => {
 
 document.getElementById('consoleTokenInput')?.after(tokenToggle);
 
-  const __pub = { isConsoleSearchOpen, closeConsoleSearch, searchInput };
+  const __pub = { isConsoleSearchOpen, closeConsoleSearch, searchInput, searchConsoleFeatures, activateConsoleFeatureEntry };
 
   if (AYL) {
     AYL.exportGlobal(__pub, 'shell/search');

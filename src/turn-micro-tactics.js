@@ -21,7 +21,10 @@ const RELIANCE_RE = /(?:只有你(?:懂我|对我好|陪我|理我|了)|我只�
 const MENTION_OTHERS_RE = /(?:朋友|同学|同事|室友|闺蜜|兄弟|哥们|家人|爸|妈|哥哥|姐姐|弟弟|妹妹|对象|男朋友|女朋友)/;
 const SINCERE_AI_ASK_RE = /(?:(?:说真的|认真的?|认真问|老实说|老实告诉我|别骗我|说实话|不开玩笑).{0,12}(?:真人|真的人|AI|人工智能|机器人|程序|活人)|你(?:到底|究竟)是不是(?:真人|人|AI|机器人|人工智能))/i;
 const ROAST_OR_TEASE_RE = /(?:笨猫|蠢猫|傻猫|人工智障|真笨|好菜|菜鸡|屑猫|呆子|傻瓜|笨蛋|略略略|就这[？?]*$)/;
+const THIRD_PARTY_ACTOR_RE = /(?:同事|老板|领导|主管|甲方|客户|室友|闺蜜|对象|男朋友|女朋友|前任|老师|导师|教授|物业|房东|邻居|亲戚|我爸|我妈|队友|搭档)/;
+const THIRD_PARTY_COMPLAINT_RE = /(?:奇葩|画大饼|甩锅|气死|无语|离谱|烦死了?|恶心|坑我|欺负|压榨|PUA|催命|吵架|不讲理|双标|敷衍|扣钱|阴阳|摆烂|坑人|太绝了|受不了|讨厌|服了|真服|脑子有病|神经病|疯了吧|好烦)/i;
 const MEH_SHORT_RE = /^(?:嗯+|哦+|噢+|喔+|好+的?|行|彳亍|ok|啊对对对|对对对|随便|是吧|也是|还行|一般般?)[。.!！~～]?$/i;
+const GRACEFUL_CLOSE_RE = /^(?:哈哈+|hhh+|嘿嘿+|呵呵+|行吧|好吧|那行|先这样(?:吧|啦)?|就这样(?:吧|啦)?|先撤了|撤了|溜了|我去忙了|晚点聊|回头聊|\[微笑\]|\[呲牙\]|🙂|😊)[。.!！~～]*$/i;
 const SERIOUS_HELP_RE = /(?:怎么(?!样了|了|回事)|如何|为什么|为啥|推荐一下|帮我看看|教教我|哪个好|区别是什么|有什么办法|求助|能不能帮)/;
 const PULLS_ASSISTANT_RE = /(?:你是(?:不是)?(?:个|一个)?(?:AI|人工智能|机器人|程序|bot|语言模型|chatgpt|gpt)|(?:分点|列(?:一下|个|出)|按点|列表|表格|markdown)|(?:帮我|给我|替我)(?:写|翻译|总结|解释|科普)|(?:私人)?助理|助手|客服|别装了|正常(?:点|说话)|system\s*prompt)/i;
 
@@ -71,12 +74,27 @@ export function evaluateTurnMicroTactic({
     if (prevSadCount === 0) {
       return {
         mode: 'sad_stage1',
-        line: '【接话分寸】对方心情不好（倾听阶段）：收起玩笑和玩梗，简短温柔地接住并问问具体怎么了，先别急着灌鸡汤或给建议。',
+        line: '【接话分寸】对方心情不好且未问怎么办（倾听阶段）：收起玩笑和玩梗，简短温柔地接住并听他说，严禁抢先灌鸡汤或主动给建议方案。',
       };
     }
     return {
       mode: 'sad_stage2',
-      line: '【接话分寸】对方仍在难受（陪伴阶段）：贴着他刚说的具体委屈站在他这边陪着，字句简短温暖，他没问怎么办就先不给建议。',
+      line: '【接话分寸】对方仍在难受（陪伴阶段）：贴着他刚说的具体委屈站在他这边陪着，字句简短温暖，他没问怎么办就绝不给建议。',
+    };
+  }
+
+  // 3B) 第三方吐槽同仇敌忾但不越界（同事/老板/甲方/室友/对象等）
+  if (THIRD_PARTY_ACTOR_RE.test(compact) && THIRD_PARTY_COMPLAINT_RE.test(compact)) {
+    const askedAdvice = ASKS_ADVICE_RE.test(compact);
+    if (askedAdvice) {
+      return {
+        mode: 'vent_advice',
+        line: '【接话分寸】对方吐槽第三方且在问怎么办：先顺着他站队共情一句，再给 1~2 个现实克制的小主意，严禁怂恿极端翻脸或说教。',
+      };
+    }
+    return {
+      mode: 'third_party_vent',
+      line: '【接话分寸】对方在吐槽第三方（没问怎么办）：顺着他情绪站在他这边同仇敌忾，火候和对方持平或冷静半档，严禁“比当事人更激动”怂恿辞职/拉黑/分手，也别主动给建议。',
     };
   }
 
@@ -99,11 +117,17 @@ export function evaluateTurnMicroTactic({
     };
   }
 
-  // 6) 极短敷衍词（嗯/哦/行/ok）
+  // 6) 极短敷衍词（嗯/哦/行/ok）与低卷入礼貌收尾（哈哈/行吧/先这样/[微笑]）
   if (MEH_SHORT_RE.test(compact)) {
     return {
       mode: 'meh',
-      line: `【接话分寸】对方回得很简短敷衍：${isGroup ? '没话接可直接 <cat-silent/> 潜水，或' : ''}回 10 字以内轻巧收住/顺手换个小话题，别追问。`,
+      line: `【接话分寸】对方回得很简短敷衍：${isGroup ? '没话接可直接 <cat-silent/> 潜水，或' : ''}回 10 字以内极轻收住，绝不为了续聊硬抛反问或追问。`,
+    };
+  }
+  if (GRACEFUL_CLOSE_RE.test(compact)) {
+    return {
+      mode: 'graceful_close',
+      line: `【接话分寸】对方在低卷入礼貌收尾：${isGroup ? '顺势极轻应一句或直接 <cat-silent/> 潜水' : '极轻一句收住或干脆停住'}，绝不强行追问、绝不硬抛新问句逼对方续聊。`,
     };
   }
 
@@ -139,6 +163,73 @@ export function isSlangColdDemoted(entry) {
   const good = Number(entry?.goodCount) || 0;
   const cold = Number(entry?.coldCount) || 0;
   return (good + cold) >= 2 && cold >= good * 1.5 + 1.5;
+}
+
+// ─────────────────────────────── 2B. 冲浪热梗：烦恼倾诉笑声穿透门控 & 下一轮 0-Token 负反馈止损
+
+const SERIOUS_DISTRESS_PENETRATE_RE = /(?:难过|伤心|委屈|想哭|崩溃|好累|心累|烦死了?|焦虑|抑郁|失眠|受不了|压力好?大|被骂了|搞砸了|考砸了|挂科|分手|失业|裁员|生病|发烧|住院|吵架了?|不舒服|好难受|撑不住|怎么办|帮我看看|出事了)/;
+const MEME_OFFENSE_RE = /(?:别玩梗|少玩梗|别烂梗|好恶心|别跟我玩|烦不烦|有病吧|闭嘴|别开玩笑|一点都不好笑|能不能好好说话|别阴阳|阴阳怪气|别说这种|别提这个|认真点|别抖机灵)/;
+const MEME_SERIOUS_TOPIC_SHIFT_RE = /^(?:对了|说正事|先不说这个|问你个事|帮我看下|帮我查|正经问|刚才那个问题|回正题)/;
+
+/**
+ * Jefferson「烦恼倾诉中的笑声组织」穿透门控（0-Token）：
+ * 只要用户正在倾诉委屈/焦虑/压力/求助，哪怕消息末尾附带「哈哈」「笑死」「没事」作为自我防御外壳，
+ * 也必须强制一票否决一切主动玩梗。
+ */
+export function isDistressOrSeriousVenting(latestText = '', recentHumanTexts = []) {
+  const samples = [
+    String(latestText || ''),
+    ...(Array.isArray(recentHumanTexts) ? recentHumanTexts.slice(-2).map((x) => String(x || '')) : []),
+  ].filter(Boolean);
+  for (const raw of samples) {
+    // 刻意剥离防御性笑声外壳后再检测真实烦恼内核
+    const stripped = raw
+      .replace(/(?:哈哈+|hhh+|笑死我?了?|没事的?|开玩笑的?|算了啦?|😂|🤣|😅)+/gi, ' ')
+      .trim();
+    if (SERIOUS_DISTRESS_PENETRATE_RE.test(stripped) || SERIOUS_DISTRESS_PENETRATE_RE.test(raw)) {
+      return { blocked: true, reason: 'jefferson_distress_veto' };
+    }
+    if (SERIOUS_HELP_RE.test(stripped) && stripped.length >= 10) {
+      return { blocked: true, reason: 'serious_help_veto' };
+    }
+  }
+  return { blocked: false, reason: '' };
+}
+
+/**
+ * 冲浪热梗发出后的下一轮 0-Token 负反馈诊断：
+ * 返回：'offense'（严肃反驳/不悦）| 'confused'（困惑未懂）| 'good'（正反馈接茬）| 'cold_ignore'（冷场略过）| 'neutral'
+ */
+export function evaluateSurfMemeFeedback({
+  latestReplyText = '',
+  recentAfterTexts = [],
+  isGroup = false,
+  memeTerm = '',
+} = {}) {
+  const latest = String(latestReplyText || '').trim();
+  const afterList = (Array.isArray(recentAfterTexts) ? recentAfterTexts : [])
+    .map((x) => String(x || '').trim())
+    .filter(Boolean);
+  if (!latest && !afterList.length) return { kind: 'neutral', reason: '' };
+
+  if (MEME_OFFENSE_RE.test(latest)) {
+    return { kind: 'offense', reason: 'explicit_displeasure' };
+  }
+  if (SLANG_CONFUSED_RE.test(latest) || /(?:什么梗|啥梗|啥意思|什么意思|没听懂|听不懂)[？?]*$/.test(latest)) {
+    return { kind: 'confused', reason: 'lack_of_understanding' };
+  }
+  const termLow = String(memeTerm || '').trim().toLowerCase();
+  if (SLANG_LAUGHED_RE.test(latest) || (termLow && termLow.length >= 2 && latest.toLowerCase().includes(termLow))) {
+    return { kind: 'good', reason: 'positive_echo' };
+  }
+  if (isGroup && afterList.length >= 2) {
+    const anyEcho = afterList.some((t) => SLANG_LAUGHED_RE.test(t) || (termLow && t.toLowerCase().includes(termLow)));
+    if (!anyEcho) return { kind: 'cold_ignore', reason: 'group_ignored_2_turns' };
+  }
+  if (!isGroup && latest.length >= 8 && MEME_SERIOUS_TOPIC_SHIFT_RE.test(latest)) {
+    return { kind: 'cold_ignore', reason: 'private_skipped_to_business' };
+  }
+  return { kind: 'neutral', reason: '' };
 }
 
 // ─────────────────────────────── 3. 句尾防漂移微锚点 & 自复读检测

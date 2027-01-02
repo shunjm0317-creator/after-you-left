@@ -26,9 +26,83 @@ export function normalizeSilenceJudgeConfig(raw = {}) {
 
 const NOISE_ONLY_RE = /^(?:[哈啊哦嗯哼啧呃额呵嘿嘻呀哇草艹卧槽牛批nb6？?！!。.、,~～]+|\[(?:表情|动画表情|图片|语音|视频)[^\]]*\]|\d{1,6}|[a-zA-Z]{1,3}|[+＋]1|确实|好耶|收到|行吧|可以|懂了|乐|典|绷|急|寄|笑死|哈哈+|[123456]+)$/i;
 const ENGAGING_TOPIC_RE = /[?？吗呢啥怎么为啥为什么谁哪推荐看看试试帮觉得意思好不好]/;
+const POSITIVE_ECHO_RE = /(?:哈哈|hhh|233|笑死|确实|666|草|乐|绷|好耶|有道理|懂了)/i;
+
+const DYAD_GAP_MS = 90 * 1000;
+const DYAD_WINDOW_MS = 6 * 60 * 1000;
+const BYPASS_WINDOW_MS = 5 * 60 * 1000;
+const OFFLINE_SILENCE_MS = 15 * 60 * 1000;
+const COLD_STRIKE_STEP = 0.05;
+const COLD_MAX_DELTA = 0.15;
+const COLD_DECAY_RESET_MS = 7 * 24 * 60 * 60 * 1000;
+
+function normalizeGroupKey(key = '') {
+  return String(key || '').trim().toLowerCase();
+}
+
+function getMsgSpeakerId(m) {
+  if (!m || typeof m !== 'object') return '';
+  const id = m.userId ?? m.user_id ?? m.senderId ?? m.sender_id ?? m.sender ?? m.nickname ?? '';
+  return String(id).trim();
+}
+
+/**
+ * 0-Token 活跃双人子线检测：
+ * 若最近 4~6 条群聊消息里不含猫猫近期发言（3 分钟内）、无人引用猫猫，
+ * 且严格由 2 位不同人类发信人以 <90s 间隔交替对聊，判定为双人封闭子线。
+ */
+export function detectActiveDyadThread(recentMessages = [], nowMs = Date.now()) {
+  const list = (Array.isArray(recentMessages) ? recentMessages : []).filter((m) => m && typeof m === 'object');
+  if (list.length < 4) return { active: false, speakers: [], count: 0 };
+
+  const hasRecentSelf = list.some((m) => m.isSelf && Number(m.time || 0) > 0 && (nowMs - Number(m.time)) < 3 * 60 * 1000);
+  if (hasRecentSelf) return { active: false, speakers: [], count: 0 };
+
+  const tail = list.slice(-6);
+  const humanTail = [];
+  for (let i = tail.length - 1; i >= 0; i -= 1) {
+    const m = tail[i];
+    if (m.isSelf) break;
+    const ts = Number(m.time || 0);
+    if (ts <= 0 || (nowMs - ts) > DYAD_WINDOW_MS) break;
+    if (m.quoteTargetIsSelf) return { active: false, speakers: [], count: 0 };
+    const sp = getMsgSpeakerId(m);
+    if (!sp) break;
+    humanTail.unshift({ sp, ts });
+  }
+
+  if (humanTail.length < 4) return { active: false, speakers: [], count: humanTail.length };
+
+  // 取尾部连续满足 <90s 间隔且发信人不超过 2 人的最长子段（至少 4 条）
+  const dyadSeg = [humanTail[humanTail.length - 1]];
+  const speakers = new Set([dyadSeg[0].sp]);
+  for (let i = humanTail.length - 2; i >= 0; i -= 1) {
+    const prev = humanTail[i];
+    const next = dyadSeg[0];
+    if (next.ts - prev.ts > DYAD_GAP_MS || next.ts < prev.ts) break;
+    if (!speakers.has(prev.sp) && speakers.size >= 2) break;
+    speakers.add(prev.sp);
+    dyadSeg.unshift(prev);
+  }
+
+  if (dyadSeg.length < 4 || speakers.size !== 2) {
+    return { active: false, speakers: [...speakers], count: dyadSeg.length };
+  }
+
+  let transitions = 0;
+  for (let i = 1; i < dyadSeg.length; i += 1) {
+    if (dyadSeg[i].sp !== dyadSeg[i - 1].sp) transitions += 1;
+  }
+  if (transitions < 2) {
+    return { active: false, speakers: [...speakers], count: dyadSeg.length };
+  }
+
+  return { active: true, speakers: [...speakers], count: dyadSeg.length, transitions };
+}
 
 export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG) {
   let config = normalizeSilenceJudgeConfig(initialConfig);
+  const groupColdState = new Map();
   const stats = {
     totalEvaluated: 0,
     directBypassed: 0,
@@ -39,8 +113,137 @@ export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG)
     llmEvaluated: 0,
     llmOverrides: 0,
     llmFallbacks: 0,
+    dyadBlocked: 0,
+    bypassExclusions: 0,
+    offlineAbstains: 0,
     recentDecisions: [], // 最近 20 条判定轨迹，供控制台抽检
   };
+
+  function getOrCreateGroupCold(key) {
+    const k = normalizeGroupKey(key);
+    let st = groupColdState.get(k);
+    if (!st) {
+      st = {
+        lastChimeAtMs: 0,
+        lastChimeResolved: true,
+        followHumanCount: 0,
+        coldStrikes: 0,
+        thresholdDelta: 0,
+        lastStrikeAtMs: 0,
+        offlineAbstains: 0,
+      };
+      groupColdState.set(k, st);
+    }
+    return st;
+  }
+
+  function refreshGroupColdDecay(key, nowMs = Date.now()) {
+    const k = normalizeGroupKey(key);
+    const st = groupColdState.get(k);
+    if (!st) return 0;
+    if (st.lastStrikeAtMs > 0 && (nowMs - st.lastStrikeAtMs) >= COLD_DECAY_RESET_MS) {
+      st.coldStrikes = 0;
+      st.thresholdDelta = 0;
+      st.lastStrikeAtMs = 0;
+    }
+    return st.thresholdDelta;
+  }
+
+  function recordBotChime({ key = '', isDirect = false, nowMs = Date.now() } = {}) {
+    const isPrivate = /^(?:(?:qq|wechat):)?private:/i.test(String(key || ''));
+    if (isPrivate || isDirect || !key) return { tracked: false };
+    const st = getOrCreateGroupCold(key);
+    st.lastChimeAtMs = Number(nowMs) || Date.now();
+    st.lastChimeResolved = false;
+    st.followHumanCount = 0;
+    return { tracked: true, key: normalizeGroupKey(key), lastChimeAtMs: st.lastChimeAtMs };
+  }
+
+  /**
+   * 绕行排斥（Bypass Exclusion）vs 离线噪音归因：
+   * - 5 分钟内群友继续聊了 >=2 句且完全跳过猫猫 -> 确认真冷场，动态抬高本群插嘴门槛（步进 +0.05，硬封顶 +0.15，7 天无新冷场自动清零）；
+   * - 15 分钟内全群彻底静默无人发话 -> 判定对方忙/离线，0 惩罚弃权（abstain）；
+   * - 对方直接 @/引用猫猫或 45 秒内正面起哄接梗 -> 视为接话成功，回落 1 档冷场惩罚。
+   */
+  function observeGroupPostChime({
+    key = '',
+    isSelf = false,
+    isDirectToBot = false,
+    quotedBot = false,
+    text = '',
+    nowMs = Date.now(),
+  } = {}) {
+    const isPrivate = /^(?:(?:qq|wechat):)?private:/i.test(String(key || ''));
+    if (isPrivate || isSelf || !key) return { outcome: 'idle', thresholdDelta: 0 };
+    const k = normalizeGroupKey(key);
+    const st = groupColdState.get(k);
+    const ts = Number(nowMs) || Date.now();
+    refreshGroupColdDecay(k, ts);
+    if (!st || st.lastChimeResolved || st.lastChimeAtMs <= 0) {
+      return { outcome: 'idle', thresholdDelta: st?.thresholdDelta || 0 };
+    }
+
+    const dt = ts - st.lastChimeAtMs;
+    if (dt < 0) return { outcome: 'idle', thresholdDelta: st.thresholdDelta };
+
+    if (isDirectToBot || quotedBot) {
+      st.lastChimeResolved = true;
+      st.followHumanCount = 0;
+      if (st.coldStrikes > 0) {
+        st.coldStrikes = Math.max(0, st.coldStrikes - 1);
+        st.thresholdDelta = Number(Math.min(COLD_MAX_DELTA, st.coldStrikes * COLD_STRIKE_STEP).toFixed(2));
+        if (st.coldStrikes === 0) st.lastStrikeAtMs = 0;
+      }
+      return { outcome: 'engaged', coldStrikes: st.coldStrikes, thresholdDelta: st.thresholdDelta };
+    }
+
+    if (dt >= OFFLINE_SILENCE_MS) {
+      st.lastChimeResolved = true;
+      st.followHumanCount = 0;
+      st.offlineAbstains += 1;
+      stats.offlineAbstains += 1;
+      return { outcome: 'offline_abstain', coldStrikes: st.coldStrikes, thresholdDelta: st.thresholdDelta };
+    }
+
+    if (dt <= BYPASS_WINDOW_MS) {
+      const clean = String(text || '').trim();
+      if (dt <= 45 * 1000 && clean.length <= 24 && POSITIVE_ECHO_RE.test(clean)) {
+        st.lastChimeResolved = true;
+        st.followHumanCount = 0;
+        return { outcome: 'engaged_echo', coldStrikes: st.coldStrikes, thresholdDelta: st.thresholdDelta };
+      }
+      st.followHumanCount += 1;
+      if (st.followHumanCount >= 2) {
+        st.lastChimeResolved = true;
+        st.followHumanCount = 0;
+        st.coldStrikes += 1;
+        st.lastStrikeAtMs = ts;
+        st.thresholdDelta = Number(Math.min(COLD_MAX_DELTA, st.coldStrikes * COLD_STRIKE_STEP).toFixed(2));
+        stats.bypassExclusions += 1;
+        return { outcome: 'bypass_exclusion', coldStrikes: st.coldStrikes, thresholdDelta: st.thresholdDelta };
+      }
+      return { outcome: 'watching', followHumanCount: st.followHumanCount, thresholdDelta: st.thresholdDelta };
+    }
+
+    st.lastChimeResolved = true;
+    st.followHumanCount = 0;
+    return { outcome: 'neutral_timeout', coldStrikes: st.coldStrikes, thresholdDelta: st.thresholdDelta };
+  }
+
+  function getGroupPenaltyState(key = '', nowMs = Date.now()) {
+    const k = normalizeGroupKey(key);
+    refreshGroupColdDecay(k, nowMs);
+    const st = groupColdState.get(k);
+    if (!st) {
+      return { coldStrikes: 0, thresholdDelta: 0, lastStrikeAtMs: 0, offlineAbstains: 0 };
+    }
+    return {
+      coldStrikes: st.coldStrikes,
+      thresholdDelta: st.thresholdDelta,
+      lastStrikeAtMs: st.lastStrikeAtMs,
+      offlineAbstains: st.offlineAbstains,
+    };
+  }
 
   function pushTrace(entry) {
     stats.recentDecisions.push(entry);
@@ -63,6 +266,7 @@ export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG)
     recentMessages = [],
     isDirect = false,
     nowMs = Date.now(),
+    groupThresholdDelta = 0,
   } = {}) {
     const cleanText = String(text ?? '').trim();
     const isPrivate = /^(?:(?:qq|wechat):)?private:/i.test(String(key || ''));
@@ -82,7 +286,7 @@ export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG)
 
     stats.totalEvaluated += 1;
 
-    // 4 维度轻量打分（满分 1.0）
+    // 5 维度轻量打分（满分 1.0）
     let score = 0.28;
     const reasons = [];
 
@@ -118,8 +322,23 @@ export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG)
       reasons.push('命中关键词');
     }
 
+    // 5. 活跃双人封闭子线惩罚（4~6 条 2 人 <90s 间隔交替对聊，未带猫猫 -> -0.35 强抑制插嘴）
+    const dyad = detectActiveDyadThread(recentMessages, nowMs);
+    if (dyad.active) {
+      score -= 0.35;
+      stats.dyadBlocked += 1;
+      reasons.push('活跃双人子线禁插嘴');
+    }
+
+    const coldDelta = refreshGroupColdDecay(key, nowMs);
+    const nicheDeltaRaw = Number(groupThresholdDelta);
+    const nicheDelta = Number.isFinite(nicheDeltaRaw) ? Math.max(-0.08, Math.min(0.15, Number(nicheDeltaRaw.toFixed(2)))) : 0;
+    const effectiveThreshold = Math.min(0.95, Math.max(0.1, Number((config.threshold + coldDelta + nicheDelta).toFixed(2))));
+    if (coldDelta > 0) reasons.push(`冷场自调+${coldDelta}`);
+    if (nicheDelta !== 0) reasons.push(`群生态${nicheDelta > 0 ? '+' : ''}${nicheDelta}`);
+
     const boundedScore = Math.max(0, Math.min(1, Number(score.toFixed(2))));
-    const shouldSkip = boundedScore < config.threshold;
+    const shouldSkip = boundedScore < effectiveThreshold;
     const blocked = config.mode === 'active' && shouldSkip;
 
     if (shouldSkip) stats.wouldSkip += 1;
@@ -137,6 +356,7 @@ export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG)
       trigger: reason,
       text: cleanText.slice(0, 36),
       score: boundedScore,
+      threshold: effectiveThreshold,
       verdict: blocked ? 'blocked' : (shouldSkip ? 'shadow_skip' : 'pass'),
       reason: summaryReason,
     });
@@ -147,6 +367,8 @@ export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG)
       bypassed: false,
       wouldSkip: shouldSkip,
       score: boundedScore,
+      effectiveThreshold,
+      dyadActive: dyad.active,
       reason: summaryReason,
     };
   }
@@ -162,10 +384,11 @@ export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG)
     recentMessages = [],
     isDirect = false,
     nowMs = Date.now(),
+    groupThresholdDelta = 0,
     llmJudge = null,
     backgroundShadow = false,
   } = {}) {
-    const base = evaluate({ key, reason, text, recentMessages, isDirect, nowMs });
+    const base = evaluate({ key, reason, text, recentMessages, isDirect, nowMs, groupThresholdDelta });
     if (base.bypassed || typeof llmJudge !== 'function') {
       return base;
     }
@@ -248,6 +471,9 @@ export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG)
       llmEvaluated: stats.llmEvaluated,
       llmOverrides: stats.llmOverrides,
       llmFallbacks: stats.llmFallbacks,
+      dyadBlocked: stats.dyadBlocked,
+      bypassExclusions: stats.bypassExclusions,
+      offlineAbstains: stats.offlineAbstains,
       recentDecisions: [...stats.recentDecisions].reverse(),
     };
   }
@@ -262,7 +488,11 @@ export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG)
     stats.llmEvaluated = 0;
     stats.llmOverrides = 0;
     stats.llmFallbacks = 0;
+    stats.dyadBlocked = 0;
+    stats.bypassExclusions = 0;
+    stats.offlineAbstains = 0;
     stats.recentDecisions = [];
+    groupColdState.clear();
   }
 
   return {
@@ -270,6 +500,9 @@ export function createSilenceJudge(initialConfig = DEFAULT_SILENCE_JUDGE_CONFIG)
     updateConfig,
     evaluate,
     evaluateAsync,
+    recordBotChime,
+    observeGroupPostChime,
+    getGroupPenaltyState,
     getStats,
     resetStats,
   };

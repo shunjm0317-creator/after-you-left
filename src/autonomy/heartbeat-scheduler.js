@@ -48,6 +48,7 @@ export function createHeartbeatScheduler({
   sendWakePromptV2 = async () => {},
   getDouyinWatch = () => null,
   getBiliRuntime = () => null,
+  getBiliClient = () => null,
   triggerBiliRoamShare = null,
   getNcmTogether = () => null,
   getCompanionState = () => null,
@@ -58,6 +59,9 @@ export function createHeartbeatScheduler({
   getXWatchAndReader = () => null,
   getDouyinPersonal = () => null,
   moodEngine = null,
+  unifiedSurfEngine = null,
+  surfMemeEngine = null,
+  getPublicInterestSeeds = () => ({ seeds: [] }),
   semanticAux = null,
   nightReflection = null,
   pendingNcmEventByKey = null,
@@ -71,6 +75,7 @@ export function createHeartbeatScheduler({
   let evaluating = false;
   let activeSlot = null; // { actionId, label, startedAt, abortController }
   let lastHeartbeatAt = 0;
+  let lastMemeSweepAt = 0;
   let lastDecisionSummary = 'v3 单核引擎已就绪，等待首次节律评估';
   let lastInDayKey = get4amBeijingDayKey();
 
@@ -356,78 +361,199 @@ export function createHeartbeatScheduler({
     }
   }
 
-  async function executeSurfAction(kind, cfg, signal) {
+  async function executeSurfAction(kind, cfg, signal, { manual = false } = {}) {
     const nowMs = Date.now();
     const surfCfg = cfg.lanes?.surf || {};
-    const qRes = repo.reserveQuota('surf', { dailyCap: surfCfg.dailyCap, cooldownMin: surfCfg.cooldownMin, nowMs });
-    if (!qRes.ok) return { ok: false, skipped: true, reasonCode: qRes.reasonCode };
+    const plat = ['douyin', 'bili', 'x'].includes(kind) ? kind : 'douyin';
+    const platLane = `surf:${plat}`;
+    const platCfg = surfCfg[plat] || {};
+    const platDailyCap = Number(platCfg.dailyCap) || 3;
+
+    let globalReserved = null;
+    let platReserved = null;
+    if (!manual) {
+      globalReserved = repo.reserveQuota('surf', {
+        dailyCap: Number(surfCfg.dailyCap) || 0,
+        cooldownMin: surfCfg.cooldownMin,
+        nowMs,
+      });
+      if (!globalReserved.ok) return { ok: false, skipped: true, reasonCode: globalReserved.reasonCode };
+
+      platReserved = repo.reserveQuota(platLane, {
+        dailyCap: platDailyCap,
+        cooldownMin: 1,
+        bypassCooldown: true,
+        nowMs,
+      });
+      if (!platReserved.ok) {
+        repo.rollbackQuota('surf', { dayKey: globalReserved.dayKey, nowMs });
+        return { ok: false, skipped: true, reasonCode: platReserved.reasonCode };
+      }
+    }
+
+    const rollbackAll = ({ platformError = false, platformCooldownMs = 30 * 60_000 } = {}) => {
+      const ts = Date.now();
+      if (globalReserved) {
+        repo.rollbackQuota('surf', { dayKey: globalReserved.dayKey, platformError: false, nowMs: ts });
+      }
+      if (platReserved) {
+        repo.rollbackQuota(platLane, {
+          dayKey: platReserved.dayKey,
+          platformError,
+          immediatePlatformCooldown: platformError,
+          platformCooldownMs,
+          nowMs: ts,
+        });
+      } else if (platformError) {
+        repo.rollbackQuota(platLane, {
+          platformError: true,
+          immediatePlatformCooldown: true,
+          platformCooldownMs,
+          nowMs: ts,
+        });
+      }
+    };
+
+    const commitAll = ({ countAsSent = true, cooldownMin = surfCfg.cooldownMin } = {}) => {
+      const ts = Date.now();
+      if (globalReserved) {
+        repo.commitQuota('surf', { dayKey: globalReserved.dayKey, cooldownMin, countAsSent, nowMs: ts });
+      }
+      if (platReserved) {
+        repo.commitQuota(platLane, { dayKey: platReserved.dayKey, cooldownMin: 1, countAsSent, nowMs: ts });
+      }
+    };
+
+    const seeds = getPublicInterestSeeds?.(nowMs)?.seeds || [];
 
     try {
-      if (kind === 'douyin') {
+      if (plat === 'douyin') {
         const dy = getDouyinWatch();
-        if (!dy || typeof dy.startAutonomousWatch !== 'function') {
-          repo.rollbackQuota('surf', { dayKey: qRes.dayKey, nowMs });
+        if (!dy || (typeof dy.runBudgetedDouyinSurf !== 'function' && typeof dy.startAutonomousWatch !== 'function')) {
+          rollbackAll();
           return { ok: false, skipped: true, reason: '抖音模块未就绪' };
         }
-        const beforeLen = Array.isArray(dy.getWatchSnapshot?.()?.history) ? dy.getWatchSnapshot().history.length : 0;
-        const maxMin = Math.max(1, Number(surfCfg.douyinMaxMin) || 10);
-        repo.appendAudit({ eventType: 'surf', lane: 'surf', reasonCode: 'douyin_start', message: `独占槽启动「后台刷抖音」（上限 ${maxMin} 分钟）`, nowMs });
-        await dy.startAutonomousWatch(nowMs);
-        const endAt = Date.now() + maxMin * 60_000;
-        while (Date.now() < endAt && !signal.aborted) {
-          if (!dy.getWatchSnapshot?.()?.runtime?.running) break;
-          if ((await sleepWithAbort(Math.min(5000, Math.max(400, endAt - Date.now())), signal)) === 'aborted') break;
+        const budgetPoints = Math.max(2, Math.min(16, Number(platCfg.budgetPoints) || 6));
+        const maxSkips = Math.max(3, Math.min(20, Number(platCfg.maxSkips) || 8));
+        const maxMin = Math.max(1, Number(platCfg.maxMin ?? surfCfg.douyinMaxMin) || 12);
+        repo.appendAudit({
+          eventType: 'surf',
+          lane: platLane,
+          reasonCode: 'douyin_start',
+          message: `独占槽启动「后台刷抖音」（${budgetPoints} 点预算 · 连跳 ${maxSkips} 条熔断）`,
+          nowMs,
+        });
+
+        let watchedItems = [];
+        if (typeof dy.runBudgetedDouyinSurf === 'function') {
+          const dyRes = await dy.runBudgetedDouyinSurf({
+            budgetPoints,
+            maxSkips,
+            maxDurationMs: maxMin * 60_000,
+            signal,
+            nowMs,
+          });
+          if (!dyRes?.ok && dyRes?.blocked) {
+            rollbackAll({ platformError: true, platformCooldownMs: 30 * 60_000 });
+            repo.appendAudit({
+              eventType: 'surf',
+              lane: platLane,
+              reasonCode: 'douyin_backoff',
+              message: `刷抖音遇阻（${dyRes.reason || 'blocked'}），仅抖音退避 30 分钟不扣配额`,
+              nowMs: Date.now(),
+            });
+            return { ok: false, skipped: true, reason: dyRes.reason || 'douyin_blocked' };
+          }
+          if (!dyRes?.ok && !(dyRes?.items?.length)) {
+            rollbackAll({ platformError: true, platformCooldownMs: 30 * 60_000 });
+            return { ok: false, skipped: true, reason: dyRes?.reason || 'douyin_error' };
+          }
+          watchedItems = Array.isArray(dyRes?.items) ? dyRes.items : [];
+        } else {
+          const beforeLen = Array.isArray(dy.getWatchSnapshot?.()?.history) ? dy.getWatchSnapshot().history.length : 0;
+          await dy.startAutonomousWatch(nowMs);
+          const endAt = Date.now() + maxMin * 60_000;
+          while (Date.now() < endAt && !signal.aborted) {
+            if (!dy.getWatchSnapshot?.()?.runtime?.running) break;
+            if ((await sleepWithAbort(Math.min(5000, Math.max(400, endAt - Date.now())), signal)) === 'aborted') break;
+          }
+          const stopReason = signal.aborted ? '主人发消息即时抢占' : '本轮刷抖音时间到';
+          if (dy.getWatchSnapshot?.()?.runtime?.running) {
+            await dy.stopAutonomousWatch(stopReason, { pauseBrowser: true }).catch(() => {});
+          }
+          const hist = Array.isArray(dy.getWatchSnapshot?.()?.history) ? dy.getWatchSnapshot().history : [];
+          watchedItems = hist.slice(Math.max(0, beforeLen));
         }
-        const stopReason = signal.aborted ? '主人发消息即时抢占' : '本轮刷抖音时间到';
-        if (dy.getWatchSnapshot?.()?.runtime?.running) {
-          await dy.stopAutonomousWatch(stopReason, { pauseBrowser: true }).catch(() => {});
-        }
-        const hist = Array.isArray(dy.getWatchSnapshot?.()?.history) ? dy.getWatchSnapshot().history : [];
-        const fresh = hist.slice(Math.max(0, beforeLen));
-        const hl = await summarizeSurfHighlight({ platform: 'douyin', items: fresh.length ? fresh : hist.slice(-3), semanticAux });
-        if (hl) {
-          const saved = repo.upsertThought({
-            sourceKey: hl.sourceKey,
-            category: 'douyin_share',
-            title: hl.title,
-            angle: hl.angle,
-            evidence: hl.evidence,
-            urgency: 0.55,
-            priority: 82,
-            ttlMs: 8 * 3600_000,
+
+        let pipeRes = null;
+        if (unifiedSurfEngine && watchedItems.length > 0) {
+          pipeRes = await unifiedSurfEngine.processSurfBatch({
+            platform: 'douyin',
+            items: watchedItems,
+            seeds,
             nowMs: Date.now(),
           });
-          broadcast('outbox_delta', { action: 'upsert', thought: rowToOutboxObj(saved) });
-          repo.appendAudit({ eventType: 'surf', lane: 'surf', reasonCode: 'douyin_highlight', message: `刷抖音结束并提炼高光：${hl.title.slice(0, 38)}`, nowMs: Date.now() });
+        } else if (watchedItems.length > 0) {
+          const hl = await summarizeSurfHighlight({ platform: 'douyin', items: watchedItems, semanticAux });
+          if (hl) {
+            const saved = repo.upsertThought({
+              sourceKey: hl.sourceKey,
+              category: 'douyin_share',
+              title: hl.title,
+              angle: hl.angle,
+              evidence: hl.evidence,
+              urgency: 0.55,
+              priority: 82,
+              ttlMs: 8 * 3600_000,
+              nowMs: Date.now(),
+            });
+            broadcast('outbox_delta', { action: 'upsert', thought: rowToOutboxObj(saved) });
+          }
         }
-        repo.commitQuota('surf', { dayKey: qRes.dayKey, cooldownMin: surfCfg.cooldownMin, countAsSent: true, nowMs: Date.now() });
-        return { ok: true, highlight: Boolean(hl) };
+        if (surfMemeEngine && watchedItems.length > 0) {
+          void surfMemeEngine.ingestSurfItems({ platform: 'douyin', items: watchedItems, nowMs: Date.now() }).catch(() => {});
+        }
+        repo.appendAudit({
+          eventType: 'surf',
+          lane: platLane,
+          reasonCode: 'douyin_done',
+          message: `刷抖音完成（看 ${watchedItems.length} 条 · 裁决 ${pipeRes?.shareAction || 'silent_digest'}）`,
+          nowMs: Date.now(),
+        });
+        commitAll({ countAsSent: watchedItems.length > 0, cooldownMin: surfCfg.cooldownMin });
+        broadcast('heartbeat', getLiveSnapshot(Date.now()));
+        return { ok: true, platform: 'douyin', watched: watchedItems.length, pipeRes };
       }
 
-      if (kind === 'x') {
+      if (plat === 'x') {
         const xWatcher = getXWatchAndReader?.();
         if (!xWatcher || typeof xWatcher.runAutonomousXSurf !== 'function') {
-          repo.rollbackQuota('surf', { dayKey: qRes.dayKey, nowMs });
+          rollbackAll();
           return { ok: false, skipped: true, reason: 'X 自主刷推模块未就绪' };
         }
-        repo.appendAudit({ eventType: 'surf', lane: 'surf', reasonCode: 'x_surf_start', message: '独占槽启动「后台刷 X（关注清单 + 首页推荐流）」', nowMs });
+        repo.appendAudit({
+          eventType: 'surf',
+          lane: platLane,
+          reasonCode: 'x_surf_start',
+          message: `独占槽启动「后台刷 X」（单轮上限 ${Number(platCfg.maxPosts) || 5} 贴）`,
+          nowMs,
+        });
         const xRes = await xWatcher.runAutonomousXSurf({
           nowMs,
           allowBrowseHome: getCfg?.()?.perception?.socialWatch?.xBrowseHome !== false,
+          surfXConfig: platCfg,
+          unifiedSurfEngine,
+          repo,
+          semanticAux,
+          signal,
         });
         if (!xRes?.ok) {
-          // 防止限流语义倒置：未登录/风控/网络异常时绝不扣日配额，且强制 30m 平台退避避免 60s 死循环撞墙
-          repo.rollbackQuota('surf', {
-            dayKey: qRes.dayKey,
-            platformError: true,
-            platformCooldownMs: 30 * 60_000,
-            nowMs: Date.now(),
-          });
+          rollbackAll({ platformError: true, platformCooldownMs: 30 * 60_000 });
           repo.appendAudit({
             eventType: 'surf',
-            lane: 'surf',
+            lane: platLane,
             reasonCode: 'x_surf_backoff',
-            message: `后台刷 X 受阻（${xRes?.reason || 'error'}），已退避 30 分钟不扣今日配额`,
+            message: `后台刷 X 受阻（${xRes?.reason || 'error'}），仅 X 退避 30 分钟不扣今日配额`,
             nowMs: Date.now(),
           });
           return { ok: false, skipped: true, reason: xRes?.reason || xRes?.error || 'x_surf_skipped' };
@@ -437,27 +563,84 @@ export function createHeartbeatScheduler({
           : (xRes.action === 'casual_outbox' ? '轻放思绪信箱' : (xRes.action === 'silent_digest' ? '静默留痕' : '无新鲜动态'));
         repo.appendAudit({
           eventType: 'surf',
-          lane: 'surf',
+          lane: platLane,
           reasonCode: 'x_surf_done',
-          message: `后台刷 X 完成（${xRes.sourceLabel || 'X'} · 读 ${xRes.scanned || 0} 条 · ${actLabel}）`,
+          message: `后台刷 X 完成（${xRes.sourceLabel || 'X'} · 读 ${xRes.scanned || 0} 贴 · ${actLabel}）`,
           nowMs: Date.now(),
         });
         const countAsSent = Boolean(xRes.scanned > 0 && xRes.action !== 'none');
-        repo.commitQuota('surf', {
-          dayKey: qRes.dayKey,
-          cooldownMin: countAsSent ? surfCfg.cooldownMin : Math.min(Number(surfCfg.cooldownMin) || 40, 20),
+        commitAll({
           countAsSent,
-          nowMs: Date.now(),
+          cooldownMin: countAsSent ? surfCfg.cooldownMin : Math.min(Number(surfCfg.cooldownMin) || 40, 20),
         });
-        return { ok: true, xRes };
+        broadcast('heartbeat', getLiveSnapshot(Date.now()));
+        return { ok: true, platform: 'x', xRes };
       }
 
-      // B 站后台漫游
+      // B 站后台统一预算冲浪（60% 兴趣搜索 + 40% 首页推荐/全站热门去偏 · 6 点预算）
+      const biliClient = getBiliClient?.();
+      if (biliClient && typeof biliClient.fetchBiliSurfBatch === 'function') {
+        const budgetPoints = Math.max(2, Math.min(16, Number(platCfg.budgetPoints) || 6));
+        const maxSkips = Math.max(3, Math.min(20, Number(platCfg.maxSkips) || 8));
+        const roundIdx = Number(repo.getKv('bili_surf_round_index', nowMs)) || 0;
+        repo.appendAudit({
+          eventType: 'surf',
+          lane: platLane,
+          reasonCode: 'bili_start',
+          message: `独占槽启动「后台逛 B 站」（${budgetPoints} 点预算 · 60/40 混合流${roundIdx % 3 === 2 ? ' · 全站热门去偏轮' : ''}）`,
+          nowMs,
+        });
+        const blRes = await biliClient.fetchBiliSurfBatch({
+          bCfg: getCfg()?.bilibili || {},
+          seeds,
+          budgetPoints,
+          maxSkips,
+          roundIndex: roundIdx,
+          randomFn,
+          signal,
+        });
+        if (!blRes?.ok) {
+          rollbackAll({ platformError: true, platformCooldownMs: 30 * 60_000 });
+          repo.appendAudit({
+            eventType: 'surf',
+            lane: platLane,
+            reasonCode: 'bili_backoff',
+            message: `后台逛 B 站受阻（${blRes?.reason || 'error'}），仅 B 站退避 30 分钟不扣配额`,
+            nowMs: Date.now(),
+          });
+          return { ok: false, skipped: true, reason: blRes?.reason || 'bili_error' };
+        }
+        repo.setKv('bili_surf_round_index', roundIdx + 1, { nowMs: Date.now() });
+        const watchedItems = Array.isArray(blRes.items) ? blRes.items : [];
+        let pipeRes = null;
+        if (unifiedSurfEngine && watchedItems.length > 0) {
+          pipeRes = await unifiedSurfEngine.processSurfBatch({
+            platform: 'bili',
+            items: watchedItems,
+            seeds,
+            nowMs: Date.now(),
+          });
+        }
+        if (surfMemeEngine && watchedItems.length > 0) {
+          void surfMemeEngine.ingestSurfItems({ platform: 'bili', items: watchedItems, nowMs: Date.now() }).catch(() => {});
+        }
+        repo.appendAudit({
+          eventType: 'surf',
+          lane: platLane,
+          reasonCode: 'bili_done',
+          message: `逛 B 站完成（看 ${watchedItems.length} 条 · 耗 ${blRes.tracker?.spent || 0}/${budgetPoints} 点 · 裁决 ${pipeRes?.shareAction || 'silent_digest'}）`,
+          nowMs: Date.now(),
+        });
+        commitAll({ countAsSent: watchedItems.length > 0, cooldownMin: surfCfg.cooldownMin });
+        broadcast('heartbeat', getLiveSnapshot(Date.now()));
+        return { ok: true, platform: 'bili', watched: watchedItems.length, usedPopularDebias: blRes.usedPopularDebias, pipeRes };
+      }
+
       if (typeof triggerBiliRoamShare !== 'function') {
-        repo.rollbackQuota('surf', { dayKey: qRes.dayKey, nowMs });
+        rollbackAll();
         return { ok: false, skipped: true, reason: 'B站漫游模块未就绪' };
       }
-      repo.appendAudit({ eventType: 'surf', lane: 'surf', reasonCode: 'bili_start', message: '独占槽启动「后台逛 B 站」', nowMs });
+      repo.appendAudit({ eventType: 'surf', lane: platLane, reasonCode: 'bili_start', message: '独占槽启动「后台逛 B 站」', nowMs });
       const res = await triggerBiliRoamShare(getCfg()?.bilibili || {}, { force: false });
       if (res?.triggered && res?.title) {
         const saved = repo.upsertThought({
@@ -473,12 +656,19 @@ export function createHeartbeatScheduler({
         });
         broadcast('outbox_delta', { action: 'upsert', thought: rowToOutboxObj(saved) });
       }
-      repo.commitQuota('surf', { dayKey: qRes.dayKey, cooldownMin: surfCfg.cooldownMin, countAsSent: true, nowMs: Date.now() });
-      return { ok: true, res };
+      commitAll({ countAsSent: true, cooldownMin: surfCfg.cooldownMin });
+      return { ok: true, platform: 'bili', res };
     } catch (err) {
-      repo.rollbackQuota('surf', { dayKey: qRes.dayKey, nowMs: Date.now() });
+      rollbackAll({ platformError: true, platformCooldownMs: 30 * 60_000 });
       throw err;
     }
+  }
+
+  async function triggerSurfNow(platform = 'douyin') {
+    const plat = ['douyin', 'bili', 'x'].includes(platform) ? platform : 'douyin';
+    const cfg = repo.getConfigRecord().config;
+    const label = plat === 'x' ? '手动试刷 X' : (plat === 'douyin' ? '手动试刷抖音' : '手动试刷 B 站');
+    return runExclusive(`surf:${plat}`, label, (sig) => executeSurfAction(plat, cfg, sig, { manual: true }));
   }
 
   async function runExclusive(actionId, label, fn) {
@@ -669,7 +859,12 @@ export function createHeartbeatScheduler({
         }
       }
 
-      // 评估后台冲浪（抖音 / B站 / X，走独立 surf 车道，0 私聊额度消耗）
+    if (surfMemeEngine && (nowMs - lastMemeSweepAt) >= 10 * 60_000) {
+      lastMemeSweepAt = nowMs;
+      try { surfMemeEngine.sweepDecayedMemes(nowMs); } catch {}
+    }
+
+    // 评估后台冲浪（抖音 / B站 / X，走独立 surf 车道，0 私聊额度消耗）
       const surfGate = gatekeeper.evaluateAll({
         cfg,
         driveState: ds,
@@ -693,17 +888,35 @@ export function createHeartbeatScheduler({
         const activeCount = repo.listOutbox({ includeDone: false, limit: 10, nowMs }).length;
         const idleMin = Math.max(0, (nowMs - Math.max(Number(ds.last_user_chat_at_ms) || 0, Number(ds.last_proactive_at_ms) || 0)) / 60_000);
         const boredomBoost = activeCount === 0 ? 12 : 0;
-        const dyReady = surfCfg.douyinEnabled && liveCfg?.douyin?.enabled !== false && dy
+        const dk = get4amBeijingDayKey(nowMs);
+        const canRunPlatform = (plat, pCfg) => {
+          const q = repo.getQuotaRow(`surf:${plat}`, dk);
+          if (Number(q.platform_cooldown_until_ms) > nowMs) return false;
+          const cap = Number(pCfg?.dailyCap) || 3;
+          const used = (Number(q.sent_count) || 0) + (Number(q.inflight_count) || 0);
+          return cap <= 0 || used < cap;
+        };
+        const dyCfg = surfCfg.douyin || {};
+        const blCfg = surfCfg.bili || {};
+        const xCfg = surfCfg.x || {};
+        const dyReady = (dyCfg.enabled !== undefined ? dyCfg.enabled : surfCfg.douyinEnabled)
+          && liveCfg?.douyin?.enabled !== false && dy
           && !dy.getWatchSnapshot?.()?.runtime?.running
           && !dyPersonal?.isPolling?.()
-          && isHourInRange(bjHour, surfCfg.douyinWindow?.[0] ?? 8, surfCfg.douyinWindow?.[1] ?? 23);
-        const blReady = surfCfg.biliEnabled && liveCfg?.bilibili?.roamEnabled === true && !biliRt?.roamBusy
-          && isHourInRange(bjHour, surfCfg.biliWindow?.[0] ?? 10, surfCfg.biliWindow?.[1] ?? 23);
-        const xReady = surfCfg.xEnabled === true && liveCfg?.perception?.socialWatch?.xEnabled === true && Boolean(xWatcher)
-          && isHourInRange(bjHour, surfCfg.xWindow?.[0] ?? 9, surfCfg.xWindow?.[1] ?? 23);
-        const dyScore = dyReady ? (idleMin * 0.45 + boredomBoost) * (Number(surfCfg.douyinWeight) || 0.9) * surfMult : 0;
-        const blScore = blReady ? (idleMin * 0.45 + 6) * (Number(surfCfg.biliWeight) || 0.7) * surfMult : 0;
-        const xScore = xReady ? (idleMin * 0.45 + 8) * (Number(surfCfg.xWeight) || 0.85) * surfMult : 0;
+          && canRunPlatform('douyin', dyCfg)
+          && isHourInRange(bjHour, (dyCfg.window || surfCfg.douyinWindow)?.[0] ?? 8, (dyCfg.window || surfCfg.douyinWindow)?.[1] ?? 23);
+        const blReady = (blCfg.enabled !== undefined ? blCfg.enabled : surfCfg.biliEnabled) === true
+          && !biliRt?.roamBusy
+          && (Boolean(getBiliClient?.()?.fetchBiliSurfBatch) || liveCfg?.bilibili?.roamEnabled === true)
+          && canRunPlatform('bili', blCfg)
+          && isHourInRange(bjHour, (blCfg.window || surfCfg.biliWindow)?.[0] ?? 10, (blCfg.window || surfCfg.biliWindow)?.[1] ?? 23);
+        const xReady = (xCfg.enabled !== undefined ? xCfg.enabled : surfCfg.xEnabled) === true
+          && liveCfg?.perception?.socialWatch?.xEnabled === true && Boolean(xWatcher)
+          && canRunPlatform('x', xCfg)
+          && isHourInRange(bjHour, (xCfg.window || surfCfg.xWindow)?.[0] ?? 9, (xCfg.window || surfCfg.xWindow)?.[1] ?? 23);
+        const dyScore = dyReady ? (idleMin * 0.45 + boredomBoost) * (Number(dyCfg.weight ?? surfCfg.douyinWeight) || 0.9) * surfMult : 0;
+        const blScore = blReady ? (idleMin * 0.45 + 6) * (Number(blCfg.weight ?? surfCfg.biliWeight) || 0.7) * surfMult : 0;
+        const xScore = xReady ? (idleMin * 0.45 + 8) * (Number(xCfg.weight ?? surfCfg.xWeight) || 0.85) * surfMult : 0;
         const bestScore = Math.max(dyScore, blScore, xScore);
         if (bestScore >= 24) {
           const picked = (xScore >= dyScore && xScore >= blScore)
@@ -1765,6 +1978,7 @@ export function createHeartbeatScheduler({
       expectationNotebook,
       expectationNotebookRecent,
       desktopWatch: expectationWatch.getDesktopSummary(),
+      surfStatus: unifiedSurfEngine?.getSurfStatusSummary?.({ cfg, nowMs }) || null,
       mood: (() => {
         const ms = moodEngine?.getSnapshot?.(nowMs, { isSleeping: Number(ds.is_sleeping) === 1, drowsiness: Number(circ?.drowsiness) || 0 });
         if (!ms) return null;
@@ -1845,6 +2059,7 @@ export function createHeartbeatScheduler({
     runDryRunDiagnostic,
     buildHealthCheck,
     getLiveSnapshot,
+    triggerSurfNow,
     expectationWatch,
     buildNotebookContextLine: (nowMs = Date.now()) => expectationWatch.buildContextLine(nowMs),
     listNotebookEntries: (o) => repo.listNotebookEntries(o).map(rowToNotebookObj),

@@ -811,4 +811,32 @@ server.tool(
   },
 );
 
+server.tool(
+  'qq_browse_x',
+  '【仅主人私聊】主动只读刷 X (Twitter) 首页推荐流（mode="home"）、按关键词/话题搜索推文（mode="search", query="..."，可选 tab="top"热门或"live"最新），或查看任意指定博主主页（mode="profile", handle="..."）。纯只读零互动；返回推文列表含 url 与配图数，对某条感兴趣想看原图或评论时再调 qq_read_x_tweet(url)。',
+  {
+    mode: z.enum(['home', 'search', 'profile']).default('home').describe('home=刷 X 首页推荐流，search=按关键词/话题搜索，profile=查看指定博主最近推文'),
+    query: z.string().max(80).optional().describe('mode="search" 时的搜索关键词或话题'),
+    handle: z.string().max(64).optional().describe('mode="profile" 时的博主用户名（如 openai）'),
+    tab: z.enum(['top', 'live']).optional().describe('mode="search" 时排序：top=热门综合（默认），live=最新实时'),
+    limit: z.number().int().min(1).max(12).optional().describe('返回条数（1~12，默认 6）'),
+    forceRefresh: z.boolean().optional().describe('是否跳过 45 秒短缓存强制重新抓取（默认 false）'),
+    token: z.string().optional().describe('当前会话令牌'),
+  },
+  async ({ mode = 'home', query = '', handle = '', tab = 'top', limit = 6, forceRefresh = false, token = '' } = {}) => {
+    try {
+      const tok = String(token || '').trim();
+      const data = await agentApi('/api/perception/agent/x-browse', {
+        method: 'POST',
+        ...(tok ? { headers: { 'x-agent-token': tok } } : {}),
+        body: JSON.stringify({ mode, query, handle, tab, limit, forceRefresh }),
+        timeoutMs: 38000,
+      });
+      return { content: [{ type: 'text', text: serializeModelData(data) }] };
+    } catch (error) {
+      return { content: [{ type: 'text', text: `刷 X / 搜推文失败：${error?.message ?? error}` }], isError: true };
+    }
+  },
+);
+
 }

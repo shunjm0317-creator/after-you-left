@@ -6,7 +6,6 @@
  */
 import { normalizeAffectionConfig } from '../affection-system.js';
 import { normalizeMaxConcurrentTurns } from '../agy-client.js';
-import { normalizeTrpgConfig } from '../trpg-dice.js';
 import { normalizeFactCheckConfig } from '../fact-check.js';
 import {
   DEFAULT_SMART_CHIME_CONFIG,
@@ -347,7 +346,6 @@ export function createSocialV2RouteHelpers(ctx) {
     'groupWelcome',
     'silenceJudge',
     'affection',
-    'trpg',
     'factCheck',
     'smartChime',
   ];

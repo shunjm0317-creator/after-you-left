@@ -18,6 +18,11 @@ import {
 } from './douyin-cdp.js';
 import { SENSITIVE_RE } from './sensitive.js';
 import { evaluateReplyGuard } from './v2-hybrid-speedup.js';
+import {
+  createVideoBudgetTracker,
+  evaluateVideoBudgetStep,
+  isLowQualityOrAdVideo,
+} from './autonomy/unified-surf-engine.js';
 
 export const DEFAULT_DOUYIN_CONFIG = Object.freeze({
   enabled: true,
@@ -1346,11 +1351,169 @@ export function createDouyinWatchManager({
     };
   }
 
+  async function runBudgetedDouyinSurf({
+    budgetPoints = 6,
+    maxSkips = 8,
+    maxDurationMs = 12 * 60_000,
+    signal = null,
+    nowMs = Date.now(),
+    seenIds = null,
+  } = {}) {
+    const cfg = normalizeDouyinConfig(getConfig());
+    if (!cfg.enabled) {
+      return { ok: false, reason: 'douyin_disabled', items: [] };
+    }
+    if (runtime.running) {
+      return { ok: false, reason: 'douyin_busy', items: [] };
+    }
+    const tracker = createVideoBudgetTracker({
+      maxPoints: budgetPoints,
+      maxConsecutiveSkips: maxSkips,
+      maxDurationMs,
+      startedAtMs: nowMs,
+    });
+    const localSeen = new Set(seenIds instanceof Set ? [...seenIds] : (Array.isArray(seenIds) ? seenIds : []));
+    for (const h of state.history.slice(0, 80)) {
+      if (h?.videoId) localSeen.add(String(h.videoId));
+    }
+
+    const items = [];
+    let aborted = false;
+    try {
+      await cdp.ensureBrowserReady({
+        openHome: true,
+        pauseOnOpen: false,
+        mute: cfg.muteOnLaunch,
+        minimize: cfg.silentMinimize,
+      });
+      await cdp.play().catch(() => {});
+      runtime.running = true;
+      runtime.startedAt = nowMs;
+      runtime.expiresAt = nowMs + maxDurationMs;
+      runtime.stepsDone = 0;
+      runtime.stopReason = '';
+      runtime.lastError = '';
+
+      while (!tracker.stopped) {
+        if (signal?.aborted) {
+          aborted = true;
+          tracker.stopped = true;
+          tracker.stopReason = 'owner_preempt';
+          break;
+        }
+        const st = await cdp.getPageState();
+        runtime.lastState = st;
+        if (st?.captchaDetected || st?.loginRequired) {
+          const reason = st.captchaDetected ? 'captcha_detected' : 'login_required';
+          return { ok: false, reason, blocked: true, items, tracker };
+        }
+        const videoUrl = String(st?.canonicalUrl || st?.url || '').trim();
+        const videoId = extractDouyinVideoId(videoUrl) || `dy_${(st?.title || '').slice(0, 24)}_${st?.author || ''}`;
+        const alreadySeen = Boolean(videoId && localSeen.has(videoId));
+        const lowQ = isLowQualityOrAdVideo({
+          title: st?.title || st?.pageTitle || '',
+          author: st?.author || '',
+          isLive: Boolean(st?.isLive),
+        });
+        const step = evaluateVideoBudgetStep(tracker, {
+          durationSec: Number(st?.duration) || 0,
+          isLive: Boolean(st?.isLive),
+          isAd: false,
+          isLowQuality: lowQ,
+          alreadySeen,
+          nowMs: Date.now(),
+        });
+
+        if (!step.watch) {
+          if (step.shouldStop) break;
+          await cdp.nextVideo().catch(() => {});
+          await new Promise((r) => setTimeout(r, 1200));
+          continue;
+        }
+
+        if (videoId) localSeen.add(videoId);
+        let previewBase64 = '';
+        try {
+          const frame = await cdp.capturePreviewFrame({ maxWidth: 560, lite: true });
+          if (frame?.ok && frame?.base64) previewBase64 = frame.base64;
+        } catch {}
+
+        let comments = [];
+        let audioFilePath = '';
+        if (step.depth === 'deep') {
+          try {
+            if (typeof cdp.readVideoComments === 'function') {
+              comments = await cdp.readVideoComments({ maxComments: 6 });
+            }
+          } catch {}
+          if (cfg.audioEnabled && typeof cdp.captureVideoAudio === 'function' && !signal?.aborted) {
+            try {
+              const cap = await cdp.captureVideoAudio({ seconds: 6 });
+              if (cap?.ok && cap.filePath) audioFilePath = cap.filePath;
+            } catch {}
+          }
+        }
+
+        const title = cleanShortText(st?.title || st?.pageTitle || '', 120);
+        const author = cleanShortText(st?.author || '', 60);
+        const danmaku = Array.isArray(st?.danmaku) ? st.danmaku.slice(0, 5) : [];
+        const tags = Array.from(title.matchAll(/#([^\s#]{2,20})/g)).map((m) => m[1]).slice(0, 6);
+
+        recordObservation({
+          url: videoUrl,
+          title,
+          author,
+          danmaku,
+          topic: tags[0] || '',
+          signal: 'neutral',
+          comment: comments[0] || '',
+        });
+        runtime.stepsDone += 1;
+
+        items.push({
+          platform: 'douyin',
+          itemId: videoId,
+          videoId,
+          title,
+          author,
+          url: videoUrl,
+          durationSec: Math.round(Number(st?.duration) || 0),
+          budgetCost: step.cost,
+          depth: step.depth,
+          danmaku,
+          comments,
+          tags,
+          base64Image: previewBase64,
+          audioFilePath,
+        });
+
+        if (step.shouldStop || signal?.aborted) {
+          if (signal?.aborted) {
+            aborted = true;
+            tracker.stopReason = 'owner_preempt';
+          }
+          break;
+        }
+        await cdp.nextVideo().catch(() => {});
+        await new Promise((r) => setTimeout(r, 1400));
+      }
+      return { ok: true, items, tracker, aborted, stopReason: tracker.stopReason || 'done' };
+    } catch (err) {
+      runtime.lastError = String(err?.message ?? err).slice(0, 180);
+      return { ok: false, reason: runtime.lastError, error: runtime.lastError, items, tracker };
+    } finally {
+      runtime.running = false;
+      runtime.stopReason = aborted ? '主人发消息即时抢占' : (tracker.stopReason || '本轮精力点预算结束');
+      await cdp.pause().catch(() => {});
+    }
+  }
+
   return {
     recordObservation,
     generateDailyReport,
     startAutonomousWatch,
     stopAutonomousWatch,
+    runBudgetedDouyinSurf,
     runOneWatchStep,
     listenCurrentVideo,
     forwardVideoToFriend,

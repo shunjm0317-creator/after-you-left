@@ -174,6 +174,81 @@ CREATE TABLE IF NOT EXISTS autonomy_kv (
   expires_at_ms INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (persona_id, kv_key)
 ) STRICT;
+
+CREATE TABLE IF NOT EXISTS surf_digest (
+  entry_id        TEXT PRIMARY KEY,
+  persona_id      TEXT NOT NULL DEFAULT 'owner',
+  platform        TEXT NOT NULL,
+  item_id         TEXT NOT NULL,
+  dedupe_key      TEXT NOT NULL,
+  title           TEXT NOT NULL,
+  author          TEXT NOT NULL DEFAULT '',
+  url             TEXT NOT NULL DEFAULT '',
+  summary         TEXT NOT NULL DEFAULT '',
+  duration_sec    INTEGER NOT NULL DEFAULT 0,
+  budget_cost     INTEGER NOT NULL DEFAULT 1,
+  depth           TEXT NOT NULL DEFAULT 'light',
+  resonance       REAL NOT NULL DEFAULT 0,
+  share_action    TEXT NOT NULL DEFAULT 'silent_digest',
+  matched_seeds   TEXT NOT NULL DEFAULT '[]',
+  ts_ms           INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS idx_surf_digest_ts ON surf_digest(persona_id, ts_ms DESC);
+CREATE INDEX IF NOT EXISTS idx_surf_digest_dedupe ON surf_digest(persona_id, dedupe_key);
+
+CREATE TABLE IF NOT EXISTS surf_memes (
+  meme_id               TEXT PRIMARY KEY,
+  persona_id            TEXT NOT NULL DEFAULT 'owner',
+  term                  TEXT NOT NULL,
+  norm_key              TEXT NOT NULL,
+  status                TEXT NOT NULL DEFAULT 'candidate',
+  perm_tier             TEXT NOT NULL DEFAULT 'L1_U',
+  manual_override       INTEGER NOT NULL DEFAULT 0,
+  category              TEXT NOT NULL DEFAULT 'meme',
+  platforms_json        TEXT NOT NULL DEFAULT '[]',
+  seen_video_ids_json   TEXT NOT NULL DEFAULT '[]',
+  seen_authors_json     TEXT NOT NULL DEFAULT '[]',
+  comment_hits          INTEGER NOT NULL DEFAULT 0,
+  meaning_third_person  TEXT NOT NULL DEFAULT '',
+  origin                TEXT NOT NULL DEFAULT '',
+  trigger_cue           TEXT NOT NULL DEFAULT '',
+  play_hint             TEXT NOT NULL DEFAULT '',
+  search_query          TEXT NOT NULL DEFAULT '',
+  heat_score            REAL NOT NULL DEFAULT 0,
+  burst_repeat_count    INTEGER NOT NULL DEFAULT 0,
+  burst_window_start_ms INTEGER NOT NULL DEFAULT 0,
+  first_seen_at_ms      INTEGER NOT NULL,
+  last_seen_at_ms       INTEGER NOT NULL,
+  learned_at_ms         INTEGER NOT NULL DEFAULT 0,
+  archived_at_ms        INTEGER NOT NULL DEFAULT 0,
+  used_count            INTEGER NOT NULL DEFAULT 0,
+  last_used_at_ms       INTEGER NOT NULL DEFAULT 0,
+  neg_strikes           INTEGER NOT NULL DEFAULT 0,
+  scope_overrides_json  TEXT NOT NULL DEFAULT '{}',
+  revive_count          INTEGER NOT NULL DEFAULT 0,
+  l2_card_id            TEXT NOT NULL DEFAULT '',
+  updated_at_ms         INTEGER NOT NULL,
+  UNIQUE(persona_id, norm_key)
+) STRICT;
+CREATE INDEX IF NOT EXISTS idx_surf_memes_status ON surf_memes(persona_id, status, perm_tier, last_seen_at_ms DESC);
+
+CREATE TABLE IF NOT EXISTS surf_x_drafts (
+  draft_id          TEXT PRIMARY KEY,
+  persona_id        TEXT NOT NULL DEFAULT 'owner',
+  tweet_id          TEXT NOT NULL,
+  tweet_url         TEXT NOT NULL,
+  tweet_author      TEXT NOT NULL DEFAULT '',
+  tweet_handle      TEXT NOT NULL DEFAULT '',
+  tweet_excerpt     TEXT NOT NULL DEFAULT '',
+  reply_text        TEXT NOT NULL,
+  resonance         REAL NOT NULL DEFAULT 0,
+  mood_dominant     TEXT NOT NULL DEFAULT '',
+  status            TEXT NOT NULL DEFAULT 'pending',
+  error_msg         TEXT NOT NULL DEFAULT '',
+  created_at_ms     INTEGER NOT NULL,
+  updated_at_ms     INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS idx_surf_x_drafts_status ON surf_x_drafts(persona_id, status, created_at_ms DESC);
 `;
 
 const AUDIT_MAX_ROWS = 2000;
@@ -194,6 +269,9 @@ const AUTONOMY_TABLES = Object.freeze([
   'event_alarms',
   'expectation_notebook',
   'autonomy_kv',
+  'surf_digest',
+  'surf_memes',
+  'surf_x_drafts',
 ]);
 
 export function openAutonomyDb({ runtimeDb = null, legacyRuntimeDb = null, stateDir = '', log = () => {} } = {}) {
@@ -632,7 +710,7 @@ export function createAutonomyRepository(db, personaId = 'owner') {
     });
   }
 
-  function rollbackQuota(lane, { dayKey = '', platformError = false, platformCooldownMs = 30 * 60_000, cooldownMin = 0, nowMs = Date.now() } = {}) {
+  function rollbackQuota(lane, { dayKey = '', platformError = false, immediatePlatformCooldown = false, platformCooldownMs = 30 * 60_000, cooldownMin = 0, nowMs = Date.now() } = {}) {
     const dk = dayKey || get4amBeijingDayKey(nowMs);
     return withImmediateTx(db, () => {
       const q = getQuotaRow(lane, dk);
@@ -645,8 +723,8 @@ export function createAutonomyRepository(db, personaId = 'owner') {
       }
       if (platformError) {
         failStreak += 1;
-        if (failStreak >= 3) {
-          platCd = nowMs + platformCooldownMs;
+        if (immediatePlatformCooldown || failStreak >= 3) {
+          platCd = Math.max(platCd, nowMs + Math.max(60_000, Number(platformCooldownMs) || 30 * 60_000));
         }
       }
       db.prepare(`
@@ -1244,6 +1322,387 @@ export function createAutonomyRepository(db, personaId = 'owner') {
     return Number(info?.changes || 0) > 0;
   }
 
+  // ── 跨平台统一冲浪见闻池 (surf_digest · 保留 72h / 最多 60 条)
+  function pruneSurfDigest(nowMs = Date.now()) {
+    db.prepare(`DELETE FROM surf_digest WHERE persona_id = ? AND ts_ms < ?`).run(pid, nowMs - 72 * 3600_000);
+    db.prepare(`
+      DELETE FROM surf_digest WHERE persona_id = ? AND entry_id NOT IN (
+        SELECT entry_id FROM surf_digest WHERE persona_id = ? ORDER BY ts_ms DESC LIMIT 60
+      )
+    `).run(pid, pid);
+  }
+
+  function hasSurfDigestDedupeKey(dedupeKey, { maxAgeMs = 48 * 3600_000, nowMs = Date.now() } = {}) {
+    const dk = String(dedupeKey || '').trim();
+    if (!dk) return false;
+    const row = db.prepare(`
+      SELECT 1 FROM surf_digest
+      WHERE persona_id = ? AND dedupe_key = ? AND ts_ms >= ?
+      LIMIT 1
+    `).get(pid, dk, nowMs - Math.max(60_000, Number(maxAgeMs) || 48 * 3600_000));
+    return Boolean(row);
+  }
+
+  function upsertSurfDigest({
+    platform = 'douyin',
+    itemId = '',
+    dedupeKey = '',
+    title = '',
+    author = '',
+    url = '',
+    summary = '',
+    durationSec = 0,
+    budgetCost = 1,
+    depth = 'light',
+    resonance = 0,
+    shareAction = 'silent_digest',
+    matchedSeeds = [],
+    tsMs = Date.now(),
+  } = {}) {
+    const cleanTitle = String(title || '').trim().slice(0, 140);
+    if (!cleanTitle) return null;
+    const plat = String(platform || 'douyin').slice(0, 20);
+    const iid = String(itemId || '').trim().slice(0, 80) || crypto.createHash('sha1').update(`${plat}|${url}|${cleanTitle}`).digest('hex').slice(0, 12);
+    const dk = String(dedupeKey || `${plat}:${iid}`).slice(0, 110);
+    const seedsJson = JSON.stringify(Array.isArray(matchedSeeds) ? matchedSeeds.slice(0, 8) : []);
+    return withImmediateTx(db, () => {
+      const existing = db.prepare(`
+        SELECT entry_id FROM surf_digest WHERE persona_id = ? AND dedupe_key = ? ORDER BY ts_ms DESC LIMIT 1
+      `).get(pid, dk);
+      if (existing) {
+        db.prepare(`
+          UPDATE surf_digest
+          SET title = ?, author = ?, url = ?, summary = ?, duration_sec = ?, budget_cost = ?,
+              depth = ?, resonance = ?, share_action = ?, matched_seeds = ?, ts_ms = ?
+          WHERE entry_id = ?
+        `).run(
+          cleanTitle,
+          String(author || '').slice(0, 64),
+          String(url || '').slice(0, 320),
+          String(summary || '').slice(0, 240),
+          Math.max(0, Math.round(Number(durationSec) || 0)),
+          Math.max(0, Math.min(2, Math.round(Number(budgetCost) || 1))),
+          depth === 'deep' ? 'deep' : 'light',
+          Math.max(0, Math.min(1, Number(resonance) || 0)),
+          String(shareAction || 'silent_digest').slice(0, 32),
+          seedsJson,
+          tsMs,
+          existing.entry_id,
+        );
+        return db.prepare(`SELECT * FROM surf_digest WHERE entry_id = ?`).get(existing.entry_id);
+      }
+      const id = `sd_${tsMs.toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+      db.prepare(`
+        INSERT INTO surf_digest (
+          entry_id, persona_id, platform, item_id, dedupe_key, title, author, url, summary,
+          duration_sec, budget_cost, depth, resonance, share_action, matched_seeds, ts_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id, pid, plat, iid, dk, cleanTitle,
+        String(author || '').slice(0, 64),
+        String(url || '').slice(0, 320),
+        String(summary || '').slice(0, 240),
+        Math.max(0, Math.round(Number(durationSec) || 0)),
+        Math.max(0, Math.min(2, Math.round(Number(budgetCost) || 1))),
+        depth === 'deep' ? 'deep' : 'light',
+        Math.max(0, Math.min(1, Number(resonance) || 0)),
+        String(shareAction || 'silent_digest').slice(0, 32),
+        seedsJson,
+        tsMs,
+      );
+      pruneSurfDigest(tsMs);
+      return db.prepare(`SELECT * FROM surf_digest WHERE entry_id = ?`).get(id);
+    });
+  }
+
+  function listSurfDigest({ limit = 24, platform = '', maxAgeHours = 72, nowMs = Date.now() } = {}) {
+    const lim = Math.max(1, Math.min(60, Number(limit) || 24));
+    const cutoff = nowMs - Math.max(1, Number(maxAgeHours) || 72) * 3600_000;
+    const rows = platform
+      ? db.prepare(`SELECT * FROM surf_digest WHERE persona_id = ? AND platform = ? AND ts_ms >= ? ORDER BY ts_ms DESC LIMIT ?`).all(pid, String(platform), cutoff, lim)
+      : db.prepare(`SELECT * FROM surf_digest WHERE persona_id = ? AND ts_ms >= ? ORDER BY ts_ms DESC LIMIT ?`).all(pid, cutoff, lim);
+    return rows.map((r) => {
+      let seeds = [];
+      try { seeds = JSON.parse(String(r.matched_seeds || '[]')); } catch {}
+      return {
+        entryId: r.entry_id,
+        platform: r.platform,
+        itemId: r.item_id,
+        dedupeKey: r.dedupe_key,
+        title: r.title,
+        author: r.author,
+        url: r.url,
+        summary: r.summary,
+        durationSec: Number(r.duration_sec) || 0,
+        budgetCost: Number(r.budget_cost) || 1,
+        depth: r.depth,
+        resonance: Number(r.resonance) || 0,
+        shareAction: r.share_action,
+        matchedSeeds: Array.isArray(seeds) ? seeds : [],
+        tsMs: Number(r.ts_ms) || 0,
+      };
+    });
+  }
+
+  // ── 冲浪流行梗生命周期表 (surf_memes)
+  function parseSurfMemeRow(r) {
+    if (!r) return null;
+    const parseJson = (raw, fb) => { try { return JSON.parse(String(raw || '')); } catch { return fb; } };
+    return {
+      memeId: r.meme_id,
+      term: r.term,
+      normKey: r.norm_key,
+      status: r.status,
+      permTier: r.perm_tier,
+      manualOverride: Number(r.manual_override) === 1,
+      category: r.category,
+      platforms: parseJson(r.platforms_json, []),
+      seenVideoIds: parseJson(r.seen_video_ids_json, []),
+      seenAuthors: parseJson(r.seen_authors_json, []),
+      commentHits: Number(r.comment_hits) || 0,
+      meaningThirdPerson: r.meaning_third_person || '',
+      origin: r.origin || '',
+      triggerCue: r.trigger_cue || '',
+      playHint: r.play_hint || '',
+      searchQuery: r.search_query || '',
+      heatScore: Number(r.heat_score) || 0,
+      burstRepeatCount: Number(r.burst_repeat_count) || 0,
+      burstWindowStartMs: Number(r.burst_window_start_ms) || 0,
+      firstSeenAtMs: Number(r.first_seen_at_ms) || 0,
+      lastSeenAtMs: Number(r.last_seen_at_ms) || 0,
+      learnedAtMs: Number(r.learned_at_ms) || 0,
+      archivedAtMs: Number(r.archived_at_ms) || 0,
+      usedCount: Number(r.used_count) || 0,
+      lastUsedAtMs: Number(r.last_used_at_ms) || 0,
+      negStrikes: Number(r.neg_strikes) || 0,
+      scopeOverrides: parseJson(r.scope_overrides_json, {}),
+      reviveCount: Number(r.revive_count) || 0,
+      l2CardId: r.l2_card_id || '',
+      updatedAtMs: Number(r.updated_at_ms) || 0,
+    };
+  }
+
+  function getSurfMemeByKey(normKey) {
+    const k = String(normKey || '').trim().toLowerCase();
+    if (!k) return null;
+    return parseSurfMemeRow(db.prepare(`SELECT * FROM surf_memes WHERE persona_id = ? AND norm_key = ?`).get(pid, k));
+  }
+
+  function getSurfMemeById(memeId) {
+    const id = String(memeId || '').trim();
+    if (!id) return null;
+    return parseSurfMemeRow(db.prepare(`SELECT * FROM surf_memes WHERE persona_id = ? AND meme_id = ?`).get(pid, id));
+  }
+
+  function upsertSurfMeme(record = {}) {
+    const normKey = String(record.normKey || record.term || '').trim().toLowerCase().replace(/\s+/g, '').slice(0, 48);
+    if (!normKey) return null;
+    const nowMs = Number(record.updatedAtMs) || Date.now();
+    return withImmediateTx(db, () => {
+      const existing = db.prepare(`SELECT * FROM surf_memes WHERE persona_id = ? AND norm_key = ?`).get(pid, normKey);
+      const id = existing ? existing.meme_id : (record.memeId || `sm_${nowMs.toString(36)}_${crypto.randomBytes(3).toString('hex')}`);
+      const merged = {
+        term: String(record.term ?? existing?.term ?? normKey).trim().slice(0, 40),
+        status: String(record.status ?? existing?.status ?? 'candidate').slice(0, 24),
+        perm_tier: String(record.permTier ?? existing?.perm_tier ?? 'L1_U').slice(0, 12),
+        manual_override: record.manualOverride !== undefined ? (record.manualOverride ? 1 : 0) : (Number(existing?.manual_override) || 0),
+        category: String(record.category ?? existing?.category ?? 'meme').slice(0, 24),
+        platforms_json: JSON.stringify(Array.isArray(record.platforms) ? record.platforms.slice(0, 6) : (() => { try { return JSON.parse(existing?.platforms_json || '[]'); } catch { return []; } })()),
+        seen_video_ids_json: JSON.stringify(Array.isArray(record.seenVideoIds) ? record.seenVideoIds.slice(-30) : (() => { try { return JSON.parse(existing?.seen_video_ids_json || '[]'); } catch { return []; } })()),
+        seen_authors_json: JSON.stringify(Array.isArray(record.seenAuthors) ? record.seenAuthors.slice(-30) : (() => { try { return JSON.parse(existing?.seen_authors_json || '[]'); } catch { return []; } })()),
+        comment_hits: Math.max(0, Math.round(Number(record.commentHits ?? existing?.comment_hits ?? 0) || 0)),
+        meaning_third_person: String(record.meaningThirdPerson ?? existing?.meaning_third_person ?? '').slice(0, 280),
+        origin: String(record.origin ?? existing?.origin ?? '').slice(0, 140),
+        trigger_cue: String(record.triggerCue ?? existing?.trigger_cue ?? '').slice(0, 120),
+        play_hint: String(record.playHint ?? existing?.play_hint ?? '').slice(0, 140),
+        search_query: String(record.searchQuery ?? existing?.search_query ?? '').slice(0, 120),
+        heat_score: Math.max(0, Math.min(5, Number(record.heatScore ?? existing?.heat_score ?? 0) || 0)),
+        burst_repeat_count: Math.max(0, Math.round(Number(record.burstRepeatCount ?? existing?.burst_repeat_count ?? 0) || 0)),
+        burst_window_start_ms: Number(record.burstWindowStartMs ?? existing?.burst_window_start_ms ?? 0) || 0,
+        first_seen_at_ms: Number(record.firstSeenAtMs ?? existing?.first_seen_at_ms ?? nowMs) || nowMs,
+        last_seen_at_ms: Number(record.lastSeenAtMs ?? existing?.last_seen_at_ms ?? nowMs) || nowMs,
+        learned_at_ms: Number(record.learnedAtMs ?? existing?.learned_at_ms ?? 0) || 0,
+        archived_at_ms: Number(record.archivedAtMs ?? existing?.archived_at_ms ?? 0) || 0,
+        used_count: Math.max(0, Math.round(Number(record.usedCount ?? existing?.used_count ?? 0) || 0)),
+        last_used_at_ms: Number(record.lastUsedAtMs ?? existing?.last_used_at_ms ?? 0) || 0,
+        neg_strikes: Math.max(0, Math.round(Number(record.negStrikes ?? existing?.neg_strikes ?? 0) || 0)),
+        scope_overrides_json: JSON.stringify(record.scopeOverrides && typeof record.scopeOverrides === 'object'
+          ? record.scopeOverrides
+          : (() => { try { return JSON.parse(existing?.scope_overrides_json || '{}'); } catch { return {}; } })()),
+        revive_count: Math.max(0, Math.round(Number(record.reviveCount ?? existing?.revive_count ?? 0) || 0)),
+        l2_card_id: String(record.l2CardId ?? existing?.l2_card_id ?? '').slice(0, 80),
+        updated_at_ms: nowMs,
+      };
+      if (existing) {
+        db.prepare(`
+          UPDATE surf_memes SET
+            term = ?, status = ?, perm_tier = ?, manual_override = ?, category = ?,
+            platforms_json = ?, seen_video_ids_json = ?, seen_authors_json = ?, comment_hits = ?,
+            meaning_third_person = ?, origin = ?, trigger_cue = ?, play_hint = ?, search_query = ?,
+            heat_score = ?, burst_repeat_count = ?, burst_window_start_ms = ?,
+            first_seen_at_ms = ?, last_seen_at_ms = ?, learned_at_ms = ?, archived_at_ms = ?,
+            used_count = ?, last_used_at_ms = ?, neg_strikes = ?, scope_overrides_json = ?,
+            revive_count = ?, l2_card_id = ?, updated_at_ms = ?
+          WHERE meme_id = ?
+        `).run(
+          merged.term, merged.status, merged.perm_tier, merged.manual_override, merged.category,
+          merged.platforms_json, merged.seen_video_ids_json, merged.seen_authors_json, merged.comment_hits,
+          merged.meaning_third_person, merged.origin, merged.trigger_cue, merged.play_hint, merged.search_query,
+          merged.heat_score, merged.burst_repeat_count, merged.burst_window_start_ms,
+          merged.first_seen_at_ms, merged.last_seen_at_ms, merged.learned_at_ms, merged.archived_at_ms,
+          merged.used_count, merged.last_used_at_ms, merged.neg_strikes, merged.scope_overrides_json,
+          merged.revive_count, merged.l2_card_id, merged.updated_at_ms,
+          id,
+        );
+      } else {
+        db.prepare(`
+          INSERT INTO surf_memes (
+            meme_id, persona_id, term, norm_key, status, perm_tier, manual_override, category,
+            platforms_json, seen_video_ids_json, seen_authors_json, comment_hits,
+            meaning_third_person, origin, trigger_cue, play_hint, search_query,
+            heat_score, burst_repeat_count, burst_window_start_ms,
+            first_seen_at_ms, last_seen_at_ms, learned_at_ms, archived_at_ms,
+            used_count, last_used_at_ms, neg_strikes, scope_overrides_json,
+            revive_count, l2_card_id, updated_at_ms
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          id, pid, merged.term, normKey, merged.status, merged.perm_tier, merged.manual_override, merged.category,
+          merged.platforms_json, merged.seen_video_ids_json, merged.seen_authors_json, merged.comment_hits,
+          merged.meaning_third_person, merged.origin, merged.trigger_cue, merged.play_hint, merged.search_query,
+          merged.heat_score, merged.burst_repeat_count, merged.burst_window_start_ms,
+          merged.first_seen_at_ms, merged.last_seen_at_ms, merged.learned_at_ms, merged.archived_at_ms,
+          merged.used_count, merged.last_used_at_ms, merged.neg_strikes, merged.scope_overrides_json,
+          merged.revive_count, merged.l2_card_id, merged.updated_at_ms,
+        );
+      }
+      return parseSurfMemeRow(db.prepare(`SELECT * FROM surf_memes WHERE meme_id = ?`).get(id));
+    });
+  }
+
+  function listSurfMemes({ statuses = null, permTiers = null, limit = 50 } = {}) {
+    const lim = Math.max(1, Math.min(200, Number(limit) || 50));
+    const where = ['persona_id = ?'];
+    const params = [pid];
+    if (Array.isArray(statuses) && statuses.length) {
+      where.push(`status IN (${statuses.map(() => '?').join(',')})`);
+      params.push(...statuses);
+    }
+    if (Array.isArray(permTiers) && permTiers.length) {
+      where.push(`perm_tier IN (${permTiers.map(() => '?').join(',')})`);
+      params.push(...permTiers);
+    }
+    params.push(lim);
+    const rows = db.prepare(`
+      SELECT * FROM surf_memes
+      WHERE ${where.join(' AND ')}
+      ORDER BY CASE WHEN status = 'active' THEN 0 WHEN status = 'candidate' THEN 1 WHEN status = 'archived_l2' THEN 2 WHEN status = 'quarantined' THEN 3 ELSE 4 END,
+               last_seen_at_ms DESC
+      LIMIT ?
+    `).all(...params);
+    return rows.map(parseSurfMemeRow);
+  }
+
+  function deleteSurfMeme(memeId) {
+    const info = db.prepare(`DELETE FROM surf_memes WHERE persona_id = ? AND meme_id = ?`).run(pid, String(memeId || ''));
+    return Number(info?.changes || 0) > 0;
+  }
+
+  // ── X 评论草稿待发箱 (surf_x_drafts)
+  function parseSurfXDraftRow(r) {
+    if (!r) return null;
+    return {
+      draftId: r.draft_id,
+      tweetId: r.tweet_id,
+      tweetUrl: r.tweet_url,
+      tweetAuthor: r.tweet_author,
+      tweetHandle: r.tweet_handle,
+      tweetExcerpt: r.tweet_excerpt,
+      replyText: r.reply_text,
+      resonance: Number(r.resonance) || 0,
+      moodDominant: r.mood_dominant || '',
+      status: r.status,
+      errorMsg: r.error_msg || '',
+      createdAtMs: Number(r.created_at_ms) || 0,
+      updatedAtMs: Number(r.updated_at_ms) || 0,
+    };
+  }
+
+  function createSurfXDraft({
+    tweetId = '',
+    tweetUrl = '',
+    tweetAuthor = '',
+    tweetHandle = '',
+    tweetExcerpt = '',
+    replyText = '',
+    resonance = 0,
+    moodDominant = '',
+    status = 'pending',
+    errorMsg = '',
+    nowMs = Date.now(),
+  } = {}) {
+    const tid = String(tweetId || '').trim().slice(0, 64);
+    const url = String(tweetUrl || '').trim().slice(0, 320);
+    const text = String(replyText || '').trim().slice(0, 200);
+    if (!tid || !url || !text) return null;
+    const id = `xd_${nowMs.toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+    return withImmediateTx(db, () => {
+      db.prepare(`
+        INSERT INTO surf_x_drafts (
+          draft_id, persona_id, tweet_id, tweet_url, tweet_author, tweet_handle,
+          tweet_excerpt, reply_text, resonance, mood_dominant, status, error_msg,
+          created_at_ms, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id, pid, tid, url,
+        String(tweetAuthor || '').slice(0, 64),
+        String(tweetHandle || '').slice(0, 64),
+        String(tweetExcerpt || '').slice(0, 200),
+        text,
+        Math.max(0, Math.min(1, Number(resonance) || 0)),
+        String(moodDominant || '').slice(0, 32),
+        ['pending', 'sent', 'discarded', 'failed'].includes(status) ? status : 'pending',
+        String(errorMsg || '').slice(0, 240),
+        nowMs, nowMs,
+      );
+      return parseSurfXDraftRow(db.prepare(`SELECT * FROM surf_x_drafts WHERE draft_id = ?`).get(id));
+    });
+  }
+
+  function getSurfXDraft(draftId) {
+    return parseSurfXDraftRow(db.prepare(`SELECT * FROM surf_x_drafts WHERE persona_id = ? AND draft_id = ?`).get(pid, String(draftId || '')));
+  }
+
+  function listSurfXDrafts({ status = '', limit = 30 } = {}) {
+    const lim = Math.max(1, Math.min(100, Number(limit) || 30));
+    const rows = status
+      ? db.prepare(`SELECT * FROM surf_x_drafts WHERE persona_id = ? AND status = ? ORDER BY created_at_ms DESC LIMIT ?`).all(pid, String(status), lim)
+      : db.prepare(`SELECT * FROM surf_x_drafts WHERE persona_id = ? ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at_ms DESC LIMIT ?`).all(pid, lim);
+    return rows.map(parseSurfXDraftRow);
+  }
+
+  function updateSurfXDraft(draftId, patch = {}, { nowMs = Date.now() } = {}) {
+    const id = String(draftId || '').trim();
+    if (!id) return null;
+    return withImmediateTx(db, () => {
+      const cur = db.prepare(`SELECT * FROM surf_x_drafts WHERE persona_id = ? AND draft_id = ?`).get(pid, id);
+      if (!cur) return null;
+      const nextText = patch.replyText !== undefined ? String(patch.replyText || '').trim().slice(0, 200) : cur.reply_text;
+      const nextStatus = ['pending', 'sent', 'discarded', 'failed'].includes(patch.status) ? patch.status : cur.status;
+      const nextErr = patch.errorMsg !== undefined ? String(patch.errorMsg || '').slice(0, 240) : cur.error_msg;
+      db.prepare(`
+        UPDATE surf_x_drafts
+        SET reply_text = ?, status = ?, error_msg = ?, updated_at_ms = ?
+        WHERE persona_id = ? AND draft_id = ?
+      `).run(nextText || cur.reply_text, nextStatus, nextErr, nowMs, pid, id);
+      return parseSurfXDraftRow(db.prepare(`SELECT * FROM surf_x_drafts WHERE draft_id = ?`).get(id));
+    });
+  }
+
+  function deleteSurfXDraft(draftId) {
+    const info = db.prepare(`DELETE FROM surf_x_drafts WHERE persona_id = ? AND draft_id = ?`).run(pid, String(draftId || ''));
+    return Number(info?.changes || 0) > 0;
+  }
+
   return {
     db,
     getKv,
@@ -1290,6 +1749,20 @@ export function createAutonomyRepository(db, personaId = 'owner') {
     advanceNotebookOnOwnerReply,
     deleteNotebookEntry,
     clearNotebookEntries,
+    pruneSurfDigest,
+    hasSurfDigestDedupeKey,
+    upsertSurfDigest,
+    listSurfDigest,
+    getSurfMemeByKey,
+    getSurfMemeById,
+    upsertSurfMeme,
+    listSurfMemes,
+    deleteSurfMeme,
+    createSurfXDraft,
+    getSurfXDraft,
+    listSurfXDrafts,
+    updateSurfXDraft,
+    deleteSurfXDraft,
   };
 }
 

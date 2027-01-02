@@ -1480,6 +1480,7 @@ const PARALLEL_SAFE_READ_ONLY_TOOLS = new Set([
   'qq_get_prompt',
   'qq_check_owner_x',
   'qq_read_x_tweet',
+  'qq_browse_x',
   'web_search',
   'web_fetch',
   'fact_check_lookup',

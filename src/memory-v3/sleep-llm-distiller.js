@@ -24,6 +24,11 @@ import {
 import { withImmediateTx } from './dual-db.js';
 import { matchesTombstone, upsertFactWithEvolution } from './dream-and-distill.js';
 import { writeCardToDiskAndShadow, writeProfileToDiskAndShadow } from './store-markdown.js';
+import {
+  applyRelationalScriptSignals,
+  normalizeRelationalScript,
+  recordLoreSeed,
+} from './relational-and-lore.js';
 
 const ALLOWED_KINDS = new Set(['fact', 'experience', 'decision', 'milestone', 'narrative']);
 const MAX_FACTS_PER_CHUNK = 3;
@@ -36,9 +41,10 @@ const SLEEP_DISTILL_SYSTEM_PROMPT = [
   '1. 每个片段最多提炼 3 条，宁缺毋滥；纯寒暄或无长期价值则返回 {"facts": []}。',
   '2. 严禁编造对话中未出现的数字、金额、年龄、日期、姓名或事实；若不确定请勿写入。',
   '3. 标记为 [Bot提问参考-严禁作为群友既定事实提炼] 的内容绝对不能当作对方事实提炼。',
-  '4. 仅输出严格 JSON，不要 markdown 代码块或额外解释。',
+  '4. 仅当对话里对方主动呼应/笑场/复述并形成了双方专属暗语或共同典故时，才可在 lore_seeds 中最多提炼 1~2 条（严禁把 Bot 自说自话无回应的梗塞入）。',
+  '5. 仅输出严格 JSON，不要 markdown 代码块或额外解释。',
   '返回格式：',
-  '{"facts": [{"title": "简洁标题(<=24字)", "summary": "客观准确的一句话长期事实/偏好/决定/经历", "kind": "fact|experience|decision|milestone|narrative", "fact_key": "可选槽位如 user.job", "importance": 0.65, "causal_of_title": "可选：若此事明确是已有哪条记忆的后续/原因，填其标题关键词"}]}',
+  '{"facts": [{"title": "简洁标题(<=24字)", "summary": "客观准确的一句话长期事实/偏好/决定/经历", "kind": "fact|experience|decision|milestone|narrative", "fact_key": "可选槽位如 user.job", "importance": 0.65, "causal_of_title": "可选：若此事明确是已有哪条记忆的后续/原因，填其标题关键词"}], "lore_seeds": [{"cue_key": "2~12字暗号关键词", "origin_summary": "简述双方怎么形成这个典故(<=80字)", "metaphor_hint": "以后如何不点破地轻巧暗喻(<=48字)", "human_reciprocated": true}]}',
 ].join('\n');
 
 const PROFILE_SYSTEM_PROMPT = [
@@ -46,7 +52,8 @@ const PROFILE_SYSTEM_PROMPT = [
   '规则：',
   '1. summary 不超过 200 字，客观概括性格风格、常见话题、偏好与习惯，严禁编造原文未出现的数字或敏感凭据（密码/手机/住址等）。',
   '2. tags 最多 5 个简短标签（每个 2~6 字），避免泛用词。',
-  '3. 仅输出严格 JSON：{"summary": "不超过200字的立体性格/偏好/习惯画像", "tags": ["最多5个短标签"]}',
+  '3. 可选返回 script_signals 推断近期相处边界（拿不准就省略）：playMode("polite"|"light_tease"|"banter")、adviceMode("soothe"|"balanced"|"direct")、distanceTier("respectful"|"peer")。',
+  '4. 仅输出严格 JSON：{"summary": "不超过200字的立体性格/偏好/习惯画像", "tags": ["最多5个短标签"], "script_signals": {"playMode": "polite", "adviceMode": "balanced", "distanceTier": "peer"}}',
 ].join('\n');
 
 function escapeSqlLike(str) {
@@ -291,6 +298,7 @@ export async function runSleepLlmDistillation({
   let causalEdges = 0;
   let rejectedHallucinations = 0;
   let rejectedTombstoned = 0;
+  let loreSeedsAdded = 0;
   let dlqCount = 0;
 
   const ensureBatch = () => {
@@ -548,6 +556,29 @@ export async function runSleepLlmDistillation({
         }
       }
 
+      // 6) 私人暗号/共同典故萌芽抽取（严格校验人类双向呼应 + 禁止 Bot 自说自话）
+      const rawLoreSeeds = Array.isArray(llmOut?.lore_seeds) ? llmOut.lore_seeds.slice(0, 2) : [];
+      if (rawLoreSeeds.length > 0 && humanEvents.length > 0) {
+        for (const ls of rawLoreSeeds) {
+          if (!ls || typeof ls !== 'object') continue;
+          const humanRecip = ls.human_reciprocated === true || ls.humanReciprocated === true;
+          if (!humanRecip) continue;
+          const cueKey = ls.cue_key ?? ls.cueKey ?? '';
+          const originSummary = ls.origin_summary ?? ls.originSummary ?? '';
+          const metaphorHint = ls.metaphor_hint ?? ls.metaphorHint ?? '';
+          if (matchesTombstone(runtimeDb, effScope, `${cueKey} ${originSummary}`)) continue;
+          const resLore = recordLoreSeed(runtimeDb, {
+            scope: effScope,
+            cueKey,
+            originSummary,
+            metaphorHint,
+            humanReciprocated: true,
+            nowMs: Number(chunk.ended_at_ms) || Number(nowMs),
+          });
+          if (resLore.ok) loreSeedsAdded += 1;
+        }
+      }
+
       recordWatermarkDone(runtimeDb, {
         chunk,
         scope: effScope,
@@ -587,6 +618,7 @@ export async function runSleepLlmDistillation({
     created,
     reinforced,
     causalEdges,
+    loreSeedsAdded,
     rejectedHallucinations,
     rejectedTombstoned,
     dlqCount,
@@ -667,6 +699,12 @@ export async function consolidateMemberProfileWithLlm({
     : [];
   const nextTags = llmTags.length > 0 ? llmTags : existingTags.slice(0, 5);
 
+  let nextRelationalScript = normalizeRelationalScript(existing?.relational_script_json);
+  const rawScriptSignals = parsed?.script_signals ?? parsed?.scriptSignals;
+  if (effScope !== 'owner_private' && rawScriptSignals && typeof rawScriptSignals === 'object') {
+    nextRelationalScript = applyRelationalScriptSignals(existing?.relational_script_json, rawScriptSignals, Number(nowMs)).script;
+  }
+
   const profile = writeProfileToDiskAndShadow(rootDir, shadowDb, {
     scope: effScope,
     uin: effUin,
@@ -677,6 +715,7 @@ export async function consolidateMemberProfileWithLlm({
     color: existing?.color || '#38BDF8',
     summary_body: summary,
     tags: nextTags,
+    relational_script: effScope === 'owner_private' ? {} : nextRelationalScript,
     affection_score: existing?.affection_score ?? 0,
     trust_score: existing?.trust_score ?? 0,
     intimacy_score: existing?.intimacy_score ?? 0,

@@ -15,7 +15,6 @@ import { buildAssistantStickerRecord, prepareOutboundV2Messages, raceAutoVoiceWi
  */
 import path from 'node:path';
 import { normalizeAffectionConfig } from '../affection-system.js';
-import { normalizeTrpgConfig } from '../trpg-dice.js';
 import { normalizeFactCheckConfig } from '../fact-check.js';
 import { normalizeMaxConcurrentTurns } from '../agy-client.js';
 import { resolveCodexBinary } from '../codex-imagegen.js';

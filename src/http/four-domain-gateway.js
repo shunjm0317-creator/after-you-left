@@ -3,7 +3,7 @@
  *
  * 将原 `src/routes/index.js` 中 23 个扁平子路由收敛到 4 个边界清晰的 HTTP 业务域：
  * 1. `console-admin`         — 控制台配置/系统状态/用量/插件/表情/黑话/补丁/会话监控/管理操作
- * 2. `agent-v2`              — 二代社交会话/收发/媒体/待办提醒/跑团/事实核查/生活日程/远程任务/加群管理
+ * 2. `agent-v2`              — 二代社交会话/收发/媒体/待办提醒/事实核查/生活日程/远程任务/加群管理
  * 3. `memory-and-autonomy`   — 记忆 V2/V3、跨端共享记忆与自驱引擎 V3
  * 4. `channels-and-companion`— B站、抖音、网易云/音乐、QQ空间、桌宠与联机游戏中心
  *
@@ -22,7 +22,6 @@ import { createSessionsAndLiveRoutes } from '../routes/sessions-and-live.js';
 import { createConsoleAdminRoutes } from '../routes/console-admin.js';
 import { createSocialV2CoreRoutes } from '../routes/social-v2-core.js';
 import { createSocialV2MediaRoutes } from '../routes/social-v2-media.js';
-import { createTrpgRoutes } from '../routes/trpg.js';
 import { createFactCheckRoutes } from '../routes/fact-check.js';
 import { createReminderRoutes } from '../routes/reminders.js';
 import { createMusicRoutes } from '../routes/music.js';
@@ -77,7 +76,6 @@ export function classifyHttpDomain(pathname) {
     p.startsWith('/api/socialV2')
     || p.startsWith('/api/send')
     || p.startsWith('/api/images')
-    || p.startsWith('/api/trpg')
     || p.startsWith('/api/fact-check')
     || p.startsWith('/api/reminders')
     || p.startsWith('/api/after-you-life')
@@ -145,7 +143,6 @@ export function createFourDomainGateway(ctx) {
       ? [
           { name: 'social-v2-core', handler: createSocialV2CoreRoutes(ctx) },
           { name: 'social-v2-media', handler: createSocialV2MediaRoutes(ctx) },
-          { name: 'trpg', handler: createTrpgRoutes(ctx) },
           { name: 'fact-check', handler: createFactCheckRoutes(ctx) },
           { name: 'reminders', handler: createReminderRoutes(ctx) },
         ]

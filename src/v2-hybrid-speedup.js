@@ -1253,6 +1253,7 @@ export function executeHostLookup({
 const BILI_INTENT_RE = /bilibili\.com|b23\.tv|bili2233\.cn|\bBV[0-9A-Za-z]{10}\b|\bav\d{4,}\b|B站|哔哩哔哩|看片|刷视频|UP主|弹幕/i;
 const X_LINK_INTENT_RE = /https?:\/\/(?:www\.|mobile\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com)\/[A-Za-z0-9_]{1,32}\/status\/\d{6,24}/i;
 const X_WATCH_INTENT_RE = /(?:每天帮我看|帮我关注|帮我盯|加入关注|取消关注|别关注|看看关注清单|关注清单).*(?:推文|推特|x上|博主|话题)?|(?:关注|盯梢)(?:一下)?\s*[@#][A-Za-z0-9_\u4e00-\u9fa5]{2,}/i;
+const X_BROWSE_INTENT_RE = /(?:刷|逛|看|搜|搜索|查|翻|找)(?:一?[下遍会儿]?|点)?(?:(?:自己)?刷)?(?:\s*|\S{0,4})(?:x|推特|twitter|推文|推荐流|首页流)|(?:x|推特|twitter)(?:上面|上|里面|里)?(?:搜|搜索|刷|逛|看看|有什么|热点|推荐|推文)/i;
 
 export function buildXPromptHints({ contextQuery = '', key = '', token = '', isOwnerPrivate = false, isCliBound = false } = {}) {
   const q = String(contextQuery || '');
@@ -1261,6 +1262,11 @@ export function buildXPromptHints({ contextQuery = '', key = '', token = '', isO
     out += isCliBound
       ? '【看 X 推文】消息里带有 X/Twitter 推文链接时，先调用 `qq_read_x_tweet(url)` 读取正文、引用和配图；若返回 `localImages`，直接调 `read_file` 看懂图片后再自然聊，切勿直接说打不开链接。\n\n'
       : `【看 X 推文】消息里带有 X/Twitter 推文链接时，先调用 \`qq_read_x_tweet(url, key="${key}", token="${token}")\` 读取正文、引用和配图；若返回 \`localImages\`，直接调 \`read_file\` 看懂图片后再自然聊，切勿直接说打不开链接。\n\n`;
+  }
+  if (isOwnerPrivate && X_BROWSE_INTENT_RE.test(q)) {
+    out += isCliBound
+      ? '【主动刷 X / 搜推文】主人让你刷 X 首页推荐流、搜话题或看某位博主时，直接调用 `qq_browse_x(mode="home"|"search"|"profile", query?, handle?, tab="top"|"live")`（纯只读；对某条想看原图或评论再把它的 `url` 传给 `qq_read_x_tweet`）。\n\n'
+      : `【主动刷 X / 搜推文】主人让你刷 X 首页推荐流、搜话题或看某位博主时，直接调用 \`qq_browse_x(mode="home"|"search"|"profile", query?, handle?, tab="top"|"live", token="${token}")\`（纯只读；对某条想看原图或评论再把它的 \`url\` 传给 \`qq_read_x_tweet\`）。\n\n`;
   }
   if (isOwnerPrivate && X_WATCH_INTENT_RE.test(q)) {
     out += '【X 关注清单】主人明确要求增删或查看留意的 X 博主/话题时，调用 `qq_x_watchlist_manage(action="add|remove|set_priority|list", kind="user|topic", target="...", priority="normal|focus")`（后台自动巡检，切勿主动打卡）。\n\n';
@@ -1271,7 +1277,6 @@ const IMAGE_GEN_INTENT_RE = /(?<![动插漫])画(?:一?[张幅个下点]|图|画
 export const COMPOSE_MUSIC_INTENT_RE = /(?:编曲|作曲|写(?:一)?首(?:曲|歌|BGM|旋律|钢琴|音乐)|编(?:一)?首|弹(?:一)?首|作(?:一)?首(?:曲|歌)|配乐|伴奏|八音盒|和弦|\bmidi\b|\blofi\b|hakimi_score|fluidsynth)/i;
 const MUSIC_INTENT_RE = /点歌|推歌|推荐.*歌|分享.*歌|发首?歌|播首?歌|听听?这?首歌|听歌|唱歌|来首歌|放首歌|搜歌|查歌|歌词|music\.163\.com|y\.qq\.com|163cn\.tv|\[音乐分享|网易云|QQ音乐|一起听|编曲|作曲|写(?:一)?首(?:曲|歌|BGM|旋律|钢琴|音乐)|编(?:一)?首|弹(?:一)?首|配乐|\bmidi\b/i;
 const REMINDER_INTENT_RE = /提醒我|叫我起床|设个?闹钟|定个?闹钟|定时提醒|每天\s*\d{1,2}\s*[点:：]|工作日.*[点:：]|明早.*叫我|几点叫/i;
-const TRPG_INTENT_RE = /(?:^|\s)[.。]r[a-z0-9]*\b|骰子|跑团|检定|暗骰|先攻|\b(?:COC|DND|d20|d100)\b|投个骰/i;
 const VOICE_INTENT_RE = /发(?:个|条)?语音|说句话|念一下|讲句|语音条|听你(?:的)?声音|开口说/i;
 const POKE_INTENT_RE = /(?:拍|戳)(?:一?(?:拍|戳|下)|拍|戳|我|你|他|她|它|群主|管理员|一下|回去?)|被(?:拍|戳)|回(?:拍|戳)|摸摸?头|摸摸|揉揉?头|揉揉|蹭蹭|\[拍一拍\]|\bpoke\b/i;
 const STICKER_OP_INTENT_RE = /偷图|收(?:下|藏)?这(?:张|个)?表情|存表情|表情备注/i;
@@ -1323,7 +1328,6 @@ export function sniffWakePromptIntents({
   const needsCompose = COMPOSE_MUSIC_INTENT_RE.test(corpus);
   const needsMusic = /^ncm/i.test(reason) || needsCompose || MUSIC_INTENT_RE.test(corpus);
   const needsReminder = /^owner(?:Morning|Event)Alarm\b/i.test(reason) || REMINDER_INTENT_RE.test(corpus);
-  const needsTrpg = /trpg/i.test(reason) || TRPG_INTENT_RE.test(corpus);
   const needsVoice = VOICE_INTENT_RE.test(corpus);
   const needsPoke = /^poke\b/i.test(reason) || POKE_INTENT_RE.test(corpus);
   const needsStickerOp = STICKER_OP_INTENT_RE.test(corpus);
@@ -1340,7 +1344,6 @@ export function sniffWakePromptIntents({
       needsMusic: true,
       needsCompose: true,
       needsReminder: true,
-      needsTrpg: true,
       needsVoice: true,
       needsPoke: true,
       needsStickerOp: true,
@@ -1371,7 +1374,6 @@ export function sniffWakePromptIntents({
     needsMusic,
     needsCompose,
     needsReminder,
-    needsTrpg,
     needsVoice,
     needsPoke,
     needsStickerOp,

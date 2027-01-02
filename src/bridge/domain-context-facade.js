@@ -30,7 +30,7 @@ const DOMAIN_KEY_GROUPS = Object.freeze({
     'requestedReadThroughSeqV2', 'ensureWakeableV2', 'defaultWakeConfigV2',
     'sendMessagesV2', 'sendWakePromptV2', 'deliverPrompt', 'silenceJudge',
     'afterYouLife', 'groupStyleManager', 'factCheckStore',
-    'trpgStore', 'reminderStore',
+    'reminderStore',
   ]),
   memory: Object.freeze([
     'sqliteMemory', 'sharedMemory', 'semanticAux', 'elasticRollover', 'worldEndManager',

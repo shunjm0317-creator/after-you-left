@@ -49,7 +49,6 @@ import { normalizeTtsConfig } from '../tts-engine.js';
 import { normalizeRemoteTaskConfig } from '../remote-task-runner.js';
 import { normalizeJoinRequestsConfig } from '../join-requests.js';
 import { normalizeUpdaterConfig } from '../self-updater.js';
-import { normalizeTrpgConfig } from '../trpg-dice.js';
 import { normalizeFactCheckConfig } from '../fact-check.js';
 import { normalizeSemanticAuxConfig } from '../semantic-backend.js';
 import { cleanWechatAccountRef, normalizeIdentityLinks } from '../identity-links.js';
@@ -364,7 +363,6 @@ export function createConfigAndTokenGuard({
           sendSelfImage: true,
           sendGeneratedImage: true,
           sendWebImage: true,
-          trpgDice: true,
           reminders: true,
           music: true,
         },
@@ -579,13 +577,11 @@ export function createConfigAndTokenGuard({
       sendSelfImage: true,
       sendGeneratedImage: true,
       sendWebImage: true,
-      trpgDice: true,
       reminders: true,
       music: true,
       ...(cfg.socialV2.tools ?? {}),
     };
     cfg.socialV2.music = normalizeMusicConfig(cfg.socialV2?.music ?? DEFAULT_MUSIC_CONFIG);
-    cfg.socialV2.trpg = normalizeTrpgConfig(cfg.socialV2?.trpg ?? {});
     cfg.socialV2.factCheck = normalizeFactCheckConfig(cfg.socialV2?.factCheck ?? {});
     cfg.socialV2.smartChime = normalizeSmartChimeConfig(cfg.socialV2?.smartChime ?? DEFAULT_SMART_CHIME_CONFIG);
     const isPlainCfgObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);

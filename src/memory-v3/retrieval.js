@@ -716,4 +716,63 @@ export function recallOwnerSoftContextForGroup({
   return out;
 }
 
+/**
+ * 独立公共流行梗冷库（scope = 'public_memes', tier = 'L2'）0-Token 被动秒懂召回：
+ * - 物理与 owner_private 隔离，私聊与群聊均可安全只读检索；
+ * - 绝不修改 last_referenced_ms 或触发 L1 提权，杜绝「被用户提一嘴就误判全网翻红」；
+ * - 沉淀超过 60 天的老梗自动切换为低置信历史旧义提示，防止语用反讽漂移踩雷。
+ */
+export function recallPublicMemeL2({
+  shadowDb,
+  query = '',
+  nowMs = Date.now(),
+  limit = 2,
+} = {}) {
+  const cleanQuery = String(query || '').trim();
+  if (!shadowDb || cleanQuery.length < 2) return [];
+  const qLow = cleanQuery.toLowerCase();
+  const maxItems = Math.max(1, Math.min(4, Number(limit) || 2));
+  let rows = [];
+  try {
+    rows = shadowDb.prepare(`
+      SELECT id, title, body, created_at_ms, event_ts_ms, last_referenced_ms
+      FROM memory_cards
+      WHERE scope = 'public_memes'
+        AND tier = 'L2'
+        AND lifecycle_status IN ('active', 'dormant')
+        AND privacy_sensitive = 0
+      ORDER BY last_referenced_ms DESC
+      LIMIT 200
+    `).all();
+  } catch {
+    return [];
+  }
+
+  const hits = [];
+  for (const r of rows) {
+    if (hits.length >= maxItems) break;
+    const rawTitle = String(r.title || '').trim();
+    const term = rawTitle.replace(/^流行梗[：:]\s*/, '').trim();
+    if (!term || term.length < 2) continue;
+    if (!qLow.includes(term.toLowerCase())) continue;
+
+    const anchorTs = Number(r.event_ts_ms || r.created_at_ms || r.last_referenced_ms || nowMs);
+    const ageDays = Math.max(0, (nowMs - anchorTs) / 86_400_000);
+    const staleOldMeaning = ageDays > 60;
+    const body = String(r.body || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+    const promptLine = staleOldMeaning
+      ? `- ${term}：${body}（历史旧义参考，已沉淀 ${Math.floor(ageDays)} 天，网络热词可能已变味或反讽，请结合对方当下语气自然领会，切勿生搬旧义或主动玩梗）`
+      : `- ${term}：${body}（仅听懂即可，不主动续命）`;
+    hits.push({
+      id: r.id,
+      term,
+      body,
+      ageDays: Math.round(ageDays * 10) / 10,
+      staleOldMeaning,
+      promptLine,
+    });
+  }
+  return hits;
+}
+
 export { PROFILE_COOLDOWN_MS };

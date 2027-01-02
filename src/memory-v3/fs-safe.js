@@ -171,7 +171,7 @@ export function scopeToSlug(scope) {
 export function normalizePhysicalScope(rawScope, { ownerQq = '', ownerWechatId = '' } = {}) {
   const s = String(rawScope || '').trim();
   if (!s) return 'owner_private';
-  if (s === 'owner_private' || s === 'owner' || s === 'global_self') return s;
+  if (s === 'owner_private' || s === 'owner' || s === 'global_self' || s === 'public_memes') return s;
 
   const ownerQqStr = String(ownerQq || '').trim();
   const ownerWxStr = String(ownerWechatId || '').trim();

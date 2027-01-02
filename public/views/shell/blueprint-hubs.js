@@ -17,7 +17,7 @@
         navId: 'lifeMainTabs',
         attr: 'data-life-tab',
         defaultTab: 'autonomy',
-        tabs: ['autonomy', 'thoughts'],
+        tabs: ['autonomy', 'thoughts', 'daily-eco'],
       },
       channels: {
         navId: 'channelsMainTabs',
@@ -114,7 +114,6 @@
       'section-world-end': { page: 'world-end', worldEndTab: 'overview' },
       'section-v2-factcheck': { page: 'social-v2', v2Tab: 'addons' },
       'section-v2-qzone': { page: 'social-v2', v2Tab: 'addons' },
-      'section-v2-trpg': { page: 'social-v2', v2Tab: 'addons' },
       'section-onboarding-status': { page: 'onboarding', subTarget: 'section-onboarding-status' },
       'section-onboarding-step2': { page: 'onboarding', subTarget: 'section-onboarding-step2' },
       'section-onboarding-launcher': { page: 'onboarding', subTarget: 'section-onboarding-launcher' },
@@ -202,7 +201,7 @@
         case 'games':
           return cur === 'games' || (cur === 'interact' && hubState.interact === 'games');
         case 'autonomy':
-          return cur === 'autonomy' || (cur === 'life' && (hubState.life === 'autonomy' || hubState.life === 'thoughts'));
+          return cur === 'autonomy' || (cur === 'life' && (hubState.life === 'autonomy' || hubState.life === 'thoughts' || hubState.life === 'daily-eco'));
         case 'slang':
           return cur === 'slang' || cur === 'world-end';
         case 'access':
@@ -291,7 +290,12 @@
       if (acSec) {
         acSec.hidden = false;
       }
-      if (active === 'thoughts') {
+      if (active === 'daily-eco') {
+        const dailyBtn = document.querySelector('#acSubTabs [data-ac-tab="daily-eco"]');
+        if (dailyBtn && !dailyBtn.classList.contains('active')) {
+          dailyBtn.click();
+        }
+      } else if (active === 'thoughts') {
         const ecoBtn = document.querySelector('#acSubTabs [data-ac-tab="ecosystem"]');
         if (ecoBtn && !ecoBtn.classList.contains('active')) {
           ecoBtn.click();
@@ -302,7 +306,7 @@
           document.querySelector('#acSubTabs [data-ac-tab="rhythm"]')?.click();
         } else {
           const curAcActive = document.querySelector('#acSubTabs .active[data-ac-tab]')?.getAttribute('data-ac-tab');
-          if (curAcActive === 'ecosystem') {
+          if (curAcActive === 'ecosystem' || curAcActive === 'daily-eco') {
             document.querySelector('#acSubTabs [data-ac-tab="dashboard"]')?.click();
           }
         }
@@ -425,7 +429,7 @@
       if (!(p === 'channels' && hubState.channels === 'bilibili') && typeof globalScope.stopBiliQrPollLoop === 'function') {
         globalScope.stopBiliQrPollLoop();
       }
-      if (!(p === 'life' && (hubState.life === 'autonomy' || hubState.life === 'thoughts')) && typeof globalScope.stopAutonomyCenterTimers === 'function') {
+      if (!(p === 'life' && (hubState.life === 'autonomy' || hubState.life === 'thoughts' || hubState.life === 'daily-eco')) && typeof globalScope.stopAutonomyCenterTimers === 'function') {
         globalScope.stopAutonomyCenterTimers();
       }
       if (!(p === 'interact' && hubState.interact === 'pet') && typeof globalScope.stopPetCenterTimers === 'function') {

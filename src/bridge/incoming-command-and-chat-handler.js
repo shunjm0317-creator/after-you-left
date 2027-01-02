@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { applyVoiceTranscripts, observeSmartChimeIncoming } from '../group-enhancements.js';
 import { isPrivateSessionKey } from '../platform-key.js';
-import { handleTrpgCommand } from '../trpg-dice.js';
 import {
   buildFactCheckDirective,
   detectFactCheckTrigger,
@@ -96,7 +95,6 @@ export function createIncomingCommandAndChatHandler({
   extensionManager,
   remoteTaskRunner,
   joinRequestManager,
-  trpgStore,
   repeatChain,
   factCheckStore,
   factCheckAutoCooldown,
@@ -927,52 +925,6 @@ export function createIncomingCommandAndChatHandler({
     const socialV2 = getSocialV2();
     const selfUserId = getSelfUserId();
 
-    let trpgCritEvent = null;
-    if (plainContent && (plainContent[0] === '.' || plainContent[0] === '。')) {
-      const trpgSender = kind === 'group'
-        ? (sanitizeDisplayName(event.sender?.card || event.sender?.nickname) || String(event.user_id))
-        : (sanitizeDisplayName(event.sender?.nickname || event.sender?.card) || String(event.user_id));
-      const trpgRes = handleTrpgCommand({
-        text: plainContent,
-        sessionKey: key,
-        userId: event.user_id,
-        senderName: trpgSender,
-        store: trpgStore,
-        config: cfg.socialV2?.trpg,
-      });
-      if (trpgRes.handled) {
-        if (trpgRes.privateReply && event.user_id) {
-          const privTarget = convKey('private', event.user_id, incomingChannel);
-          if (privTarget === key) {
-            await sendToQQ(key, trpgRes.privateReply, { ai: false }).catch(() => {});
-            if (currentMode === 'reserved2') recordSentMessagesV2(key, [trpgRes.privateReply]);
-          } else {
-            if (trpgRes.publicReply) {
-              await sendToQQ(key, trpgRes.publicReply, { ai: false }).catch(() => {});
-              if (currentMode === 'reserved2') recordSentMessagesV2(key, [trpgRes.publicReply]);
-            }
-            await sendToQQ(privTarget, trpgRes.privateReply, { ai: false }).catch(() => {});
-          }
-        } else if (trpgRes.publicReply) {
-          await sendToQQ(key, trpgRes.publicReply, { ai: false }).catch(() => {});
-          if (currentMode === 'reserved2') recordSentMessagesV2(key, [trpgRes.publicReply]);
-        }
-        appendActivity(`${key} [trpg] ${trpgSender} 执行骰娘指令：${plainContent.slice(0, 60)}`);
-        if (currentMode === 'reserved2' && trpgRes.critEvent && cfg.socialV2?.trpg?.personaRoastOnCrit !== false && !socialV2.paused && !isGroupMutedNow(key)) {
-          trpgCritEvent = trpgRes;
-        } else {
-          if (currentMode === 'reserved2') {
-            appendSocialV2Message(key, trpgSender, textContent, plainContent, quoteTargetIsSelf, isOwner, event.message_id ?? event.msg_id ?? null, mediaList, event.user_id ?? null, []);
-            if (trpgRes.publicReply) {
-              appendSocialV2Message(key, '骰娘', trpgRes.publicReply, trpgRes.publicReply, false, false, null, [], selfUserId, []);
-            }
-          }
-          return;
-        }
-      }
-    }
-
-    if (ticket.recalled) return;
     if (currentMode === 'reserved2') {
       const sender = kind === 'group'
         ? (sanitizeDisplayName(event.sender?.card || event.sender?.nickname) || String(event.user_id))
@@ -994,16 +946,6 @@ export function createIncomingCommandAndChatHandler({
       }
       if (kind === 'group') {
         observeSmartChimeIncoming(getSocialV2State(key), { isOwner, now: Date.now() });
-      }
-      if (trpgCritEvent && !(kind === 'group' && resolveSessionWakeOverrideV2(key)?.preset === 'at_only')) {
-        const critSummary = `[骰娘刚播报结果] ${trpgCritEvent.publicReply}（玩家刚刚触发了大成功/大失败，你可以用自己的角色口吻简短吐槽或接茬一句）`;
-        appendSocialV2Message(key, '系统', critSummary, critSummary, false, false, null, [], null, []);
-        const critSt = getSocialV2State(key);
-        critSt.bootstrapSent = true;
-        saveSocialV2State({ key });
-        scheduleWakeV2(key, 'trpg_crit');
-        appendActivity(`${key} [trpg] 大成功/大失败触发 AI 人设吐槽唤醒`);
-        return;
       }
       if (kind === 'group') {
         feedSlangWindow(key, sender, plainContent);
@@ -1034,6 +976,23 @@ export function createIncomingCommandAndChatHandler({
         return;
       }
       const st = getSocialV2State(key);
+
+      if (kind === 'group' && typeof silenceJudge?.observeGroupPostChime === 'function') {
+        const effSelfIdForChime = String(event?.self_id ?? selfUserId ?? '').trim();
+        const atSelfForChime = Boolean(effSelfIdForChime)
+          && Array.isArray(event?.message)
+          && event.message.some((seg) => seg?.type === 'at' && String(seg.data?.qq) === effSelfIdForChime);
+        try {
+          silenceJudge.observeGroupPostChime({
+            key,
+            isSelf: false,
+            isDirectToBot: atSelfForChime,
+            quotedBot: Boolean(quoteTargetIsSelf),
+            text: plainContent,
+            nowMs: receivedAt,
+          });
+        } catch {}
+      }
 
       if (incomingChannel === 'qq' && cfg.socialV2?.fastPath?.simpleQuestionCompact === true) {
         noteSimpleQuestion(key, st.unread?.at(-1), event, receivedAt, selfUserId);
@@ -1325,6 +1284,9 @@ export function createIncomingCommandAndChatHandler({
             || Boolean(quoteTargetIsSelf)
             || isDirectedWakeReason(reason);
           const useLlmSilence = Boolean(cfg.semanticAux?.enabled && cfg.semanticAux?.llmSilenceJudgeEnabled);
+          const groupThresholdDelta = (kind === 'group' && typeof groupStyleManager?.getSilenceThresholdDelta === 'function')
+            ? groupStyleManager.getSilenceThresholdDelta(key)
+            : 0;
           const judge = await silenceJudge.evaluateAsync({
             backgroundShadow: true,
             key,
@@ -1332,12 +1294,18 @@ export function createIncomingCommandAndChatHandler({
             text: plainContent,
             recentMessages: st.recentMessages,
             isDirect,
+            groupThresholdDelta,
             llmJudge: useLlmSilence ? (args) => semanticAux.judgeSilenceWithLlm(args) : null,
           });
           if (judge.blocked) {
             appendActivity(`${key} [silence_judge] 旁路拦截低价值唤醒 (score=${judge.score}, ${judge.reason})`);
             log(`[silence_judge] ${key} 0 Token 拦截唤醒 (${reason}, score=${judge.score}, ${judge.reason})`);
           } else {
+            if (kind === 'group' && !isDirect) {
+              st._lastNonDirectGroupWakeAt = Date.now();
+            } else if (kind === 'group' && isDirect) {
+              st._lastNonDirectGroupWakeAt = 0;
+            }
             // atMention 还可能来自引用。只有正常入站、刚刚通过去重及全部消息钩子的
             // 单条显式 @ + 纯文字才附带一次性提示；不写入快照、排队项或回放。
             const direct = cfg.socialV2?.fastPath?.directAtTurbo === true && reason === 'atMention'

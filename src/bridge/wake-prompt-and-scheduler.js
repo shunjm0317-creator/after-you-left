@@ -887,7 +887,7 @@ export function createWakePromptAndScheduler(deps) {
     const petL0Line = isOwnerPrivTurn ? (getPetScreen()?.buildL0PromptLine?.() || '') : '';
     const isSceneHookWake = reason === 'sleep_bust' || reason === 'scene_hook_private' || reason === 'scene_hook_social' || reason === 'scene_hook_drift';
     const notebookLine = isOwnerPrivTurn ? (autonomyV3?.buildNotebookContextLine?.() || '') : '';
-    const liveWorldLine = isOwnerPrivTurn ? (autonomyV3?.buildLiveWorldBriefLine?.({ mode: isSceneHookWake ? 'hook' : 'ambient' }) || '') : '';
+    const liveWorldLine = isOwnerPrivTurn ? [autonomyV3?.buildLiveWorldBriefLine?.({ mode: isSceneHookWake ? 'hook' : 'ambient' }), autonomyV3?.buildSurfDigestContextLine?.({ limit: 3 })].filter(Boolean).join('\n') : '';
     const selfMoodLine = (reason !== 'proactiveCheck' && autonomyV3?.buildMoodPromptHint) ? ((t) => (t ? `【此刻心境】${t}\n\n` : ''))(autonomyV3.buildMoodPromptHint(isOwnerPrivTurn ? 'owner_private' : 'group')) : '';
     const worldEndLine = (weDual && (weDual.slowCoreChanged || !useDiet)) ? weDual.slowCoreText : '';
     if (weDual && dietMeta && typeof dietMeta === 'object') {
@@ -1219,9 +1219,9 @@ export function createWakePromptAndScheduler(deps) {
         isGroup: isGroupSessionKey(key),
         affectionScore: speakerAffection,
       });
-      if (microTactic.line) {
-        resultPrompt += `\n${microTactic.line}`;
-      }
+      if (microTactic.line) resultPrompt += `\n${microTactic.line}`;
+      const surfMemeLine = autonomyV3?.buildSurfMemePromptBlock?.({ sessionKey: key, isGroup: isGroupSessionKey(key), latestText: lastIncomingMsg ? String(lastIncomingMsg.plain || lastIncomingMsg.text || '') : contextQuery, recentHumanTexts: recentHumanLines, moodSnapshot: autonomyV3?.getMoodSnapshot?.() || null, slangEntries: typeof confirmedSlangListV2 === 'function' ? confirmedSlangListV2(key) : [] }) || '';
+      if (surfMemeLine) resultPrompt += `\n${surfMemeLine}`;
       if (weDual?.turnIntuitionText) {
         resultPrompt += `\n${weDual.turnIntuitionText}`;
       }
@@ -1635,7 +1635,6 @@ export function createWakePromptAndScheduler(deps) {
     reminder: 110,
     private: 100,
     fact_check: 95,
-    trpg_crit: 95,
     atMention: 90,
     pet_chat: 90,
     pet_voice: 90,
@@ -1671,7 +1670,7 @@ export function createWakePromptAndScheduler(deps) {
 
   const TIMER_WAKE_REASONS = new Set(['timeout', 'replyCheck', 'proactiveCheck', 'ownerEventAlarm', 'ownerMorningAlarm', 'ncmSoloOpen', 'ncm_solo_open', 'ncmTrackChange', 'ncm_track_change', 'ncmInviteAuto', 'ncm_invite_auto', 'scene_hook_group', 'scene_hook_private', 'scene_hook_social', 'scene_hook_drift', 'sleep_bust', 'bootstrap', 'admin', 'pet_chat', 'pet_voice', 'pet_tactile', 'pet_screen_watch']);
   function isDirectedWakeReason(reason) {
-    return ['private', 'atMention', 'nameMention', 'poke', 'fact_check', 'fact_check_auto', 'trpg_crit'].includes(String(reason ?? '').split(':')[0]);
+    return ['private', 'atMention', 'nameMention', 'poke', 'fact_check', 'fact_check_auto'].includes(String(reason ?? '').split(':')[0]);
   }
 
   function isTimerWakeReason(reason) {

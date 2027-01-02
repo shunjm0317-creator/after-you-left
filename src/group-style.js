@@ -16,6 +16,60 @@ export const STYLE_STATUS = Object.freeze({
   REJECTED: 'rejected',
 });
 
+export const GROUP_VIBES = Object.freeze(['quiet_work', 'casual', 'meme_chaos']);
+export const CHIME_NICHES = Object.freeze(['lurk_low', 'dry_wit', 'active_chime']);
+
+export const DEFAULT_GROUP_NICHE = Object.freeze({
+  groupVibe: 'casual',
+  chimeNiche: 'dry_wit',
+});
+
+const GROUP_NICHE_ENUMS = Object.freeze({
+  groupVibe: GROUP_VIBES,
+  chimeNiche: CHIME_NICHES,
+});
+
+const VIBE_THRESHOLD_DELTAS = Object.freeze({
+  quiet_work: 0.08,
+  casual: 0,
+  meme_chaos: -0.04,
+});
+
+const NICHE_THRESHOLD_DELTAS = Object.freeze({
+  lurk_low: 0.07,
+  dry_wit: 0,
+  active_chime: -0.04,
+});
+
+function toBeijingDateStr(ms = Date.now()) {
+  const d = new Date((Number(ms) || Date.now()) + 8 * 3600 * 1000);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function normalizeGroupNicheEntry(raw = {}, ts = Date.now()) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const groupVibe = GROUP_VIBES.includes(src.groupVibe) ? src.groupVibe : DEFAULT_GROUP_NICHE.groupVibe;
+  const chimeNiche = CHIME_NICHES.includes(src.chimeNiche) ? src.chimeNiche : DEFAULT_GROUP_NICHE.chimeNiche;
+  const pendingSrc = src.pending && typeof src.pending === 'object' && !Array.isArray(src.pending) ? src.pending : {};
+  const pending = {};
+  for (const slot of Object.keys(GROUP_NICHE_ENUMS)) {
+    const p = pendingSrc[slot];
+    if (p && typeof p === 'object' && (p.dir === 1 || p.dir === -1) && Array.isArray(p.days)) {
+      const days = [...new Set(p.days.map((d) => String(d || '').trim()).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].slice(-5);
+      if (days.length > 0) pending[slot] = { dir: p.dir, days };
+    }
+  }
+  return {
+    groupVibe,
+    chimeNiche,
+    pending,
+    updatedAt: Number(src.updatedAt) || ts,
+  };
+}
+
 export const DEFAULT_GROUP_STYLE_CONFIG = Object.freeze({
   enabled: true,
   autoLearn: false,
@@ -87,6 +141,7 @@ export function createGroupStyleManager({
 } = {}) {
   const storePath = stateDir ? path.join(stateDir, 'group-styles.json') : '';
   let items = [];
+  let groupNiches = {};
   const autoMsgCounts = new Map();
   const autoLearnCooldowns = new Map();
   const autoLearnRunning = new Set();
@@ -96,7 +151,7 @@ export function createGroupStyleManager({
     try {
       fs.mkdirSync(path.dirname(storePath), { recursive: true });
       const tmp = `${storePath}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ items }, null, 2), 'utf8');
+      fs.writeFileSync(tmp, JSON.stringify({ items, groupNiches }, null, 2), 'utf8');
       fs.renameSync(tmp, storePath);
     } catch {}
   }
@@ -123,6 +178,14 @@ export function createGroupStyleManager({
         }))
         .filter((it) => it.scope && it.situation && it.expression)
         .slice(0, 300);
+      const rawNiches = parsed?.groupNiches && typeof parsed.groupNiches === 'object' && !Array.isArray(parsed.groupNiches)
+        ? parsed.groupNiches
+        : {};
+      groupNiches = {};
+      for (const [k, v] of Object.entries(rawNiches)) {
+        const sc = normalizeGroupStyleScope(k);
+        if (sc) groupNiches[sc] = normalizeGroupNicheEntry(v, now());
+      }
     } catch {}
   }
 
@@ -192,9 +255,9 @@ export function createGroupStyleManager({
 
     const transcript = humanMsgs.map((m) => `${m.sender}: ${m.text}`).join('\n');
     const sys = [
-      '你是语言风格分析助手。请从下方真实 QQ 群友聊天记录里提炼 2~4 条最具代表性的「说话画风 / 表达习惯」（不要照抄人名、隐私、链接、或任何机器人客服腔）。',
-      `这些条目将先进入待审列表，审核通过后用于让「${roleName}」模仿本群群友语气自然融群。`,
-      '每条包含：situation（什么情境，<=16字）、expression（本群常用的口语接话套路/语气，<=42字）、sample（简短原话参考，<=30字）。',
+      '你是语言风格分析助手。请从下方真实 QQ 群友聊天记录里提炼 2~4 条最具代表性的「说话氛围 / 接话分寸」（不要照抄人名、隐私、链接、或任何机器人客服腔）。',
+      `这些条目将先进入待审列表，审核通过后帮助「${roleName}」听懂群内语境与笑点（遵守角色距离原则：只懂规矩和分寸，不机械照搬群友标点或句长变成变色龙）。`,
+      '每条包含：situation（什么情境，<=16字）、expression（本群常用的接话分寸/语境习惯，<=42字）、sample（简短原话参考，<=30字）。',
       '严格返回 JSON：{"styles":[{"situation":"...","expression":"...","sample":"..."}]}',
     ].join('\n');
     const usr = `群作用域：${normScope}\n近期真实群聊：\n${transcript}`;
@@ -269,6 +332,100 @@ export function createGroupStyleManager({
     return stats;
   }
 
+  function getGroupNiche(scope = '') {
+    const normScope = normalizeGroupStyleScope(scope);
+    if (!normScope) return { ...DEFAULT_GROUP_NICHE, pending: {}, updatedAt: 0 };
+    const hit = groupNiches[normScope];
+    return hit ? { ...hit, pending: { ...hit.pending } } : { ...DEFAULT_GROUP_NICHE, pending: {}, updatedAt: 0 };
+  }
+
+  function setGroupNiche(scope = '', patch = {}) {
+    const normScope = normalizeGroupStyleScope(scope);
+    if (!normScope) return { ok: false, error: '无效群作用域' };
+    const cur = normalizeGroupNicheEntry(groupNiches[normScope], now());
+    if (GROUP_VIBES.includes(patch.groupVibe)) {
+      cur.groupVibe = patch.groupVibe;
+      delete cur.pending.groupVibe;
+    }
+    if (CHIME_NICHES.includes(patch.chimeNiche)) {
+      cur.chimeNiche = patch.chimeNiche;
+      delete cur.pending.chimeNiche;
+    }
+    cur.updatedAt = now();
+    groupNiches[normScope] = cur;
+    save();
+    return { ok: true, scope: normScope, niche: getGroupNiche(normScope) };
+  }
+
+  /**
+   * 跨 >=2 个不同北京时间自然日同向证据才推动群生态位挪动 1 档。
+   */
+  function recordGroupNicheEvidence(scope = '', signals = {}, nowMs = now()) {
+    const normScope = normalizeGroupStyleScope(scope);
+    if (!normScope) return { ok: false, changed: false, promotedSlots: [] };
+    const ts = Number(nowMs) || now();
+    const today = toBeijingDateStr(ts);
+    const cur = normalizeGroupNicheEntry(groupNiches[normScope], ts);
+    const promotedSlots = [];
+    let changed = false;
+
+    for (const [slot, values] of Object.entries(GROUP_NICHE_ENUMS)) {
+      const target = signals?.[slot];
+      if (!values.includes(target)) continue;
+      const curIdx = values.indexOf(cur[slot]);
+      const targetIdx = values.indexOf(target);
+      if (curIdx === targetIdx) {
+        if (cur.pending[slot]) {
+          delete cur.pending[slot];
+          changed = true;
+        }
+        continue;
+      }
+      const dir = targetIdx > curIdx ? 1 : -1;
+      const prev = cur.pending[slot];
+      const days = (prev && prev.dir === dir)
+        ? [...new Set([...prev.days, today])].slice(-5)
+        : [today];
+      if (days.length >= 2) {
+        cur[slot] = values[curIdx + dir];
+        delete cur.pending[slot];
+        promotedSlots.push(slot);
+        changed = true;
+      } else {
+        cur.pending[slot] = { dir, days };
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      cur.updatedAt = ts;
+      groupNiches[normScope] = cur;
+      save();
+    }
+    return { ok: true, scope: normScope, changed, promotedSlots, niche: getGroupNiche(normScope) };
+  }
+
+  function getSilenceThresholdDelta(scope = '') {
+    const normScope = normalizeGroupStyleScope(scope);
+    if (!normScope || !groupNiches[normScope]) return 0;
+    const n = groupNiches[normScope];
+    const delta = (VIBE_THRESHOLD_DELTAS[n.groupVibe] || 0) + (NICHE_THRESHOLD_DELTAS[n.chimeNiche] || 0);
+    return Math.max(-0.08, Math.min(0.15, Number(delta.toFixed(2))));
+  }
+
+  function buildNichePromptLine(normScope) {
+    const n = groupNiches[normScope];
+    if (!n) return '';
+    if (n.groupVibe === DEFAULT_GROUP_NICHE.groupVibe && n.chimeNiche === DEFAULT_GROUP_NICHE.chimeNiche) return '';
+    const vibeLabel = n.groupVibe === 'quiet_work'
+      ? '安静/正事群（克制少水话）'
+      : (n.groupVibe === 'meme_chaos' ? '高玩梗热闹群（懂梗接茬自然）' : '日常熟人闲聊群');
+    const nicheLabel = n.chimeNiche === 'lurk_low'
+      ? '低频潜水，非点名不抢话'
+      : (n.chimeNiche === 'active_chime' ? '可积极参与话题接茬' : '适度冷吐槽接话');
+    return `【本群生态位（遵守角色距离：仅调插话分寸，保持本人设底色不模仿群友标点句长）】${vibeLabel} · ${nicheLabel}`;
+  }
+
   function buildPromptInjection(scope = '', { maxItems, maxChars } = {}) {
     const cfg = normalizeGroupStyleConfig(getConfig());
     if (!cfg.enabled) return '';
@@ -277,16 +434,21 @@ export function createGroupStyleManager({
     const limItems = Math.min(12, Math.max(1, Number(maxItems ?? cfg.maxInjectItems) || 6));
     const limChars = Math.min(480, Math.max(80, Number(maxChars ?? cfg.maxInjectChars) || 220));
     const approved = list({ scope: normScope, status: STYLE_STATUS.APPROVED }).slice(0, limItems);
-    if (!approved.length) return '';
+    const nicheLine = buildNichePromptLine(normScope);
 
-    const lines = ['【本群画风参考 —— 自然模仿，不盖过人设】'];
-    for (const it of approved) {
-      const candidate = `- ${it.situation} → ${it.expression}`;
-      const nextBody = `${lines.join('\n')}\n${candidate}`;
-      if (nextBody.length > limChars) break;
-      lines.push(candidate);
+    const blocks = [];
+    if (nicheLine) blocks.push(nicheLine);
+    if (approved.length > 0) {
+      const lines = ['【本群语境参考 —— 保持本人设底色，懂分寸不机械照搬】'];
+      for (const it of approved) {
+        const candidate = `- ${it.situation} → ${it.expression}`;
+        const nextBody = `${lines.join('\n')}\n${candidate}`;
+        if (nextBody.length > limChars) break;
+        lines.push(candidate);
+      }
+      if (lines.length > 1) blocks.push(lines.join('\n'));
     }
-    return lines.length > 1 ? lines.join('\n') : '';
+    return blocks.join('\n');
   }
 
   function maybeAutoLearnFromIncoming({
@@ -329,6 +491,10 @@ export function createGroupStyleManager({
     remove,
     list,
     getStats,
+    getGroupNiche,
+    setGroupNiche,
+    recordGroupNicheEvidence,
+    getSilenceThresholdDelta,
     buildPromptInjection,
   };
 }

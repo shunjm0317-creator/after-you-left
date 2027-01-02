@@ -46,6 +46,7 @@ import {
   getEmbeddingCircuitState,
   inheritSessionCooldowns,
   recallOwnerSoftContextForGroup,
+  recallPublicMemeL2,
   recallUnified,
   recordEmbeddingCircuitResult,
 } from './retrieval.js';
@@ -87,6 +88,17 @@ import {
   consolidateMemberProfileWithLlm,
   runSleepLlmDistillation,
 } from './sleep-llm-distiller.js';
+import {
+  applyExplicitScriptOverride,
+  applyRelationalScriptSignals,
+  applyRelationalSoftDrift,
+  buildPrivateLorePromptBlock,
+  formatRelationalScriptHint,
+  listPrivateLore,
+  observeHumanLoreMention,
+  observeLoreReaction,
+  recordLoreSeed,
+} from './relational-and-lore.js';
 import { queryTopAnchorTitles } from './handoff-card.js';
 
 export function createMemoryV3Engine({
@@ -127,6 +139,7 @@ export function createMemoryV3Engine({
   function resolveScope(rawKey) {
     const s = String(rawKey || '').trim();
     if (!s || s === 'private' || s === 'global') return 'owner_private';
+    if (s === 'public_memes') return 'public_memes';
     if (/^\d{5,15}$/.test(s)) return `group:qq:${s}`;
     return normalizePhysicalScope(s, {
       ownerQq: getOwnerQq(),
@@ -328,7 +341,7 @@ export function createMemoryV3Engine({
       });
     }
 
-    // 3. 更新说话人 L3 档案交互计数（确保人物档案不丢）
+    // 3. 更新说话人 L3 档案交互计数（确保人物档案不丢）+ 0-Token 显式相处偏好重评 & 私人暗号三态监听
     if (!isSelf && senderId) {
       const existingProf = shadowDb.prepare('SELECT * FROM profiles_l3 WHERE scope = ? AND uin = ?').get(scope, senderId);
       if (existingProf) {
@@ -344,6 +357,31 @@ export function createMemoryV3Engine({
           updated_at_ms: nowMs,
         });
       }
+      if (scope !== 'owner_private' && !isOwner) {
+        try {
+          const curProf = existingProf || shadowDb.prepare('SELECT * FROM profiles_l3 WHERE scope = ? AND uin = ?').get(scope, senderId);
+          const ov = applyExplicitScriptOverride(curProf?.relational_script_json, text, nowMs);
+          if (ov.matched && curProf) {
+            let curAliases = [];
+            let curTags = [];
+            try { curAliases = JSON.parse(curProf.aliases_json || '[]'); } catch {}
+            try { curTags = JSON.parse(curProf.tags_json || '[]'); } catch {}
+            writeProfileToDiskAndShadow(rootDir, shadowDb, {
+              ...curProf,
+              aliases: curAliases,
+              tags: curTags,
+              relational_script: ov.script,
+              updated_at_ms: nowMs,
+            });
+          }
+        } catch {}
+      }
+    }
+    if (!isSelf) {
+      try {
+        observeHumanLoreMention(runtimeDb, { scope, text, nowMs });
+        observeLoreReaction(runtimeDb, { scope, replyText: text, nowMs });
+      } catch {}
     }
 
     // 4. 0-Token 约定抽取与猫猫自述抽取（兼容原 v20 能力）
@@ -642,6 +680,33 @@ export function createMemoryV3Engine({
         const sumText = rawSum ? ` · ${clipAtSentenceBoundary(rawSum, 120)}` : '';
         lines.push(`- [${scope === 'owner_private' ? '私聊画像' : '群友画像'}] ${prof.display_name}${stageText ? ` · ${stageText}` : ''}${sumText}`);
       }
+      if (prof && scope !== 'owner_private') {
+        const ownerQqStr = String(getOwnerQq() || '').trim();
+        const isOwnerSpeaker = Boolean(ownerQqStr && activeUserId === ownerQqStr);
+        const scriptHint = formatRelationalScriptHint(prof.relational_script_json, {
+          displayName: prof.display_name,
+          scope,
+          isOwner: isOwnerSpeaker,
+          nowMs,
+        });
+        if (scriptHint) lines.push(scriptHint);
+      }
+    }
+
+    // 专属暗号 / 共同典故三态注入（严格 scope 隔离：seed 禁主动、confirmed 7天冷却+苦水一票否决、dormant 被动接住）
+    if (opts.includePrivateLore !== false) {
+      const effMoodValence = opts.moodValence !== undefined
+        ? Number(opts.moodValence) || 0
+        : (Number(getMoodState?.()?.valence) || 0);
+      const loreRes = buildPrivateLorePromptBlock(runtimeDb, {
+        scope,
+        latestText: query,
+        recentHumanTexts: Array.isArray(opts.recentContext) ? opts.recentContext : [],
+        moodValence: effMoodValence,
+        nowMs,
+        markProactiveUsed: opts.markLoreProactiveUsed !== false,
+      });
+      if (loreRes.text) lines.push(loreRes.text);
     }
 
     if (tlDigest.text) {
@@ -697,6 +762,7 @@ export function createMemoryV3Engine({
       pinned: input.pinned === true || Number(input.pinned) === 1 ? 1 : 0,
       first_era: input.first_era === true || Number(input.first_era) === 1 ? 1 : 0,
       quote: input.quote || '',
+      event_ts_ms: input.event_ts_ms || input.eventTsMs || undefined,
       visibility: input.visibility,
       origin: input.origin || 'manual',
     });
@@ -1689,6 +1755,41 @@ export function createMemoryV3Engine({
     mergeOwnerAffectionNow: () => ({ ok: true }),
     mergeAllUsersAffectionNow: () => ({ ok: true }),
     syncMissingEmbeddings: async () => ({ ok: true, synced: 0 }),
+    recallPublicMemeL2: (opts = {}) => recallPublicMemeL2({ shadowDb, ...opts }),
+    getRelationalScript: ({ scope = '', uin = '', nowMs = Date.now() } = {}) => {
+      const sc = resolveScope(scope || 'owner_private');
+      const uid = String(uin || '').trim();
+      if (!uid || sc === 'owner_private') return applyRelationalSoftDrift({}, nowMs).script;
+      const row = shadowDb.prepare('SELECT relational_script_json FROM profiles_l3 WHERE scope = ? AND uin = ?').get(sc, uid);
+      return applyRelationalSoftDrift(row?.relational_script_json, nowMs).script;
+    },
+    updateRelationalScript: ({ scope = '', uin = '', signals = {}, nowMs = Date.now() } = {}) => {
+      const sc = resolveScope(scope || 'owner_private');
+      const uid = String(uin || '').trim();
+      if (!uid || sc === 'owner_private') return { ok: false, skipped: 'owner_private_or_missing_uin' };
+      const existing = shadowDb.prepare('SELECT * FROM profiles_l3 WHERE scope = ? AND uin = ?').get(sc, uid);
+      const res = applyRelationalScriptSignals(existing?.relational_script_json, signals, nowMs);
+      let aliases = [];
+      let tags = [];
+      try { aliases = JSON.parse(existing?.aliases_json || '[]'); } catch {}
+      try { tags = JSON.parse(existing?.tags_json || '[]'); } catch {}
+      writeProfileToDiskAndShadow(rootDir, shadowDb, {
+        ...(existing || {}),
+        scope: sc,
+        uin: uid,
+        display_name: existing?.display_name || uid,
+        aliases,
+        tags,
+        relational_script: res.script,
+        updated_at_ms: Number(nowMs) || Date.now(),
+      });
+      return { ok: true, ...res };
+    },
+    recordLoreSeed: (opts = {}) => recordLoreSeed(runtimeDb, { ...opts, scope: resolveScope(opts.scope || 'owner_private') }),
+    listPrivateLore: (opts = {}) => listPrivateLore(runtimeDb, { ...opts, scope: opts.scope ? resolveScope(opts.scope) : '' }),
+    observeHumanLoreMention: (opts = {}) => observeHumanLoreMention(runtimeDb, { ...opts, scope: resolveScope(opts.scope || 'owner_private') }),
+    observeLoreReaction: (opts = {}) => observeLoreReaction(runtimeDb, { ...opts, scope: resolveScope(opts.scope || 'owner_private') }),
+    buildPrivateLorePromptBlock: (opts = {}) => buildPrivateLorePromptBlock(runtimeDb, { ...opts, scope: resolveScope(opts.scope || 'owner_private') }),
     getRuntimeDb: () => runtimeDb,
     close: () => dual.checkpointAndClose(),
   };

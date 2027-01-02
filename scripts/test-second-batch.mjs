@@ -3267,7 +3267,7 @@ test('message-merge: sliding debounce wait, maxWaitMs cap, and immediate system 
   for (const r of ['private', 'atMention@seq12', 'nameMention', 'keyword:猫猫', 'poke', 'question', 'anyMessage', 'probability']) {
     assert.equal(shouldApplyMessageMerge(r), true, `expected ${r} to merge`);
   }
-  for (const r of ['', 'bootstrap', 'admin', 'reminder:daily', 'proactiveCheck', 'timeout', 'replyCheck', 'fact_check', 'trpg_crit', 'group_increase']) {
+  for (const r of ['', 'bootstrap', 'admin', 'reminder:daily', 'proactiveCheck', 'timeout', 'replyCheck', 'fact_check', 'group_increase']) {
     assert.equal(shouldApplyMessageMerge(r), false, `expected ${r} to bypass merge`);
   }
 
@@ -7080,7 +7080,6 @@ test('batch-1 bugfixes: launcher persistence, send-burst kaomoji, desktop shared
     const bridgeSrc = readBridgeSourceTree(process.cwd());
     assert.match(bridgeSrc, /if\s*\(\s*sub\s*===\s*'lift_ban'\s*\|\|\s*\(\s*sub\s*!==\s*'ban'\s*&&\s*duration\s*<=\s*0\s*\)\s*\)/, '全员禁言 duration=-1 不得误入解禁分支');
     assert.match(bridgeSrc, /scheduleProactiveCheckV2\(convKey\('private',\s*cfg\.ownerQQ,\s*'qq'\)\)/, '管理员主动私聊应使用带平台前缀 key');
-    assert.match(bridgeSrc, /const privTarget = convKey\('private',\s*event\.user_id,\s*incomingChannel\)/, 'TRPG 暗骰应使用与消息通道一致的带平台前缀 key');
     assert.match(bridgeSrc, /else if \(onebotHealth\.hint\)\s*\{\s*hint = onebotHealth\.hint;\s*\}/, 'onebotHealthSnapshot 应透出 onebotHealth.hint');
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
@@ -8536,10 +8535,6 @@ test('security P1 batch-1: 跨平台前缀闭环、client-guard主人兼容、B�
     const fcBad = normalizeFactCheckConfig({ enabled: true, allowGroups: ['invalid_only'] });
     assert.equal(isFactCheckSessionAllowed('qq:group:12345', fcBad), false);
 
-    const { normalizeTrpgConfig, isTrpgSessionAllowed } = await import('../src/trpg-dice.js');
-    const trBad = normalizeTrpgConfig({ enabled: true, allowGroups: 'badgroup' });
-    assert.equal(isTrpgSessionAllowed('qq:group:12345', trBad), false);
-
     // P1-2: client-guard 兼容 qq:private:<ownerQQ> 与 qqb-p-<ownerQQ>-* & AgyApiClient._saveState 保存 sessionKey
     const agyDir = path.join(tmpDir, 'agy');
     fs.mkdirSync(path.join(agyDir, 'state'), { recursive: true });
@@ -8665,14 +8660,7 @@ test('security P1 batch-2: state-acl/native-media异步/onebot断连清理/日�
     const dyCdpSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'douyin-cdp.js'), 'utf8');
     assert.match(dyCdpSrc, /function withPageLock\(fn\)/);
 
-    // P1-20: trpg .sc # 与畸形 .st 安全拦截 + SSE cleanup 先注册 + sendJson headersSent 守卫
-    const { handleTrpgCommand } = await import('../src/trpg-dice.js');
-    const scHashRes = handleTrpgCommand({ text: '.sc 2#1d6/1d6 60', sessionKey: 'qq:group:101', userId: '1', senderName: 'A', config: { enabled: true } });
-    assert.equal(scHashRes.handled, true);
-    assert.match(scHashRes.publicReply, /不支持 #/);
-    const stBadRes = handleTrpgCommand({ text: '.st hp+999d999', sessionKey: 'qq:group:101', userId: '1', senderName: 'A', config: { enabled: true } });
-    assert.equal(stBadRes.handled, true);
-
+    // P1-20: SSE cleanup 先注册 + sendJson headersSent 守卫
     const sseSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'routes', 'sessions-and-live.js'), 'utf8');
     const ssePos = sseSrc.indexOf("'/api/live/stream'");
     const reqClosePos = sseSrc.indexOf("req.on('close', cleanup)", ssePos);
@@ -9857,10 +9845,9 @@ test('open-browser windows launcher: 读取系统默认浏览器可执行文件�
   assert.equal(block.includes('windowsVerbatimArguments'), false);
 });
 
-test('at_only 仅@唤醒群严禁被 replyCheck、trpg_crit 与基米求真 autoSniff 绕过', () => {
+test('at_only 仅@唤醒群严禁被 replyCheck 与基米求真 autoSniff 绕过', () => {
   const bridgeSrc = readBridgeSourceTree(process.cwd());
   assert.match(bridgeSrc, /function scheduleReplyCheckV2\(key\) \{[\s\S]{0,220}resolveSessionWakeOverrideV2\(key\)\?\.preset === 'at_only'/);
-  assert.match(bridgeSrc, /if \(trpgCritEvent && !\(kind === 'group' && resolveSessionWakeOverrideV2\(key\)\?\.preset === 'at_only'\)\)/);
   assert.match(bridgeSrc, /isAtOnlyForFc[\s\S]{0,260}autoSniff:\s*false/);
 });
 

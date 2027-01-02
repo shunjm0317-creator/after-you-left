@@ -862,7 +862,297 @@
     box-shadow: var(--ring-inset);
   }
 
+  /* ── Unified Monochrome Hardware Apple Widgets: 日常生态 3-Column Surf Panel ── */
+  #section-autonomy-center .ac-surf-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  #section-autonomy-center .ac-surf-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  #section-autonomy-center .ac-surf-header strong {
+    font-size: 14.5px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+  #section-autonomy-center .ac-surf-header-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 10px 14px;
+    flex-wrap: wrap;
+  }
+  #section-autonomy-center .ac-surf-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  #section-autonomy-center .ac-surf-widget {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border-radius: 15px;
+    border: 0;
+    background: var(--bg-subtle, var(--bg-canvas));
+    box-shadow: var(--ring-card);
+    transition: transform 150ms ease, box-shadow 150ms ease;
+    min-width: 0;
+  }
+  #section-autonomy-center .ac-surf-widget:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--ring-card-hover);
+  }
+  #section-autonomy-center .ac-surf-widget-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  #section-autonomy-center .ac-surf-widget-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  #section-autonomy-center .ac-surf-glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--bg-recessed);
+    box-shadow: var(--ring-inset);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    flex-shrink: 0;
+  }
+  #section-autonomy-center .ac-surf-widget-title strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
+  }
+  #section-autonomy-center .ac-surf-stat,
+  #section-autonomy-center .ac-mono {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+  #section-autonomy-center .ac-surf-rule {
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: var(--bg-recessed);
+    box-shadow: var(--ring-inset);
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+  #section-autonomy-center .ac-surf-backoff {
+    padding: 6px 10px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    background: var(--bg-recessed);
+    box-shadow: 0 0 0 1px var(--border-strong);
+    color: var(--text-primary);
+  }
+  #section-autonomy-center .ac-surf-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #section-autonomy-center .ac-surf-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 8px;
+    border-radius: 10px;
+    background: var(--bg-recessed);
+    box-shadow: var(--ring-inset);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  #section-autonomy-center .ac-surf-field input {
+    width: 100%;
+    min-width: 0;
+    padding: 4px 6px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    border-radius: 7px;
+  }
+  #section-autonomy-center .ac-surf-x-guard {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--bg-recessed);
+    box-shadow: var(--ring-inset);
+  }
+  #section-autonomy-center .ac-surf-x-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #section-autonomy-center .ac-mini-num {
+    width: 54px;
+    padding: 3px 6px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  #section-autonomy-center .ac-mini-sel {
+    padding: 2px 7px;
+    font-size: 11.5px;
+    height: 26px;
+  }
+  #section-autonomy-center .ac-surf-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-hairline);
+    flex-wrap: wrap;
+  }
+  #section-autonomy-center .ac-surf-folds-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #section-autonomy-center .ac-surf-fold {
+    border: 0;
+    border-radius: 12px;
+    background: var(--bg-subtle, var(--bg-canvas));
+    box-shadow: var(--ring-inset);
+    overflow: hidden;
+  }
+  #section-autonomy-center .ac-surf-fold-sum {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    list-style: none;
+    transition: background-color 140ms ease;
+  }
+  #section-autonomy-center .ac-surf-fold-sum:hover {
+    background: var(--ln-bg-hover, rgba(127, 127, 127, 0.06));
+  }
+  #section-autonomy-center .ac-surf-fold-title::before {
+    content: "▸";
+    display: inline-block;
+    margin-right: 7px;
+    font-size: 11px;
+    color: var(--text-muted);
+    transition: transform 150ms ease;
+  }
+  #section-autonomy-center .ac-surf-fold[open] .ac-surf-fold-title::before {
+    transform: rotate(90deg);
+  }
+  #section-autonomy-center .ac-surf-fold-sum::-webkit-details-marker {
+    display: none;
+  }
+  #section-autonomy-center .ac-surf-fold-body {
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #section-autonomy-center .ac-surf-subhead {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.01em;
+  }
+  #section-autonomy-center .ac-surf-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #section-autonomy-center .ac-surf-draft-item,
+  #section-autonomy-center .ac-surf-meme-item,
+  #section-autonomy-center .ac-surf-digest-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 11px 13px;
+    border-radius: 11px;
+    border: 0;
+    background: var(--bg-canvas);
+    box-shadow: var(--ring-card);
+  }
+  #section-autonomy-center .ac-surf-item-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  #section-autonomy-center .ac-tier-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid var(--border-control);
+    color: var(--text-primary);
+    background: var(--bg-recessed);
+  }
+  #section-autonomy-center .ac-tier-badge.tier-L1_E {
+    border-color: var(--border-strong);
+    background: transparent;
+  }
+  #section-autonomy-center .ac-tier-badge.tier-L1_P {
+    background: var(--text-primary);
+    color: var(--bg-canvas);
+    border-color: var(--text-primary);
+  }
+  #section-autonomy-center .ac-tier-badge.tier-L0 {
+    opacity: 0.6;
+    text-decoration: line-through;
+  }
+  #section-autonomy-center .ac-surf-draft-textarea {
+    width: 100%;
+    min-height: 54px;
+    resize: vertical;
+    font-size: 12.5px;
+    padding: 7px 9px;
+    border-radius: 8px;
+  }
+
   /* ── Responsive Breakpoints ── */
+  @media (max-width: 1020px) {
+    #section-autonomy-center .ac-surf-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   @media (max-width: 1380px) {
     #section-autonomy-center .ac-hero-grid {
       grid-template-columns: minmax(0, 1fr);

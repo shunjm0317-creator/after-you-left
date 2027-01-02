@@ -17,6 +17,8 @@ import { createNightReflectionRunner } from './night-reflection.js';
 import { resolveCurrentSlot, getBeijingParts, createDefaultAutonomyV3Config } from './drive-engine.js';
 import { createMoodEngineController } from './mood-engine.js';
 import { collectPublicInterestSeeds, normalizeBlockedKeywords } from './interest-feed.js';
+import { createUnifiedSurfEngine } from './unified-surf-engine.js';
+import { createSurfMemeEngine } from './surf-meme-engine.js';
 
 export function createAutonomySystemV3(opts = {}) {
   const {
@@ -39,12 +41,14 @@ export function createAutonomySystemV3(opts = {}) {
     sendWakePromptV2 = async () => {},
     getDouyinWatch = () => null,
     getBiliRuntime = () => null,
+    getBiliClient = () => null,
     triggerBiliRoamShare = null,
     getNcmTogether = () => null,
     getCompanionState = () => null,
     getDailyScheduleSlot = () => null,
     getSqliteMemory = () => null,
     getRoleName = () => '',
+    getRoleText = () => '',
     getPetScreenWatch = () => null,
     getPerceptionHub = () => null,
     getXWatchAndReader = () => null,
@@ -124,6 +128,42 @@ export function createAutonomySystemV3(opts = {}) {
     log,
   });
 
+  const unifiedSurfEngine = createUnifiedSurfEngine({
+    repo,
+    moodEngine,
+    getPublicInterestSeeds: (nowMs) => getPublicInterestSeeds(nowMs),
+    getCfg,
+    broadcast: (ev, data) => scheduler?.broadcast?.(ev, data),
+    stateDir,
+    fetchCoverBytes: async (coverUrl) => {
+      try {
+        const bc = getBiliClient?.();
+        if (bc && typeof bc.fetchSafeBiliBytes === 'function' && /hdslb\.com|bilibili\.com/i.test(coverUrl)) {
+          return await bc.fetchSafeBiliBytes(coverUrl);
+        }
+        const resp = await fetch(coverUrl, { signal: AbortSignal.timeout(8000) });
+        if (!resp.ok) return null;
+        return {
+          bytes: Buffer.from(await resp.arrayBuffer()),
+          mimeType: resp.headers.get('content-type') || 'image/jpeg',
+        };
+      } catch {
+        return null;
+      }
+    },
+    log,
+  });
+
+  const surfMemeEngine = createSurfMemeEngine({
+    repo,
+    getSqliteMemory,
+    getCfg: () => repo.getConfigRecord().config,
+    getRoleName,
+    getRoleText,
+    semanticAux,
+    log,
+  });
+
   scheduler = createHeartbeatScheduler({
     repo,
     gatekeeper,
@@ -139,6 +179,7 @@ export function createAutonomySystemV3(opts = {}) {
     sendWakePromptV2,
     getDouyinWatch,
     getBiliRuntime,
+    getBiliClient,
     triggerBiliRoamShare,
     getNcmTogether,
     getCompanionState,
@@ -149,6 +190,9 @@ export function createAutonomySystemV3(opts = {}) {
     getXWatchAndReader,
     getDouyinPersonal,
     moodEngine,
+    unifiedSurfEngine,
+    surfMemeEngine,
+    getPublicInterestSeeds: (nowMs) => getPublicInterestSeeds(nowMs),
     semanticAux,
     nightReflection,
     pendingNcmEventByKey,
@@ -354,6 +398,18 @@ export function createAutonomySystemV3(opts = {}) {
     scheduler,
     migration,
     moodEngine,
+    unifiedSurfEngine,
+    surfMemeEngine,
+    getSurfStatusSummary: (o) => unifiedSurfEngine.getSurfStatusSummary(o),
+    listSurfDigest: (o) => unifiedSurfEngine.listRecentDigest(o),
+    buildSurfDigestContextLine: (o) => unifiedSurfEngine.buildSurfDigestContextLine(o),
+    listSurfMemes: (o) => surfMemeEngine.listMemes(o),
+    setSurfMemeTier: (id, tier, o) => surfMemeEngine.setMemeTier(id, tier, o),
+    archiveSurfMemeToL2: (id, o) => surfMemeEngine.archiveMemeToL2(id, o),
+    buildSurfMemePromptBlock: (o) => surfMemeEngine.buildSurfMemePromptBlock(o),
+    recordSurfMemeOutgoingReply: (o) => surfMemeEngine.recordOutgoingReply(o),
+    observeSurfMemeFeedback: (o) => surfMemeEngine.observeIncomingFeedback(o),
+    triggerSurfNow: (plat) => scheduler.triggerSurfNow(plat),
     getMoodSnapshot,
     emitMoodEvent,
     evaluateSurfWithMood,

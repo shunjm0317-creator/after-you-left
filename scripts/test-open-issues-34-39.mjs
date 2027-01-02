@@ -2720,7 +2720,7 @@ test('Liquid Glass v3.5.0-beta.40: 二级菜单滑块零布局重排与 120fps �
     const specs = [
       { left: 4, width: 100, label: '唤醒与频率' },
       { left: 108, width: 260, label: '全部功能与 AI 工具总开关中心' },
-      { left: 372, width: 140, label: '求真与跑团骰娘' },
+      { left: 372, width: 140, label: '求真与空间' },
     ];
     segTabs = specs.map((sp, i) => {
       const b = attach(makeElement('button', {
@@ -3372,15 +3372,14 @@ test('Liquid Glass v3.5.0-beta.46: 全量清零 <11px 微字、#onebotWarn 无�
     assert.equal(emojiRe.test(clean), false, `标题与按钮内不得残留彩色 Emoji: ${clean.slice(0, 60)}`);
   }
 
-  // 验证 18 分区精准自动保存路由（含求真 #v2FcSaveBtn、骰娘 #v2TrpgSaveBtn、上下文护栏 #cgSaveBtn 及黑话表格复选框免误触）
+  // 验证分区精准自动保存路由（含求真 #v2FcSaveBtn、上下文护栏 #cgSaveBtn 及黑话表格复选框免误触）
   const handlers = {};
-  const clicks = { fc: 0, trpg: 0, cg: 0, v2: 0, slang: 0 };
+  const clicks = { fc: 0, cg: 0, v2: 0, slang: 0 };
   const virtualTimers = new Map();
   let nextId = 1;
   let nowMs = 0;
 
   let fcChk = null;
-  let trpgSel = null;
   let cgChk = null;
   let v2Chk = null;
   let slangSelectAll = null;
@@ -3409,11 +3408,6 @@ test('Liquid Glass v3.5.0-beta.46: 全量清零 <11px 微字、#onebotWarn 无�
     fcChk = attach(makeElement('input', { id: 'v2FcEnabled', type: 'checkbox' }));
     fcSec.appendChild(fcChk);
     mkBtn(fcSec, 'v2FcSaveBtn', 'fc');
-
-    const trpgSec = mkSec('section-v2-trpg');
-    trpgSel = attach(makeElement('select', { id: 'v2TrpgRuleSet' })); trpgSel.options = [{ value: 'coc7', textContent: 'CoC 7th' }]; trpgSel.selectedIndex = 0;
-    trpgSec.appendChild(trpgSel);
-    mkBtn(trpgSec, 'v2TrpgSaveBtn', 'trpg');
 
     const v2Sec = mkSec('section-social-v2');
     cgChk = attach(makeElement('input', { id: 'cgEnabled', type: 'checkbox' }));
@@ -3446,12 +3440,11 @@ test('Liquid Glass v3.5.0-beta.46: 全量清零 <11px 微字、#onebotWarn 无�
 
   assert.equal(h.window.__lgAppleHig.autoSaveSections.length >= 18, true, '全站纯偏好分区（含远程派活）必须全部接入即时防抖自动落盘');
   handlers['section-v2-factcheck']({ type: 'change', target: fcChk });
-  handlers['section-v2-trpg']({ type: 'change', target: trpgSel });
   handlers['section-social-v2']({ type: 'change', target: cgChk });
   handlers['section-social-v2']({ type: 'change', target: v2Chk });
   handlers['section-slang']({ type: 'change', target: slangSelectAll });
   flush(340);
-  assert.deepEqual(clicks, { fc: 1, trpg: 1, cg: 1, v2: 1, slang: 0 }, '求真/骰娘/护栏/发言必须各自精准落盘，且黑话表头全选框绝不误触发配置保存');
+  assert.deepEqual(clicks, { fc: 1, cg: 1, v2: 1, slang: 0 }, '求真/护栏/发言必须各自精准落盘，且黑话表头全选框绝不误触发配置保存');
 
   handlers['section-slang']({ type: 'change', target: slangEnableChk });
   flush(340);
@@ -4039,7 +4032,7 @@ test('Liquid Glass v3.5.0-beta.53: 全站边角次级危险态降噪、生图/�
   assert.doesNotMatch(memoryJs, /data-fact-archive=[^>]*class="small danger"|class="small danger"[^>]*data-fact-archive=/, 'memory.js 单行归档必须降噪为 .is-subtle-danger');
   assert.equal(updaterJs.includes("className = 'small danger'"), false, 'updater-shared.js 单项卡片移除/卸载按钮必须降噪为 .is-subtle-danger');
   assert.equal(sessionsJs.includes("className = 'small danger'"), false, 'sessions.js 提醒列表单行删除按钮必须降噪为 .is-subtle-danger');
-  assert.equal(socialV2Js.includes("className = 'small danger'"), false, 'social-v2.js 跑团人物卡单行删除按钮必须降噪为 .is-subtle-danger');
+  assert.equal(socialV2Js.includes("className = 'small danger'"), false, 'social-v2.js 单行删除按钮必须降噪为 .is-subtle-danger');
 
   // 3) 第 2 项：liquid-glass.css AST 级无损去重瘦身契约（<= 9,000 行、花括号严格配平、零 <11px 微字、零荧光绿、零 dashed）
   checkBalancedCssBraces(liquidCss, 'liquid-glass.css');

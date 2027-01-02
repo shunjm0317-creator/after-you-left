@@ -4,7 +4,7 @@
 const V2_HUB_CATS = [
   { id: 'trigger', name: '群聊触发与互动', desc: '主动冒泡、蹲守、复读与入群欢迎。', icon: '<path d="M21 14.5a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' },
   { id: 'memory', name: '唤醒引导', desc: '唤醒参数参考引导（黑话词库已迁入「世界的尽头」）。', icon: '<ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/><path d="M4 11.5v6c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8v-6"/>' },
-  { id: 'media', name: '表情与多媒体', desc: '收藏表情、语音条与求真跑团。', icon: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>' },
+  { id: 'media', name: '表情与多媒体', desc: '收藏表情、语音条与事实核验。', icon: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>' },
   { id: 'tools', name: 'AI 工具', desc: '关闭可省 Token，重启 AGY 生效。', icon: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>' },
 ];
 const V2_HUB_COST_LABEL = { high: '高耗', mid: '中耗', low: '低耗', zero: '0 Token' };
@@ -26,7 +26,6 @@ const V2_HUB_FEATURES = [
   { id: 'voiceTts', cat: 'media', name: 'AI 语音条合成 (TTS)', cost: 'low', short: '把回复合成为 QQ 语音条', desc: '默认内置免费 Edge-TTS，将口语回复合成为 QQ 语音条发出（支持豆包 / Fish Audio Drama 3 / Gemini / BreezeBlue / GPT-SoVITS）。', el: 'v2TtsEnabled', body: (on) => ({ voice: { tts: { enabled: on } } }) },
   { id: 'music', cat: 'media', name: '网易云 / QQ 音乐听歌与点歌', cost: 'low', short: '原生听歌识旋律歌词，也能搜歌发音乐卡片', desc: '解析网易云音乐与 QQ 音乐长短链/分享卡片，截取精华音轨供原生多模态收听旋律与唱腔（附双语歌词与热评），同时支持主动搜歌发音乐卡片。点右侧齿轮配置试听参数与可选 VIP Cookie。', el: 'v2MusicEnabled', body: (on) => ({ tools: { music: on } }) },
   { id: 'factCheck', cat: 'media', name: '事实核验（辟谣查证）', cost: 'low', short: '联网核验消息/图片真伪', desc: '引用消息/图片/合并转发说「求真」或「查真假」自动联网核验辟谣，支持可选自动嗅探与 24h 零 Token 缓存。', el: 'v2FcEnabled', body: (on) => ({ factCheck: { enabled: on } }) },
-  { id: 'trpgDice', cat: 'media', name: 'TRPG 跑团骰娘 & AI KP', cost: 'low', short: '支持骰点指令与 AI 带团', desc: '零 Token 真随机指令（.r/.ra/.sc/.st/.coc/.dnd/.jrrp）+ 大成功/大失败人设吐槽 + AI 带团工具。', el: 'v2TrpgEnabled', body: (on) => ({ trpg: { enabled: on } }) },
   { id: 'stickerPrompt', cat: 'media', name: '表情摘要注入提示词', cost: 'mid', short: '附带常用表情摘要提高命中率', desc: '每次唤醒附带常用表情摘要，发表情更准但会增加提示词体积。', el: 'v2StickerIncludePrompt', body: (on) => ({ sticker: { includeInPrompt: on } }) },
   { id: 'stickerCollect', cat: 'media', name: 'AI 收藏表情', cost: 'low', short: '自动收藏群友常用表情', desc: '自动收藏群友发的常用表情并记录简短备注。', el: 'v2StickerCollectEnabled', body: (on) => ({ sticker: { collect: { enabled: on } } }) },
 ];
@@ -505,7 +504,43 @@ document.getElementById('v2HubTabs')?.addEventListener('click', (ev) => {
   renderV2FeatureHub({ animate: true });
 });
 
-  const __pub = { formatPreSleepHintText, syncPreSleepWaitUi, renderV2FeatureHub, renderSlangQuickSwitches, refreshV2HubSlangCfg };
+function getV2HubFeatureEntries() {
+  const catNames = Object.fromEntries(V2_HUB_CATS.map((c) => [c.id, c.name]));
+  return v2HubAllFeatures().map((f) => ({
+    id: f.id,
+    cat: f.cat,
+    catName: catNames[f.cat] || '功能开关',
+    name: f.name,
+    short: f.short || '',
+    desc: f.desc || '',
+    elId: f.el || '',
+  }));
+}
+
+function focusV2HubFeature(featureId) {
+  const feat = v2HubAllFeatures().find((f) => f.id === featureId);
+  if (!feat) return;
+  if (typeof setConsolePage === 'function') setConsolePage('social-v2', { focus: false });
+  if (typeof setV2MainTab === 'function') setV2MainTab('features', { animate: false });
+  v2HubTab = feat.cat || 'trigger';
+  v2HubFilter = 'all';
+  v2HubQuery = '';
+  const searchEl = document.getElementById('v2HubSearch');
+  if (searchEl) searchEl.value = '';
+  renderV2FeatureHub({ animate: false });
+  requestAnimationFrame(() => {
+    const safeId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(featureId) : String(featureId).replace(/"/g, '\\"');
+    const card = document.querySelector(`#v2HubBody [data-feat-id="${safeId}"]`)
+      || (feat.el ? document.getElementById(feat.el) : null);
+    if (card) {
+      card.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+      card.classList?.add?.('search-highlight');
+      setTimeout(() => card.classList?.remove?.('search-highlight'), 2200);
+    }
+  });
+}
+
+  const __pub = { formatPreSleepHintText, syncPreSleepWaitUi, renderV2FeatureHub, renderSlangQuickSwitches, refreshV2HubSlangCfg, getV2HubFeatureEntries, focusV2HubFeature };
   const __live = [
     ['v2HubFilter', () => v2HubFilter, (v) => { v2HubFilter = v; }],
     ['v2HubQuery', () => v2HubQuery, (v) => { v2HubQuery = v; }],

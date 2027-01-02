@@ -766,10 +766,21 @@
   .ln-cmdk-item.is-selected .ln-cmdk-item-ico {
     color: var(--ln-accent-bright);
   }
+  .ln-cmdk-item-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .ln-cmdk-item-tag {
     font-size: 11px;
     color: var(--ln-text-muted);
     margin-left: 6px;
+    flex-shrink: 0;
+    max-width: 44%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .ln-cmdk-item-kbd {
     margin-left: auto;

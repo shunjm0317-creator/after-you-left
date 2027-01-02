@@ -93,7 +93,14 @@
       panel.hidden = panel.dataset.acPanel !== activeTab;
     });
     if (activeTab === 'ecosystem') void fetchNightReflections();
+    if (activeTab === 'daily-eco') { void fetchSurfHub(); void refreshInterestSeeds(); }
     if (activeTab === 'ops') void loadSemanticAuxConfig();
+    const lifeTarget = activeTab === 'daily-eco' ? 'daily-eco' : (activeTab === 'ecosystem' ? 'thoughts' : 'autonomy');
+    document.querySelectorAll('#lifeMainTabs [data-life-tab]').forEach((b) => {
+      const on = b.getAttribute('data-life-tab') === lifeTarget;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
   }
 
   function updateSidebarBadge(kernel) {
@@ -106,6 +113,7 @@
     else if (st === 'CHATTING') badge.textContent = '对话中';
     else if (String(st).startsWith('DOING:surf:douyin')) badge.textContent = '刷抖音';
     else if (String(st).startsWith('DOING:surf:bili')) badge.textContent = '逛B站';
+    else if (String(st).startsWith('DOING:surf:x')) badge.textContent = '刷X';
     else badge.textContent = '待机';
   }
 
@@ -384,6 +392,147 @@
     renderFollowups(snap.followups || []);
     renderAuditLogs(snap.auditLogs || []);
     renderModelRouting(snap.modelRouting || {});
+    if (snap.surfStatus) renderSurfStatus(snap.surfStatus);
+  }
+
+  const MEME_TIER_LABELS = { L0: 'L0 隔离', L1_U: 'L1-U 仅理解', L1_E: 'L1-E 仅接梗', L1_P: 'L1-P 可主动玩' };
+  const MEME_STATUS_LABELS = { active: '热期', archived_l2: 'L2 冷库', quarantined: '隔离黑名单', candidate: '候选中', rejected: '已跳过' };
+  const PLAT_LABELS = { douyin: '抖音', bili: 'B站', x: 'X' };
+
+  function renderSurfStatus(st) {
+    if (!st || typeof st !== 'object') return;
+    const gPill = document.getElementById('acSurfGlobalCdPill');
+    if (gPill) {
+      gPill.textContent = st.globalCooldownRemainMin > 0 ? `全局冷却 ${st.globalCooldownRemainMin}m` : `全局就绪 · 冷却 ${st.globalCooldownMin || 40}m`;
+      gPill.className = st.globalCooldownRemainMin > 0 ? 'pill y' : 'pill';
+    }
+    const p = st.platforms || {};
+    const bindPlat = (plat, statId, backoffId) => {
+      const info = p[plat] || {};
+      const statEl = document.getElementById(statId);
+      if (statEl) statEl.textContent = `${info.sentToday || 0} / ${info.dailyCap || 3} 轮`;
+      const boEl = document.getElementById(backoffId);
+      if (!boEl) return;
+      const msgs = [];
+      if (info.backoffRemainMin > 0) msgs.push(`异常退避中 · 剩 ${info.backoffRemainMin}m`);
+      if (plat === 'x' && info.circuitRemainMin > 0) msgs.push(`24h 写熔断 · 剩 ${Math.ceil(info.circuitRemainMin / 60)}h (${info.circuitReason || '异常'})`);
+      boEl.hidden = msgs.length === 0;
+      boEl.textContent = msgs.join(' ｜ ');
+    };
+    bindPlat('douyin', 'acSurfDyStat', 'acSurfDyBackoff');
+    bindPlat('bili', 'acSurfBlStat', 'acSurfBlBackoff');
+    bindPlat('x', 'acSurfXStat', 'acSurfXBackoff');
+    const xInfo = p.x || {};
+    const likeEl = document.getElementById('acSurfXLikeStat');
+    if (likeEl) likeEl.textContent = `${xInfo.likedToday || 0}/${xInfo.dailyLikeCap || 6}`;
+    const cmtEl = document.getElementById('acSurfXCommentStat');
+    if (cmtEl) cmtEl.textContent = `${xInfo.commentedToday || 0}/${xInfo.dailyCommentCap || 2}`;
+    const clearBtn = document.getElementById('acSurfXClearCircuitBtn');
+    if (clearBtn) clearBtn.hidden = !(xInfo.circuitRemainMin > 0);
+  }
+
+  function renderSurfXDrafts(drafts) {
+    const list = Array.isArray(drafts) ? drafts : [];
+    const pending = list.filter((d) => d.status === 'pending');
+    const pill = document.getElementById('acSurfXDraftsCountPill');
+    if (pill) { pill.textContent = `${pending.length} 待发`; pill.className = pending.length > 0 ? 'pill y' : 'pill'; }
+    const host = document.getElementById('acSurfXDraftsList');
+    if (!host) return;
+    clearNode(host);
+    if (!list.length) { host.appendChild(el('div', 'meta', '暂无待确认的 X 评论草稿')); return; }
+    for (const d of list.slice(0, 15)) {
+      const box = el('div', 'ac-surf-draft-item');
+      const head = el('div', 'ac-surf-item-head');
+      head.appendChild(el('strong', '', `${d.tweetAuthor || '@' + (d.tweetHandle || 'X')} · 共鸣 ${Math.round((Number(d.resonance) || 0) * 100)}%`));
+      head.appendChild(el('span', d.status === 'pending' ? 'pill y' : (d.status === 'sent' ? 'pill g' : 'pill'), d.status));
+      box.appendChild(head);
+      if (d.tweetExcerpt) box.appendChild(el('div', 'meta', `原推：${d.tweetExcerpt}`));
+      if (d.status === 'pending') {
+        const ta = el('textarea', 'ac-surf-draft-textarea');
+        ta.value = d.replyText || '';
+        ta.dataset.acDraftInput = d.draftId;
+        box.appendChild(ta);
+        const acts = el('div', 'row u-gap-6 u-wrap');
+        const sendBtn = el('button', 'small primary', '确认发送');
+        sendBtn.type = 'button'; sendBtn.dataset.acSendDraft = d.draftId;
+        const discBtn = el('button', 'small', '丢弃');
+        discBtn.type = 'button'; discBtn.dataset.acDiscardDraft = d.draftId;
+        acts.append(sendBtn, discBtn);
+        box.appendChild(acts);
+      } else {
+        box.appendChild(el('div', 'meta', `评论：${d.replyText || ''}${d.errorMsg ? `（${d.errorMsg}）` : ''}`));
+      }
+      host.appendChild(box);
+    }
+  }
+
+  function renderSurfMemes(memes) {
+    const list = Array.isArray(memes) ? memes : [];
+    const host = document.getElementById('acSurfMemesList');
+    if (!host) return;
+    clearNode(host);
+    if (!list.length) { host.appendChild(el('div', 'meta', '暂无冲浪习得的流行梗')); return; }
+    for (const m of list.slice(0, 30)) {
+      const box = el('div', 'ac-surf-meme-item');
+      const head = el('div', 'ac-surf-item-head');
+      const left = el('div', 'row u-gap-6 u-items-center u-wrap');
+      left.append(el('strong', '', m.term), el('span', `ac-tier-badge tier-${m.permTier || 'L1_U'}`, MEME_TIER_LABELS[m.permTier] || m.permTier), el('span', 'pill', MEME_STATUS_LABELS[m.status] || m.status));
+      head.append(left, el('span', 'ac-mono', `作者 ${m.seenAuthors?.length || 0} · 玩过 ${m.usedCount || 0}/3`));
+      box.appendChild(head);
+      if (m.meaningThirdPerson) box.appendChild(el('div', 'meta', `${m.meaningThirdPerson}${m.origin ? `（出处：${m.origin}）` : ''}`));
+      const ctrl = el('div', 'row u-gap-6 u-items-center u-wrap');
+      const sel = el('select', 'ac-mini-sel');
+      sel.dataset.acMemeTier = m.memeId;
+      for (const tKey of ['L0', 'L1_U', 'L1_E', 'L1_P']) {
+        const opt = el('option', '', MEME_TIER_LABELS[tKey]);
+        opt.value = tKey;
+        if (m.permTier === tKey) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      ctrl.appendChild(sel);
+      if (m.status === 'active') {
+        const archBtn = el('button', 'small', '沉入 L2');
+        archBtn.type = 'button'; archBtn.dataset.acMemeArchive = m.memeId;
+        ctrl.appendChild(archBtn);
+      }
+      const delBtn = el('button', 'small', '删除');
+      delBtn.type = 'button'; delBtn.dataset.acMemeDel = m.memeId;
+      ctrl.appendChild(delBtn);
+      box.appendChild(ctrl);
+      host.appendChild(box);
+    }
+  }
+
+  function renderSurfDigest(digest, memesCount) {
+    const list = Array.isArray(digest) ? digest : [];
+    const pill = document.getElementById('acSurfDigestMemesPill');
+    if (pill) pill.textContent = `${list.length} 见闻 · ${memesCount} 梗`;
+    const host = document.getElementById('acSurfDigestList');
+    if (!host) return;
+    clearNode(host);
+    if (!list.length) { host.appendChild(el('div', 'meta', '今日暂无冲浪见闻记录')); return; }
+    for (const d of list.slice(0, 18)) {
+      const box = el('div', 'ac-surf-digest-item');
+      const head = el('div', 'ac-surf-item-head');
+      const left = el('div', 'row u-gap-6 u-items-center');
+      left.append(el('span', 'pill', PLAT_LABELS[d.platform] || d.platform), el('strong', '', d.title || ''));
+      head.append(left, el('span', 'ac-mono', `${d.depth === 'deep' ? '深读' : '轻看'} · 共鸣 ${Math.round((Number(d.resonance) || 0) * 100)}%`));
+      box.appendChild(head);
+      const subParts = [d.author, d.summary && d.summary !== d.title ? d.summary : ''].filter(Boolean);
+      if (subParts.length) box.appendChild(el('div', 'meta', subParts.join(' · ')));
+      host.appendChild(box);
+    }
+  }
+
+  async function fetchSurfHub() {
+    try {
+      const r = await api('/api/v3/autonomy/surf/status');
+      if (!r?.ok) return;
+      if (r.status) renderSurfStatus(r.status);
+      renderSurfXDrafts(r.drafts || []);
+      renderSurfMemes(r.memes || []);
+      renderSurfDigest(r.digest || [], (r.memes || []).length);
+    } catch {}
   }
 
   function renderNotebook(entries, desktopWatch, seCfg, recentExpired = []) {
@@ -1006,8 +1155,78 @@
     document.getElementById('acWakeResetBtn')?.addEventListener('click', () => void postAction('/api/v3/autonomy/actions/wake-reset', {}, '☀️ 已解除休眠并重置未回计数'));
     document.getElementById('acClearLogsBtn')?.addEventListener('click', () => void postAction('/api/v3/autonomy/actions/clear-logs', {}, '🧹 已清空决策审计日志'));
     document.getElementById('acCircRecalibrateBtn')?.addEventListener('click', () => void postAction('/api/v3/autonomy/actions/recalibrate-circadian', {}, '🔄 已重启 2 天自主作息对齐'));
-    document.getElementById('acStartDouyinBtn')?.addEventListener('click', () => void postAction('/api/v3/autonomy/actions/start-douyin', {}, '🎬 已启动后台刷抖音'));
     document.getElementById('acStopDouyinBtn')?.addEventListener('click', () => void postAction('/api/v3/autonomy/actions/stop-douyin', {}, '⏹ 已停止后台刷抖音'));
+    document.getElementById('acSurfRefreshBtn')?.addEventListener('click', () => void fetchSurfHub().then(() => toast('已刷新三平台冲浪状态')));
+    document.getElementById('acUnifiedSurfPanel')?.addEventListener('click', async (ev) => {
+      const trigBtn = ev.target.closest('[data-ac-surf-trigger]');
+      if (!trigBtn) return;
+      const plat = trigBtn.dataset.acSurfTrigger;
+      trigBtn.disabled = true;
+      toast(`正在试刷 ${PLAT_LABELS[plat] || plat}…`);
+      try {
+        const r = await api('/api/v3/autonomy/surf/trigger', 'POST', { platform: plat });
+        if (r?.snapshot) renderSnapshot(r.snapshot);
+        await fetchSurfHub();
+        toast(r?.ok ? `✅ ${PLAT_LABELS[plat] || plat} 试刷完成` : `⚠️ ${r?.reason || r?.error || '试刷未触发'}`);
+      } catch (err) {
+        toast('⚠️ ' + (err?.message ?? err));
+      } finally {
+        trigBtn.disabled = false;
+      }
+    });
+    document.getElementById('acSurfXClearCircuitBtn')?.addEventListener('click', async () => {
+      const r = await api('/api/v3/autonomy/surf/x-circuit/clear', 'POST', {});
+      if (r?.snapshot) renderSnapshot(r.snapshot);
+      await fetchSurfHub();
+      toast('✅ 已解除 X 24h 写熔断');
+    });
+    document.getElementById('acSurfXDraftsList')?.addEventListener('click', async (ev) => {
+      const sendBtn = ev.target.closest('[data-ac-send-draft]');
+      if (sendBtn) {
+        const id = sendBtn.dataset.acSendDraft;
+        const ta = document.querySelector(`[data-ac-draft-input="${CSS.escape(id)}"]`);
+        sendBtn.disabled = true;
+        try {
+          const r = await api(`/api/v3/autonomy/surf/x-drafts/${encodeURIComponent(id)}/send`, 'POST', { replyText: ta ? ta.value : '' });
+          if (r?.drafts) renderSurfXDrafts(r.drafts);
+          if (r?.snapshot) renderSnapshot(r.snapshot);
+          toast(r?.ok ? '✅ X 评论已发送' : `⚠️ ${r?.error || '发送失败'}`);
+        } finally {
+          sendBtn.disabled = false;
+        }
+        return;
+      }
+      const discBtn = ev.target.closest('[data-ac-discard-draft]');
+      if (discBtn) {
+        const id = discBtn.dataset.acDiscardDraft;
+        const r = await api(`/api/v3/autonomy/surf/x-drafts/${encodeURIComponent(id)}`, 'PATCH', { status: 'discarded' });
+        if (r?.drafts) renderSurfXDrafts(r.drafts);
+        toast('已丢弃该条草稿');
+      }
+    });
+    document.getElementById('acSurfMemesList')?.addEventListener('change', async (ev) => {
+      const sel = ev.target.closest('[data-ac-meme-tier]');
+      if (!sel) return;
+      const id = sel.dataset.acMemeTier;
+      const r = await api(`/api/v3/autonomy/surf/memes/${encodeURIComponent(id)}/tier`, 'POST', { permTier: sel.value });
+      if (r?.memes) renderSurfMemes(r.memes);
+      toast(r?.ok ? `✅ 已调整通行证为 ${MEME_TIER_LABELS[sel.value] || sel.value}` : `⚠️ ${r?.error || '调整失败'}`);
+    });
+    document.getElementById('acSurfMemesList')?.addEventListener('click', async (ev) => {
+      const archBtn = ev.target.closest('[data-ac-meme-archive]');
+      if (archBtn) {
+        const r = await api(`/api/v3/autonomy/surf/memes/${encodeURIComponent(archBtn.dataset.acMemeArchive)}/archive`, 'POST', {});
+        if (r?.memes) renderSurfMemes(r.memes);
+        toast('✅ 已沉入 Memory V3 public_memes L2 冷库');
+        return;
+      }
+      const delBtn = ev.target.closest('[data-ac-meme-del]');
+      if (delBtn) {
+        const r = await api(`/api/v3/autonomy/surf/memes/${encodeURIComponent(delBtn.dataset.acMemeDel)}`, 'DELETE');
+        if (r?.memes) renderSurfMemes(r.memes);
+        toast('已删除该条流行梗记录');
+      }
+    });
     document.getElementById('acResetDefaultBtn')?.addEventListener('click', () => void postAction('/api/v3/autonomy/actions/reset-default', {}, '已恢复默认 v3 配置').then(() => fetchStatus({ forceHydrate: true })));
 
     document.getElementById('acKillSwitchBtn')?.addEventListener('click', () => {
@@ -1266,6 +1485,7 @@
     setSubTab(activeTab);
     await fetchStatus({ forceHydrate: true });
     void refreshInterestSeeds();
+    void fetchSurfHub();
     void fetchNightReflections();
     void loadSemanticAuxConfig();
     if (typeof window.refreshPerceptionPanels === 'function') void window.refreshPerceptionPanels();

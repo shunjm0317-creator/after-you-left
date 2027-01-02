@@ -230,7 +230,7 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
       setV2MainTab('slang', { animate: false });
     } else if (resolvedTarget === 'section-whitelist-hub' || resolvedTarget === 'section-sessions' || resolvedTarget === 'section-sessions-v2-tools') {
       setV2MainTab('sessions', { animate: false, subTarget: resolvedTarget });
-    } else if (resolvedTarget === 'section-v2-factcheck' || resolvedTarget === 'section-v2-trpg' || resolvedTarget === 'section-v2-qzone') {
+    } else if (resolvedTarget === 'section-v2-factcheck' || resolvedTarget === 'section-v2-qzone') {
       setV2MainTab('addons', { animate: false });
     } else {
       setV2MainTab(typeof currentV2MainTab === 'string' ? currentV2MainTab : 'wake', { animate: false });
@@ -238,7 +238,6 @@ function setConsolePage(page, { updateHash = true, focus = false, target = '' } 
   } else {
     for (const hideId of [
       'section-v2-factcheck',
-      'section-v2-trpg',
       'section-v2-qzone',
       'section-slang',
       'sessionsJumpNav',

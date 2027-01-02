@@ -15,6 +15,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { renderQrDataUrl } from './bili-qr.js';
 import { resolveDataDir } from './runtime-paths.js';
+import { pickInterestGuidedKeyword } from './autonomy/interest-feed.js';
+import {
+  createVideoBudgetTracker,
+  evaluateVideoBudgetStep,
+  isLowQualityOrAdVideo,
+  parseDurationToSec,
+} from './autonomy/unified-surf-engine.js';
 
 export class BiliAuthError extends Error {
   constructor(message) {
@@ -1541,10 +1548,85 @@ export function createBiliClient({
         play: Number(row.play ?? 0),
         danmaku: Number(row.video_review ?? row.danmaku ?? 0),
         duration: String(row.duration ?? ''),
+        durationSec: parseDurationToSec(row.duration ?? 0),
+        coverUrl: row.pic ? (String(row.pic).startsWith('//') ? `https:${row.pic}` : String(row.pic)) : '',
+        tags: String(row.tag ?? '').split(/[,，]/).map((s) => s.trim()).filter(Boolean).slice(0, 8),
         description: String(row.description ?? '').slice(0, 200),
         url: row.bvid ? `https://www.bilibili.com/video/${row.bvid}` : '',
       })),
     };
+  }
+
+  async function fetchPopularVideos({ limit = 12 } = {}) {
+    const ps = Math.min(20, Math.max(1, Math.round(Number(limit) || 12)));
+    const cred = loadStoredCred();
+    const res = await apiGetJson(`${API_ORIGIN}/x/web-interface/popular?ps=${ps}&pn=1`, {
+      cred,
+      referer: 'https://www.bilibili.com/v/popular/all',
+    });
+    if (res?.code !== 0) {
+      throw new Error(`读取 B 站热门失败：${res?.message || `code=${res?.code}`}`);
+    }
+    const list = Array.isArray(res?.data?.list) ? res.data.list : [];
+    return {
+      ok: true,
+      source: 'popular',
+      items: list.slice(0, ps).map((row) => ({
+        bvid: String(row.bvid ?? ''),
+        aid: String(row.aid ?? ''),
+        title: String(row.title ?? '').trim(),
+        author: String(row.owner?.name ?? ''),
+        mid: String(row.owner?.mid ?? ''),
+        play: Number(row.stat?.view ?? 0),
+        danmaku: Number(row.stat?.danmaku ?? 0),
+        durationSec: parseDurationToSec(row.duration ?? 0),
+        coverUrl: row.pic ? (String(row.pic).startsWith('//') ? `https:${row.pic}` : String(row.pic)) : '',
+        tags: [String(row.tname ?? '').trim()].filter(Boolean),
+        description: String(row.desc ?? '').slice(0, 200),
+        url: row.bvid ? `https://www.bilibili.com/video/${row.bvid}` : '',
+      })),
+    };
+  }
+
+  async function fetchHomeRecommendVideos({ limit = 12 } = {}) {
+    const ps = Math.min(20, Math.max(1, Math.round(Number(limit) || 12)));
+    const cred = loadStoredCred();
+    if (!cred?.sessdata) {
+      return fetchPopularVideos({ limit: ps });
+    }
+    try {
+      const nav = await getNav({ cred });
+      if (!nav?.data?.wbi_img) return fetchPopularVideos({ limit: ps });
+      const q = signWbi({ ps, fresh_type: 3, version: 1 }, nav.data.wbi_img, now());
+      const res = await apiGetJson(`${API_ORIGIN}/x/web-interface/wbi/index/top/feed/rcmd?${q}`, {
+        cred,
+        referer: 'https://www.bilibili.com/',
+      });
+      const list = Array.isArray(res?.data?.item) ? res.data.item : [];
+      if (res?.code !== 0 || !list.length) {
+        return fetchPopularVideos({ limit: ps });
+      }
+      return {
+        ok: true,
+        source: 'home_recommend',
+        items: list.slice(0, ps).map((row) => ({
+          bvid: String(row.bvid ?? ''),
+          aid: String(row.id ?? ''),
+          title: String(row.title ?? '').trim(),
+          author: String(row.owner?.name ?? ''),
+          mid: String(row.owner?.mid ?? ''),
+          play: Number(row.stat?.view ?? 0),
+          danmaku: Number(row.stat?.danmaku ?? 0),
+          durationSec: parseDurationToSec(row.duration ?? 0),
+          coverUrl: row.pic ? (String(row.pic).startsWith('//') ? `https:${row.pic}` : String(row.pic)) : '',
+          tags: [],
+          description: '',
+          url: row.bvid ? `https://www.bilibili.com/video/${row.bvid}` : '',
+        })),
+      };
+    } catch {
+      return fetchPopularVideos({ limit: ps });
+    }
   }
 
   // ── 收件箱（回复我的 / @我的）与私信读写 ───────────────────────────────────
@@ -2146,6 +2228,192 @@ export function createBiliClient({
     };
   }
 
+  /**
+   * 60% 公开兴趣搜索 + 40% 首页推荐/全站热门混合流 6 点预算批量抓取（每 3 轮固定 1 轮读全站热门轻量去偏防茧房）：
+   * - <=3m (1 点): 直接使用卡片数据（0 额外详情请求）
+   * - 3~10m (2 点): 补调 readVideo 拉取字幕轨前 25 行 + 热评前 5 条
+   * - >10m / 广告 / 黑名单 / 已看: 0 点跳过，连续跳过上限 8 条熔断
+   */
+  async function fetchBiliSurfBatch({
+    bCfg = {},
+    seeds = [],
+    budgetPoints = 6,
+    maxSkips = 8,
+    seenBvids = [],
+    roundIndex = 0,
+    randomFn = Math.random,
+    signal = null,
+    searchVideosFn = null,
+    fetchHomeFn = null,
+    fetchPopularFn = null,
+    readVideoFn = null,
+  } = {}) {
+    if (banState.until > now()) {
+      return { ok: false, reason: 'ban_cooldown', items: [] };
+    }
+    const cfg = normalizeBiliConfig(bCfg);
+    const nowDate = new Date(now());
+    const todayStr = nowDate.toLocaleDateString('sv-SE');
+    const store = readJsonSafe(roamFile(), { date: todayStr, count: 0, seenBvids: [] }) || {
+      date: todayStr,
+      count: 0,
+      seenBvids: [],
+    };
+    const seenSet = new Set([
+      ...(Array.isArray(store.seenBvids) ? store.seenBvids : []),
+      ...(Array.isArray(seenBvids) ? seenBvids : []),
+    ]);
+    const blackLower = cfg.roamBlacklist.map((w) => w.toLowerCase());
+    const doSearch = typeof searchVideosFn === 'function' ? searchVideosFn : searchVideos;
+    const doHome = typeof fetchHomeFn === 'function' ? fetchHomeFn : fetchHomeRecommendVideos;
+    const doPopular = typeof fetchPopularFn === 'function' ? fetchPopularFn : fetchPopularVideos;
+    const doRead = typeof readVideoFn === 'function' ? readVideoFn : readVideo;
+
+    // 1) 60% 兴趣搜索池
+    const searchPool = [];
+    const fallbackKws = cfg.roamKeywords.length > 0 ? cfg.roamKeywords : ['日常', '科技', '游戏'];
+    const pickedKw1 = pickInterestGuidedKeyword({ seeds, fallbackKeywords: fallbackKws, interestRatio: 0.75, randomFn });
+    const kwList = [pickedKw1.keyword].filter(Boolean);
+    if (seeds.length > 1) {
+      const pickedKw2 = pickInterestGuidedKeyword({
+        seeds: seeds.filter((s) => (typeof s === 'string' ? s : s?.term) !== pickedKw1.keyword),
+        fallbackKeywords: fallbackKws,
+        interestRatio: 0.65,
+        randomFn,
+      });
+      if (pickedKw2.keyword && !kwList.includes(pickedKw2.keyword)) kwList.push(pickedKw2.keyword);
+    }
+    for (const kw of kwList.slice(0, 2)) {
+      if (signal?.aborted) break;
+      try {
+        const sr = await doSearch(kw, { page: 1, limit: 15 });
+        for (const it of (sr?.items || [])) {
+          searchPool.push({ ...it, streamSource: 'interest_search', searchKeyword: kw });
+        }
+      } catch {}
+    }
+
+    // 2) 40% 首页推荐/全站热门池（每 3 轮强制 1 轮读全站热门轻量去偏）
+    const usedPopularDebias = (Math.max(0, Math.floor(Number(roundIndex) || 0)) % 3) === 2;
+    let feedPool = [];
+    if (!signal?.aborted) {
+      try {
+        const fr = usedPopularDebias ? await doPopular({ limit: 12 }) : await doHome({ limit: 12 });
+        feedPool = (fr?.items || []).map((it) => ({
+          ...it,
+          streamSource: fr?.source || (usedPopularDebias ? 'popular' : 'home_recommend'),
+        }));
+      } catch {}
+    }
+
+    // 3) 60/40 交替编织候选队列（3 条搜索 : 2 条推荐/热门）
+    const interleaved = [];
+    const seenCandidate = new Set();
+    let si = 0;
+    let fi = 0;
+    const pushIfNew = (item) => {
+      if (!item?.bvid || seenCandidate.has(item.bvid)) return;
+      seenCandidate.add(item.bvid);
+      interleaved.push(item);
+    };
+    while (si < searchPool.length || fi < feedPool.length) {
+      for (let k = 0; k < 3 && si < searchPool.length; k += 1) pushIfNew(searchPool[si++]);
+      for (let k = 0; k < 2 && fi < feedPool.length; k += 1) pushIfNew(feedPool[fi++]);
+    }
+
+    const tracker = createVideoBudgetTracker({
+      maxPoints: budgetPoints,
+      maxConsecutiveSkips: maxSkips,
+      startedAtMs: now(),
+    });
+    const watched = [];
+    for (const cand of interleaved) {
+      if (tracker.stopped || signal?.aborted) break;
+      const hay = `${cand.title || ''} ${cand.description || ''}`.toLowerCase();
+      const blacklisted = blackLower.some((bw) => bw && hay.includes(bw));
+      const lowQ = blacklisted || isLowQualityOrAdVideo({
+        title: cand.title,
+        author: cand.author,
+        tags: cand.tags,
+      });
+      const step = evaluateVideoBudgetStep(tracker, {
+        durationSec: parseDurationToSec(cand.durationSec ?? cand.duration ?? 0),
+        isLive: false,
+        isAd: false,
+        isLowQuality: lowQ,
+        alreadySeen: seenSet.has(cand.bvid),
+        nowMs: now(),
+      });
+      if (!step.watch) {
+        if (step.shouldStop) break;
+        continue;
+      }
+
+      seenSet.add(cand.bvid);
+      let subtitleLines = [];
+      let comments = [];
+      let coverUrl = cand.coverUrl || '';
+      let desc = cand.description || '';
+      if (step.depth === 'deep' && !signal?.aborted) {
+        try {
+          const detail = await doRead(cand.bvid, {
+            visual: 'none',
+            maxSubtitleLines: 25,
+            maxComments: 5,
+          });
+          if (detail) {
+            subtitleLines = Array.isArray(detail.subtitle?.lines) ? detail.subtitle.lines.slice(0, 25) : [];
+            comments = Array.isArray(detail.comments) ? detail.comments.slice(0, 5) : [];
+            if (detail.coverUrl) coverUrl = detail.coverUrl;
+            if (detail.desc) desc = detail.desc;
+          }
+        } catch {}
+      }
+
+      watched.push({
+        platform: 'bili',
+        itemId: cand.bvid,
+        bvid: cand.bvid,
+        title: cand.title,
+        author: cand.author,
+        url: cand.url || `https://www.bilibili.com/video/${cand.bvid}`,
+        durationSec: parseDurationToSec(cand.durationSec ?? cand.duration ?? 0),
+        budgetCost: step.cost,
+        depth: step.depth,
+        streamSource: cand.streamSource,
+        searchKeyword: cand.searchKeyword || '',
+        coverUrl,
+        desc,
+        tags: Array.isArray(cand.tags) ? cand.tags : [],
+        subtitleLines,
+        comments,
+        engagementScore: Math.min(1, (Number(cand.play) || 0) / 500_000),
+      });
+      if (step.shouldStop) break;
+    }
+
+    if (watched.length > 0 && typeof searchVideosFn !== 'function') {
+      const nextSeen = [...seenSet].slice(-600);
+      atomicWriteSecretJson(roamFile(), {
+        date: todayStr,
+        count: (store.date === todayStr ? (Number(store.count) || 0) : 0) + 1,
+        lastRoamAt: nowDate.toISOString(),
+        lastBvid: watched[0].bvid,
+        seenBvids: nextSeen,
+        commentedBvids: Array.isArray(store.commentedBvids) ? store.commentedBvids : [],
+      });
+    }
+
+    return {
+      ok: true,
+      items: watched,
+      tracker,
+      usedPopularDebias,
+      roundIndex,
+      keywordsUsed: kwList,
+    };
+  }
+
   return {
     qrStart,
     qrPoll,
@@ -2156,6 +2424,9 @@ export function createBiliClient({
     checkRelation,
     readVideo,
     searchVideos,
+    fetchPopularVideos,
+    fetchHomeRecommendVideos,
+    fetchBiliSurfBatch,
     getInbox,
     getDmHistory,
     uploadImage,

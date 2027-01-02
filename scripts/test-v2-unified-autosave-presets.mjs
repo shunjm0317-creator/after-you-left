@@ -277,7 +277,7 @@ test('前端发言模式自动保存统一性与预设防冲突静态+沙盒契�
   assert.equal(consoleHtml.includes('重置单群微调并同步全群'), true);
 
   // 2. 冗余手动保存按钮在 HTML 中均已统一隐藏，而保留 DOM ID 兼容既有自动保存点击桥
-  for (const hiddenBtnId of ['cgSaveBtn', 'v2MusicSaveConfigBtn', 'v2FcSaveBtn', 'v2TrpgSaveBtn', 'qzSaveConfigBtn']) {
+  for (const hiddenBtnId of ['cgSaveBtn', 'v2MusicSaveConfigBtn', 'v2FcSaveBtn', 'qzSaveConfigBtn']) {
     assert.match(
       consoleHtml,
       new RegExp(`id="${hiddenBtnId}"[^>]*hidden`),

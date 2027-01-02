@@ -26,12 +26,13 @@
     </div>
   </div>
 
-  <!-- 4 工作区导航 -->
+  <!-- 5 工作区导航 -->
   <div class="ac-subtabs-bar u-mt-10">
-    <div class="lg-tag-seg" id="acSubTabs" role="tablist" aria-label="自驱中心 4 工作区切换">
+    <div class="lg-tag-seg" id="acSubTabs" role="tablist" aria-label="自驱中心工作区切换">
       <button type="button" class="tag active" data-ac-tab="dashboard" role="tab" aria-selected="true">实时仪表盘与诊断</button>
       <button type="button" class="tag" data-ac-tab="rhythm" role="tab" aria-selected="false">节奏、作息与门卫</button>
-      <button type="button" class="tag" data-ac-tab="ecosystem" role="tab" aria-selected="false">思绪信箱与日常生态</button>
+      <button type="button" class="tag" data-ac-tab="ecosystem" role="tab" aria-selected="false">思绪与夜思</button>
+      <button type="button" class="tag" data-ac-tab="daily-eco" role="tab" aria-selected="false">日常生态</button>
       <button type="button" class="tag" data-ac-tab="ops" role="tab" aria-selected="false">模型分工与运维体检</button>
     </div>
     <span class="meta" id="acVersionBadge">配置 v1 · 4am 日界</span>
@@ -412,74 +413,6 @@
       </div>
     </div>
 
-    <!-- 多车道生态开关与参数 -->
-    <div class="ac-panel-box ts-bento-card u-mt-12">
-      <strong>日常生态与多车道独立配额</strong>
-      <div class="setting-list ts-inset-list u-mt-8">
-        <div class="setting-row">
-          <div class="setting-row-info">
-            <span class="setting-row-title">私聊主动车道（4am 北京日界重置）</span>
-            <div class="setting-row-desc">填 0 表示每日不限条数；单一冷却与 0 未回不应期对齐。</div>
-          </div>
-          <div class="setting-row-ctrl u-gap-8 u-wrap">
-            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.private.enabled" class="u-w-auto"> 启用</label>
-            <label class="ac-inline-field">日上限<input type="number" min="0" max="120" data-ac-bind="lanes.private.dailyCap" class="u-w-80"></label>
-            <label class="ac-inline-field">冷却(分)<input type="number" min="1" max="180" data-ac-bind="lanes.private.cooldownMin" class="u-w-80"></label>
-          </div>
-        </div>
-        <div class="setting-row">
-          <div class="setting-row-info">
-            <span class="setting-row-title">网易云双轨（一起听陪听豁免 + 独自切歌防抖余韵）</span>
-            <div class="setting-row-desc">一起听房间内切歌不受 2 条/天限制；独自听歌走防抖 + 余韵原位聚合。</div>
-          </div>
-          <div class="setting-row-ctrl u-gap-8 u-wrap">
-            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.ncm_passive.enabled" class="u-w-auto"> 独自被动</label>
-            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.ncm_passive.togetherBypass" class="u-w-auto"> 一起听豁免</label>
-            <label class="ac-inline-field">日上限<input type="number" min="0" max="20" data-ac-bind="lanes.ncm_passive.dailyCap" class="u-w-80"></label>
-            <label class="ac-inline-field">冷却(分)<input type="number" min="1" max="240" data-ac-bind="lanes.ncm_passive.cooldownMin" class="u-w-80"></label>
-            <label class="ac-inline-field">防抖(秒)<input type="number" min="5" max="300" data-ac-bind="lanes.ncm_passive.debounceSec" class="u-w-80"></label>
-            <label class="ac-inline-field">概率<input type="number" min="0" max="1" step="0.05" data-ac-bind="lanes.ncm_passive.reactProb" class="u-w-80"></label>
-          </div>
-        </div>
-        <div class="setting-row">
-          <div class="setting-row-info">
-            <span class="setting-row-title">后台冲浪车道（抖音 / B 站 / X，0 QQ 额度消耗）</span>
-            <div class="setting-row-desc">空闲独占后台刷片/刷推并按热度提炼高光进思绪信箱，主人发消息即刻中断。</div>
-          </div>
-          <div class="setting-row-ctrl u-gap-8 u-wrap">
-            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.douyinEnabled" class="u-w-auto"> 抖音</label>
-            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.biliEnabled" class="u-w-auto"> B站</label>
-            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.xEnabled" class="u-w-auto"> X</label>
-            <label class="ac-inline-field">日上限<input type="number" min="0" max="30" data-ac-bind="lanes.surf.dailyCap" class="u-w-80"></label>
-            <label class="ac-inline-field">间隔(分)<input type="number" min="5" max="360" data-ac-bind="lanes.surf.cooldownMin" class="u-w-80"></label>
-            <button type="button" class="small" id="acStartDouyinBtn">立即刷抖音</button>
-            <button type="button" class="small" id="acStopDouyinBtn">停止刷抖音</button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <div class="setting-row-info">
-            <span class="setting-row-title">公开记忆兴趣反哺（三道隐私防火墙）</span>
-            <div class="setting-row-desc">仅提取全局公开爱好反哺 B站/抖音/X 冲浪，绝不读取私密情绪或隐私词；点击标签可一键屏蔽或恢复。</div>
-          </div>
-          <div class="setting-row-ctrl u-gap-6 u-wrap" style="max-width:560px;justify-content:flex-end">
-            <div class="row u-gap-6 u-wrap" id="acInterestSeedsList"><span class="meta">暂无公开兴趣种子</span></div>
-            <div class="row u-gap-6 u-wrap" id="acInterestBlockedList"></div>
-            <button type="button" class="small" id="acInterestRefreshBtn">刷新种子</button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <div class="setting-row-info">
-            <span class="setting-row-title">群聊主动（独立车道）</span>
-            <div class="setting-row-desc">群聊受空气护栏约束。</div>
-          </div>
-          <div class="setting-row-ctrl u-gap-8 u-wrap">
-            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.group.enabled" class="u-w-auto"> 群聊主动</label>
-            <label class="ac-inline-field">群上限<input type="number" min="0" max="20" data-ac-bind="lanes.group.dailyCap" class="u-w-80"></label>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- 事件闹钟与 48h 未完话头闭环 -->
     <div class="ac-dual-grid u-mt-12">
       <div class="ac-panel-box ts-bento-card">
@@ -507,6 +440,195 @@
         </div>
         <div class="meta u-mt-4">主人回复后自动经 semanticAux / 规则判断话头是否已完成，避免反复追问。</div>
         <div class="ac-list-body ts-recessed-tray u-mt-8" id="acFollowupsList"><div class="meta">当前无待闭环话头</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB 3B: 日常生态（三平台统一冲浪、X 草稿箱、流行梗四级通行证与多车道独立配额） ═══ -->
+  <div class="ac-tab-panel" data-ac-panel="daily-eco" hidden>
+    <!-- 卡片 1：三平台统一冲浪硬件卡组（纯黑白 Apple Widgets） -->
+    <div class="ac-panel-box ts-bento-card ac-surf-panel" id="acUnifiedSurfPanel">
+      <div class="ac-surf-header">
+        <div class="setting-row-info">
+          <div class="row u-gap-8 u-items-center u-wrap">
+            <strong>三平台统一冲浪引擎</strong>
+            <span class="pill" id="acSurfGlobalCdPill">全局就绪</span>
+          </div>
+          <div class="meta u-mt-4">共享 1/1 独占槽与全局冷却 · 三平台独立日上限与独立 30m 异常退避 · 0 私聊额度消耗 · 主人发消息即刻中断</div>
+        </div>
+        <div class="ac-surf-header-ctrl">
+          <label class="ac-inline-field">全局冷却(分)<input type="number" min="5" max="360" data-ac-bind="lanes.surf.cooldownMin" class="u-w-80"></label>
+          <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.allowGroupProactiveMeme" class="u-w-auto"> 群聊主动抛热梗</label>
+          <button type="button" class="small" id="acSurfRefreshBtn">刷新状态</button>
+        </div>
+      </div>
+
+      <div class="ac-surf-grid u-mt-12">
+        <!-- 抖音 6 点预算硬件卡 -->
+        <div class="ac-surf-widget">
+          <div class="ac-surf-widget-top">
+            <div class="ac-surf-widget-title">
+              <span class="ac-surf-glyph" aria-hidden="true">DY</span>
+              <div>
+                <strong>抖音</strong>
+                <div class="ac-surf-stat" id="acSurfDyStat">0 / 3 轮</div>
+              </div>
+            </div>
+            <label class="ac-inline-field" aria-label="启用抖音冲浪"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.douyin.enabled" class="u-w-auto"></label>
+          </div>
+          <div class="ac-surf-rule">≤3m=1 点轻看 · 3~10m=2 点补热评 · &gt;10m/广告 0 点划走</div>
+          <div class="ac-surf-backoff" id="acSurfDyBackoff" hidden></div>
+          <div class="ac-surf-fields">
+            <label class="ac-surf-field"><span>日上限</span><input type="number" min="0" max="15" data-ac-bind="lanes.surf.douyin.dailyCap"></label>
+            <label class="ac-surf-field"><span>精力点</span><input type="number" min="2" max="16" data-ac-bind="lanes.surf.douyin.budgetPoints"></label>
+            <label class="ac-surf-field"><span>连跳停</span><input type="number" min="3" max="20" data-ac-bind="lanes.surf.douyin.maxSkips"></label>
+          </div>
+          <div class="ac-surf-actions">
+            <button type="button" class="small" data-ac-surf-trigger="douyin">试刷一轮</button>
+            <button type="button" class="small" id="acStopDouyinBtn">停止</button>
+          </div>
+        </div>
+
+        <!-- B 站 6 点混合流硬件卡 -->
+        <div class="ac-surf-widget">
+          <div class="ac-surf-widget-top">
+            <div class="ac-surf-widget-title">
+              <span class="ac-surf-glyph" aria-hidden="true">BL</span>
+              <div>
+                <strong>B 站</strong>
+                <div class="ac-surf-stat" id="acSurfBlStat">0 / 3 轮</div>
+              </div>
+            </div>
+            <label class="ac-inline-field" aria-label="启用 B 站冲浪"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.bili.enabled" class="u-w-auto"></label>
+          </div>
+          <div class="ac-surf-rule">60% 兴趣搜 + 40% 首页推荐 · 每 3 轮热门去偏 · 3~10m 拉字幕热评</div>
+          <div class="ac-surf-backoff" id="acSurfBlBackoff" hidden></div>
+          <div class="ac-surf-fields">
+            <label class="ac-surf-field"><span>日上限</span><input type="number" min="0" max="15" data-ac-bind="lanes.surf.bili.dailyCap"></label>
+            <label class="ac-surf-field"><span>精力点</span><input type="number" min="2" max="16" data-ac-bind="lanes.surf.bili.budgetPoints"></label>
+            <label class="ac-surf-field"><span>连跳停</span><input type="number" min="3" max="20" data-ac-bind="lanes.surf.bili.maxSkips"></label>
+          </div>
+          <div class="ac-surf-actions">
+            <button type="button" class="small" data-ac-surf-trigger="bili">试刷一轮</button>
+          </div>
+        </div>
+
+        <!-- X 5 贴与四重护栏硬件卡 -->
+        <div class="ac-surf-widget">
+          <div class="ac-surf-widget-top">
+            <div class="ac-surf-widget-title">
+              <span class="ac-surf-glyph" aria-hidden="true">X</span>
+              <div>
+                <strong>X</strong>
+                <div class="ac-surf-stat" id="acSurfXStat">0 / 3 轮</div>
+              </div>
+            </div>
+            <label class="ac-inline-field" aria-label="启用 X 冲浪"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.x.enabled" class="u-w-auto"></label>
+          </div>
+          <div class="ac-surf-rule">单轮 ≤5 贴（关注 ≤2 + 推荐 3~5）· 写操作默认关 · 异常熔断 24h</div>
+          <div class="ac-surf-backoff" id="acSurfXBackoff" hidden></div>
+          <div class="ac-surf-fields">
+            <label class="ac-surf-field"><span>日上限</span><input type="number" min="0" max="15" data-ac-bind="lanes.surf.x.dailyCap"></label>
+            <label class="ac-surf-field"><span>单轮贴</span><input type="number" min="1" max="10" data-ac-bind="lanes.surf.x.maxPosts"></label>
+            <label class="ac-surf-field"><span>关注留</span><input type="number" min="0" max="5" data-ac-bind="lanes.surf.x.maxWatchPosts"></label>
+          </div>
+          <div class="ac-surf-x-guard">
+            <div class="ac-surf-x-row">
+              <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.x.allowLike" class="u-w-auto"> 自动点赞</label>
+              <span class="ac-mono" id="acSurfXLikeStat">0/6</span>
+              <input type="number" min="0" max="20" data-ac-bind="lanes.surf.x.dailyLikeCap" class="ac-mini-num" title="每日点赞上限">
+            </div>
+            <div class="ac-surf-x-row">
+              <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.surf.x.allowComment" class="u-w-auto"> 自动评论</label>
+              <select data-ac-bind="lanes.surf.x.commentMode" class="ac-mini-sel" title="评论发送模式">
+                <option value="draft">草稿确认</option>
+                <option value="auto">自动直发</option>
+              </select>
+              <span class="ac-mono" id="acSurfXCommentStat">0/2</span>
+            </div>
+          </div>
+          <div class="ac-surf-actions">
+            <button type="button" class="small" data-ac-surf-trigger="x">试刷一轮</button>
+            <button type="button" class="small" id="acSurfXClearCircuitBtn" hidden>解除 24h 熔断</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 卡片 2：X 评论草稿待发箱 & 今日跨平台见闻 / 活跃流行梗（四级通行证） -->
+    <div class="ac-panel-box ts-bento-card ac-surf-folds-card">
+      <details class="ac-surf-fold" id="acSurfXDraftsFold">
+        <summary class="ac-surf-fold-sum">
+          <span class="ac-surf-fold-title">X 评论草稿待发箱</span>
+          <span class="pill" id="acSurfXDraftsCountPill">0 待发</span>
+        </summary>
+        <div class="ac-surf-fold-body" id="acSurfXDraftsList"><div class="meta">暂无待确认的 X 评论草稿</div></div>
+      </details>
+
+      <details class="ac-surf-fold" id="acSurfDigestMemesFold" open>
+        <summary class="ac-surf-fold-sum">
+          <span class="ac-surf-fold-title">今日跨平台见闻 &amp; 活跃流行梗（四级通行证）</span>
+          <span class="pill" id="acSurfDigestMemesPill">0 见闻 · 0 梗</span>
+        </summary>
+        <div class="ac-surf-fold-body">
+          <div class="ac-surf-subhead">活跃 / 冷库流行梗（L0 隔离 · L1-U 仅理解直沉 L2 · L1-E 仅接梗 · L1-P 极低频主动玩）</div>
+          <div id="acSurfMemesList" class="ac-surf-list"><div class="meta">暂无冲浪习得的流行梗</div></div>
+          <div class="ac-surf-subhead u-mt-10">今日跨平台冲浪见闻池（抖音 / B 站 / X）</div>
+          <div id="acSurfDigestList" class="ac-surf-list"><div class="meta">今日暂无冲浪见闻记录</div></div>
+        </div>
+      </details>
+    </div>
+
+    <!-- 卡片 3：公开记忆兴趣反哺 & 其他多车道独立配额 -->
+    <div class="ac-panel-box ts-bento-card">
+      <strong>公开记忆兴趣反哺与多车道独立配额</strong>
+      <div class="setting-list ts-inset-list u-mt-10">
+        <div class="setting-row">
+          <div class="setting-row-info">
+            <span class="setting-row-title">公开记忆兴趣反哺（三道隐私防火墙）</span>
+            <div class="setting-row-desc">仅提取全局公开爱好反哺 B站/抖音/X 冲浪，绝不读取私密情绪或隐私词；点击标签可一键屏蔽或恢复。</div>
+          </div>
+          <div class="setting-row-ctrl u-gap-6 u-wrap" style="max-width:560px;justify-content:flex-end">
+            <div class="row u-gap-6 u-wrap" id="acInterestSeedsList"><span class="meta">暂无公开兴趣种子</span></div>
+            <div class="row u-gap-6 u-wrap" id="acInterestBlockedList"></div>
+            <button type="button" class="small" id="acInterestRefreshBtn">刷新种子</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-row-info">
+            <span class="setting-row-title">私聊主动车道（4am 北京日界重置）</span>
+            <div class="setting-row-desc">填 0 表示每日不限条数；单一冷却与 0 未回不应期对齐。</div>
+          </div>
+          <div class="setting-row-ctrl u-gap-8 u-wrap">
+            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.private.enabled" class="u-w-auto"> 启用</label>
+            <label class="ac-inline-field">日上限<input type="number" min="0" max="120" data-ac-bind="lanes.private.dailyCap" class="u-w-80"></label>
+            <label class="ac-inline-field">冷却(分)<input type="number" min="1" max="180" data-ac-bind="lanes.private.cooldownMin" class="u-w-80"></label>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-row-info">
+            <span class="setting-row-title">网易云双轨（一起听陪听豁免 + 独自切歌防抖余韵）</span>
+            <div class="setting-row-desc">一起听房间内切歌不受 2 条/天限制；独自听歌走防抖 + 余韵原位聚合。</div>
+          </div>
+          <div class="setting-row-ctrl u-gap-8 u-wrap">
+            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.ncm_passive.enabled" class="u-w-auto"> 独自被动</label>
+            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.ncm_passive.togetherBypass" class="u-w-auto"> 一起听豁免</label>
+            <label class="ac-inline-field">日上限<input type="number" min="0" max="20" data-ac-bind="lanes.ncm_passive.dailyCap" class="u-w-80"></label>
+            <label class="ac-inline-field">冷却(分)<input type="number" min="1" max="240" data-ac-bind="lanes.ncm_passive.cooldownMin" class="u-w-80"></label>
+            <label class="ac-inline-field">防抖(秒)<input type="number" min="5" max="300" data-ac-bind="lanes.ncm_passive.debounceSec" class="u-w-80"></label>
+            <label class="ac-inline-field">概率<input type="number" min="0" max="1" step="0.05" data-ac-bind="lanes.ncm_passive.reactProb" class="u-w-80"></label>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-row-info">
+            <span class="setting-row-title">群聊主动（独立车道）</span>
+            <div class="setting-row-desc">群聊受空气护栏约束。</div>
+          </div>
+          <div class="setting-row-ctrl u-gap-8 u-wrap">
+            <label class="ac-inline-field"><input type="checkbox" role="switch" data-ac-bind="lanes.group.enabled" class="u-w-auto"> 群聊主动</label>
+            <label class="ac-inline-field">群上限<input type="number" min="0" max="20" data-ac-bind="lanes.group.dailyCap" class="u-w-80"></label>
+          </div>
+        </div>
       </div>
     </div>
   </div>

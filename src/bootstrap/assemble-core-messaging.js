@@ -57,7 +57,6 @@ import { SENSITIVE_RE } from '../sensitive.js';
 import { compactModelMessage, describeAge, sanitizeUntrustedText } from '../qq-model-view.js';
 import { safeFetchBuffer } from '../safe-fetch.js';
 import { createMediaPipeline, getImageDimensions, mimeFromBuffer } from '../bridge/media-pipeline.js';
-import { createTrpgStore } from '../trpg-dice.js';
 import { createFactCheckStore } from '../fact-check.js';
 import { createReminderStore } from '../reminders.js';
 import { createExtensionManager } from '../extensions-loader.js';
@@ -310,7 +309,6 @@ export async function assembleCoreMessaging(ctx) {
   const musicClient = createMusicClient({ dataDir: ROOT, log });
   const repeatChain = createRepeatChainTracker();
   const groupWelcomeTracker = createGroupWelcomeTracker();
-  const trpgStore = createTrpgStore(STATE_DIR);
   const factCheckStore = createFactCheckStore(STATE_DIR);
   const reminderStore = createReminderStore({ filePath: path.join(STATE_DIR, 'reminders.json'), log });
   const botPermissions = createBotPermissionsManager({ stateDir: STATE_DIR, atomicWriteJson });
@@ -1033,7 +1031,19 @@ export async function assembleCoreMessaging(ctx) {
     modeAllowed: tokenAndMode.modeAllowed,
     shouldBlockSilentReply: sendChainAndQueue.shouldBlockSilentReply,
     getSocialV2State: wakeAndRoleHelpers.getSocialV2State,
-    recordSlangUsedOnSendV2: slangRuntime.recordSlangUsedOnSendV2,
+    recordSlangUsedOnSendV2: (key, st, list) => {
+      slangRuntime.recordSlangUsedOnSendV2?.(key, st, list);
+      try {
+        if (st && st._lastNonDirectGroupWakeAt && (Date.now() - Number(st._lastNonDirectGroupWakeAt)) < 5 * 60_000) {
+          st._lastNonDirectGroupWakeAt = 0;
+          silenceJudge?.recordBotChime?.({ key, isDirect: false, nowMs: Date.now() });
+        }
+      } catch {}
+      try {
+        const joined = Array.isArray(list) ? list.map((x) => String(x ?? '')).join('\n') : '';
+        if (joined) services.optional('autonomy')?.recordSurfMemeOutgoingReply?.({ sessionKey: key, replyText: joined });
+      } catch {}
+    },
     saveSocialV2State: socialV2Persistence.saveSocialV2State,
     isOwnerQqSessionKey: identity.isOwnerQqSessionKey,
     isOwnerChatSessionKey: identity.isOwnerChatSessionKey,
@@ -1081,6 +1091,9 @@ export async function assembleCoreMessaging(ctx) {
   const autonomyPortProxy = {
     buildNotebookContextLine: (...a) => services.optional('autonomy')?.buildNotebookContextLine?.(...a) || '',
     buildLiveWorldBriefLine: (o) => services.optional('perception.hub')?.buildLiveWorldBrief?.(o)?.text || '',
+    buildSurfDigestContextLine: (...a) => services.optional('autonomy')?.buildSurfDigestContextLine?.(...a) || '',
+    buildSurfMemePromptBlock: (...a) => services.optional('autonomy')?.buildSurfMemePromptBlock?.(...a) || '',
+    getMoodSnapshot: (...a) => services.optional('autonomy')?.getMoodSnapshot?.(...a) || null,
     buildMoodPromptHint: (...a) => services.optional('autonomy')?.buildMoodPromptHint?.(...a) || '',
     getCompatOwnerStatus: (...a) => services.optional('autonomy')?.getCompatOwnerStatus?.(...a) || null,
     buildProactivePromptContext: (...a) => services.optional('autonomy')?.buildProactivePromptContext?.(...a) || { zoneC: '' },
@@ -1101,7 +1114,17 @@ export async function assembleCoreMessaging(ctx) {
     socialV2,
     sqliteMemory,
     runtimeDb,
-    observeIncomingSlangReactionV2: slangRuntime.observeIncomingSlangReactionV2,
+    observeIncomingSlangReactionV2: (key, st, incomingText) => {
+      const res = slangRuntime.observeIncomingSlangReactionV2?.(key, st, incomingText);
+      try {
+        services.optional('autonomy')?.observeSurfMemeFeedback?.({
+          sessionKey: key,
+          incomingText,
+          isGroup: isGroupSessionKey(key),
+        });
+      } catch {}
+      return res;
+    },
     sharedMemory,
     afterYouLife,
     groupStyleManager: companionAndSlow.groupStyleManager,
@@ -1329,7 +1352,6 @@ export async function assembleCoreMessaging(ctx) {
     extensionManager,
     remoteTaskRunner: remoteTaskProxy,
     joinRequestManager: joinRequestProxy,
-    trpgStore,
     repeatChain,
     factCheckStore,
     factCheckAutoCooldown,
@@ -1559,7 +1581,6 @@ export async function assembleCoreMessaging(ctx) {
     musicClient,
     repeatChain,
     groupWelcomeTracker,
-    trpgStore,
     factCheckStore,
     reminderStore,
     botPermissions,

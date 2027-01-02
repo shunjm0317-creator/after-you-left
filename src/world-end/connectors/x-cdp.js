@@ -569,8 +569,9 @@ export function createXChromeCdpController({
   /**
    * 只读采集 X 首页推荐/关注流、指定博主主页或话题搜索流（零点赞/零转发/零评论）
    */
-  async function fetchTimelineFeed({ mode = 'home', handle = '', query = '', maxItems = 12, timeoutMs = 30_000 } = {}) {
+  async function fetchTimelineFeed({ mode = 'home', handle = '', query = '', tab = 'live', maxItems = 12, timeoutMs = 30_000 } = {}) {
     const cleanMode = String(mode || 'home').toLowerCase();
+    const cleanTab = String(tab || 'live').toLowerCase() === 'top' ? 'top' : 'live';
     let targetUrl = 'https://x.com/home';
     let filterHandle = '';
     if (cleanMode === 'profile') {
@@ -583,7 +584,9 @@ export function createXChromeCdpController({
     } else if (cleanMode === 'search') {
       const q = String(query || '').trim().slice(0, 80);
       if (!q) return { ok: false, reason: 'empty_query', error: '话题搜索词为空' };
-      targetUrl = `https://x.com/search?q=${encodeURIComponent(q)}&src=typed_query&f=live`;
+      targetUrl = cleanTab === 'top'
+        ? `https://x.com/search?q=${encodeURIComponent(q)}&src=typed_query`
+        : `https://x.com/search?q=${encodeURIComponent(q)}&src=typed_query&f=live`;
     }
     const lim = Math.max(1, Math.min(20, Number(maxItems) || 12));
     const filterHandleJson = JSON.stringify(filterHandle);
@@ -612,12 +615,14 @@ export function createXChromeCdpController({
 
       const articles = Array.from(document.querySelectorAll('article[data-testid="tweet"]'));
       const posts = [];
+      const repostFallback = [];
       const seen = new Set();
       for (const art of articles) {
         if (posts.length >= lim) break;
         const socialCtx = String(art.querySelector('[data-testid="socialContext"]')?.innerText || '');
-        if (/repost|retweet|转帖|转推|已转发|promoted|广告/i.test(socialCtx)) continue;
+        if (/promoted|广告/i.test(socialCtx)) continue;
         if (art.querySelector('[data-testid="placementTracking"]')) continue;
+        const isRepost = /repost|retweet|转帖|转推|已转发/i.test(socialCtx);
 
         let statusId = '';
         let authorHandle = '';
@@ -644,7 +649,7 @@ export function createXChromeCdpController({
         const createdAtMs = Date.parse(iso) || Date.now();
         const authorName = String(art.querySelector('[data-testid="User-Name"] span')?.innerText || '').trim();
         const likeTxt = String(art.querySelector('[data-testid="like"]')?.innerText || '').trim();
-        posts.push({
+        const item = {
           id: statusId,
           url: 'https://x.com/' + authorHandle + '/status/' + statusId,
           text,
@@ -654,7 +659,15 @@ export function createXChromeCdpController({
           images: imgs,
           thumbnailUrl: imgs[0] || '',
           likeText: likeTxt,
-        });
+        };
+        if (isRepost) {
+          if (repostFallback.length < lim) repostFallback.push(item);
+        } else {
+          posts.push(item);
+        }
+      }
+      if (posts.length === 0 && repostFallback.length > 0 && !filterHandle) {
+        posts.push(...repostFallback.slice(0, lim));
       }
       const pageText = String(document.body?.innerText || '').slice(0, 600);
       return {
@@ -723,6 +736,140 @@ export function createXChromeCdpController({
     return runReadOnlyXScript(cleanUrl, extractExpr, { timeoutMs });
   }
 
+  /**
+   * 幂等点赞单条 X 推文（先检查是否已赞，点击后校验 unlike 态出现；任何异常标记 tripCircuit=true）
+   */
+  async function likeTweetByUrl({ url = '', timeoutMs = 28_000 } = {}) {
+    const cleanUrl = String(url || '').trim();
+    if (!isAllowedXUrl(cleanUrl)) {
+      return { ok: false, tripCircuit: false, reason: 'disallowed_url', error: '仅允许操作 x.com / twitter.com 链接' };
+    }
+    const expr = `(async () => {
+      const deadline = Date.now() + 12000;
+      const isChallengeOrLogin = () => {
+        const href = String(location.href || '').toLowerCase();
+        if (href.includes('/i/flow/login') || href.includes('/account/access') || href.includes('/login')) return 'login_wall';
+        const bodyTxt = String(document.body?.innerText || '').slice(0, 1400).toLowerCase();
+        if (/verify you are human|arkose|captcha|suspicious activity|authenticate your account|something went wrong|rate limit/.test(bodyTxt)) return 'challenge_or_limit';
+        return '';
+      };
+      while (Date.now() < deadline) {
+        const blk = isChallengeOrLogin();
+        if (blk) return { ok: false, loginRequired: blk === 'login_wall', tripCircuit: true, reason: blk };
+        if (document.querySelector('article[data-testid="tweet"]')) break;
+        await new Promise((r) => setTimeout(r, 450));
+      }
+      const blkFinal = isChallengeOrLogin();
+      if (blkFinal) return { ok: false, loginRequired: blkFinal === 'login_wall', tripCircuit: true, reason: blkFinal };
+
+      const art = document.querySelector('article[data-testid="tweet"]');
+      if (!art) return { ok: false, tripCircuit: true, reason: 'tweet_not_found' };
+      if (art.querySelector('[data-testid="unlike"]')) {
+        return { ok: true, alreadyLiked: true };
+      }
+      const likeBtn = art.querySelector('[data-testid="like"]');
+      if (!likeBtn) return { ok: false, tripCircuit: true, reason: 'like_button_missing' };
+      likeBtn.click();
+
+      const confirmEnd = Date.now() + 4500;
+      while (Date.now() < confirmEnd) {
+        if (art.querySelector('[data-testid="unlike"]')) {
+          return { ok: true, liked: true };
+        }
+        const errBlk = isChallengeOrLogin();
+        if (errBlk) return { ok: false, tripCircuit: true, reason: errBlk };
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      return { ok: false, tripCircuit: true, reason: 'like_confirm_timeout' };
+    })()`;
+    const res = await runReadOnlyXScript(cleanUrl, expr, { timeoutMs });
+    if (!res?.ok) return { ...res, tripCircuit: res?.tripCircuit !== false };
+    return res;
+  }
+
+  /**
+   * 回复单条 X 推文（仅在护栏通过或用户草稿箱确认发送时调用；异常立即 tripCircuit=true）
+   */
+  async function replyToTweetByUrl({ url = '', text = '', timeoutMs = 32_000 } = {}) {
+    const cleanUrl = String(url || '').trim();
+    const cleanText = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (!isAllowedXUrl(cleanUrl)) {
+      return { ok: false, tripCircuit: false, reason: 'disallowed_url', error: '仅允许操作 x.com / twitter.com 链接' };
+    }
+    if (!cleanText) {
+      return { ok: false, tripCircuit: false, reason: 'empty_reply_text', error: '回复内容为空' };
+    }
+    const textJson = JSON.stringify(cleanText);
+    const expr = `(async () => {
+      const replyText = ${textJson};
+      const deadline = Date.now() + 12000;
+      const isChallengeOrLogin = () => {
+        const href = String(location.href || '').toLowerCase();
+        if (href.includes('/i/flow/login') || href.includes('/account/access') || href.includes('/login')) return 'login_wall';
+        const bodyTxt = String(document.body?.innerText || '').slice(0, 1400).toLowerCase();
+        if (/verify you are human|arkose|captcha|suspicious activity|authenticate your account|rate limit|automated/.test(bodyTxt)) return 'challenge_or_limit';
+        return '';
+      };
+      while (Date.now() < deadline) {
+        const blk = isChallengeOrLogin();
+        if (blk) return { ok: false, loginRequired: blk === 'login_wall', tripCircuit: true, reason: blk };
+        if (document.querySelector('article[data-testid="tweet"]')) break;
+        await new Promise((r) => setTimeout(r, 450));
+      }
+      const blkFinal = isChallengeOrLogin();
+      if (blkFinal) return { ok: false, loginRequired: blkFinal === 'login_wall', tripCircuit: true, reason: blkFinal };
+
+      let box = document.querySelector('[data-testid="tweetTextarea_0"]');
+      if (!box) {
+        const replyBtn = document.querySelector('article[data-testid="tweet"] [data-testid="reply"]');
+        if (replyBtn) {
+          replyBtn.click();
+          const waitBoxEnd = Date.now() + 4000;
+          while (Date.now() < waitBoxEnd) {
+            box = document.querySelector('[data-testid="tweetTextarea_0"]');
+            if (box) break;
+            await new Promise((r) => setTimeout(r, 250));
+          }
+        }
+      }
+      if (!box) return { ok: false, tripCircuit: true, reason: 'reply_box_missing' };
+      box.focus();
+      await new Promise((r) => setTimeout(r, 250));
+      try {
+        document.execCommand('insertText', false, replyText);
+      } catch {
+        box.textContent = replyText;
+      }
+      box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: replyText }));
+      await new Promise((r) => setTimeout(r, 600));
+
+      const sendBtn = document.querySelector('[data-testid="tweetButtonInline"]') || document.querySelector('[data-testid="tweetButton"]');
+      if (!sendBtn || sendBtn.disabled || sendBtn.getAttribute('aria-disabled') === 'true') {
+        return { ok: false, tripCircuit: true, reason: 'send_button_disabled' };
+      }
+      sendBtn.click();
+
+      const confirmEnd = Date.now() + 6000;
+      while (Date.now() < confirmEnd) {
+        await new Promise((r) => setTimeout(r, 400));
+        const errBlk = isChallengeOrLogin();
+        if (errBlk) return { ok: false, tripCircuit: true, reason: errBlk };
+        const toastTxt = String(document.querySelector('[data-testid="toast"]')?.innerText || '');
+        if (/sent|已发送|your post was sent/i.test(toastTxt)) {
+          return { ok: true, replied: true };
+        }
+        const curBox = document.querySelector('[data-testid="tweetTextarea_0"]');
+        if (!curBox || !String(curBox.innerText || '').trim()) {
+          return { ok: true, replied: true };
+        }
+      }
+      return { ok: false, tripCircuit: true, reason: 'reply_confirm_timeout' };
+    })()`;
+    const res = await runReadOnlyXScript(cleanUrl, expr, { timeoutMs });
+    if (!res?.ok) return { ...res, tripCircuit: res?.tripCircuit !== false };
+    return res;
+  }
+
   return {
     getStatus,
     hasSavedProfile,
@@ -730,5 +877,7 @@ export function createXChromeCdpController({
     fetchProfileTimeline,
     fetchTimelineFeed,
     fetchTweetDetail,
+    likeTweetByUrl,
+    replyToTweetByUrl,
   };
 }

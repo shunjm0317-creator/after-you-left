@@ -7,13 +7,13 @@
  * ============================================================================ */
 
 /* ── Hidden Guard (overrides inline display:flex/grid on hidden containers) ── */
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg)[hidden],
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) [hidden] {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone)[hidden],
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) [hidden] {
   display: none !important;
 }
 
 /* ── Outer Pure-White Ceramic Bento Cards (Addons stay cards; #section-social-v2 is a clean daylight shell!) ── */
-:is(#section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) {
+:is(#section-v2-factcheck, #section-v2-qzone) {
   position: relative;
   background: var(--bg-canvas);
   border: 0;
@@ -45,11 +45,11 @@
   margin-bottom: 0;
 }
 
-:is(#section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) {
+:is(#section-v2-factcheck, #section-v2-qzone) {
   margin: 0 0 20px;
 }
 
-#section-v2-trpg {
+#section-v2-qzone {
   margin-bottom: 0;
 }
 
@@ -163,21 +163,21 @@
 }
 
 /* ── Shared Typography, Utility & Help Tip Polish ── */
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .meta {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .meta {
   font-size: 12px;
   color: var(--text-muted);
   line-height: 1.5;
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .meta.ok {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .meta.ok {
   color: var(--tone-green-fg);
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .meta.err {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .meta.err {
   color: var(--tone-red-fg);
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) code {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) code {
   font-family: var(--font-mono);
   font-size: 11.5px;
   padding: 1px 5px;
@@ -186,7 +186,7 @@
   color: var(--code-fg-strong);
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .row {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .row {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -194,31 +194,31 @@
   min-width: 0;
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-m-0 { margin: 0; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-m-0-bold { margin: 0; font-weight: 600; color: var(--text-primary); }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-ml-8 { margin-left: 8px; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-mt-6 { margin-top: 6px; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-mt-8 { margin-top: 8px; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-mt-10 { margin-top: 10px; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-mt-12 { margin-top: 12px; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-mb-8 { margin-bottom: 8px; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-pointer { cursor: pointer; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-w-auto { width: auto; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-w-70 { width: 70px; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-w-80 { width: 80px; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-w-90 { width: 90px; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-w-120 { width: 120px; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-flex-1 { flex: 1 1 auto; min-width: 0; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-flex-2 { flex: 2 1 180px; min-width: 0; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-flex-1-min220 { flex: 1 1 220px; min-width: 0; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-flex-1-min240 { flex: 1 1 240px; min-width: 0; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-flex-2-min240 { flex: 2 1 240px; min-width: 0; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-row-wrap-mt { margin-top: 12px; gap: 8px; flex-wrap: wrap; align-items: center; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-sub-note { font-size: 11.5px; color: var(--text-muted); line-height: 1.45; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-accent { color: var(--tone-blue); font-variant-numeric: tabular-nums; }
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .u-summary-title { font-size: 13px; font-weight: 600; color: var(--text-primary); cursor: pointer; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-m-0 { margin: 0; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-m-0-bold { margin: 0; font-weight: 600; color: var(--text-primary); }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-ml-8 { margin-left: 8px; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-mt-6 { margin-top: 6px; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-mt-8 { margin-top: 8px; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-mt-10 { margin-top: 10px; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-mt-12 { margin-top: 12px; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-mb-8 { margin-bottom: 8px; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-pointer { cursor: pointer; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-w-auto { width: auto; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-w-70 { width: 70px; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-w-80 { width: 80px; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-w-90 { width: 90px; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-w-120 { width: 120px; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-flex-1 { flex: 1 1 auto; min-width: 0; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-flex-2 { flex: 2 1 180px; min-width: 0; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-flex-1-min220 { flex: 1 1 220px; min-width: 0; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-flex-1-min240 { flex: 1 1 240px; min-width: 0; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-flex-2-min240 { flex: 2 1 240px; min-width: 0; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-row-wrap-mt { margin-top: 12px; gap: 8px; flex-wrap: wrap; align-items: center; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-sub-note { font-size: 11.5px; color: var(--text-muted); line-height: 1.45; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-accent { color: var(--tone-blue); font-variant-numeric: tabular-nums; }
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .u-summary-title { font-size: 13px; font-weight: 600; color: var(--text-primary); cursor: pointer; }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .apple-help-tip {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .apple-help-tip {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -237,7 +237,7 @@
   cursor: help;
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .apple-help-tip::after {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .apple-help-tip::after {
   content: attr(data-tip);
   position: absolute;
   left: 50%;
@@ -260,12 +260,12 @@
   transition: opacity 140ms ease, transform 140ms ease;
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .apple-help-tip:is(:hover, :focus-visible)::after {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .apple-help-tip:is(:hover, :focus-visible)::after {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) :is(button, summary, input, select, textarea, .v2-preset-mini-act, .apple-help-tip, .cg-val-editable):focus-visible {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) :is(button, summary, input, select, textarea, .v2-preset-mini-act, .apple-help-tip, .cg-val-editable):focus-visible {
   outline: 2px solid var(--tone-blue);
   outline-offset: 2px;
 }
@@ -1103,7 +1103,7 @@
   box-shadow: var(--ring-inset);
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-trpg) .wake-monitor-item {
+:is(#section-social-v2, #section-v2-factcheck) .wake-monitor-item {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1115,7 +1115,7 @@
   min-width: 0;
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-trpg) .wake-monitor-top {
+:is(#section-social-v2, #section-v2-factcheck) .wake-monitor-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1921,8 +1921,8 @@
   color: var(--tone-red-fg);
 }
 
-/* ── Addons Sections (Factcheck, Qzone, TRPG — Bento + Inset Switch Lists) ── */
-:is(#section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .bili-section-head {
+/* ── Addons Sections (Factcheck, Qzone — Bento + Inset Switch Lists) ── */
+:is(#section-v2-factcheck, #section-v2-qzone) .bili-section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1931,7 +1931,7 @@
   margin-bottom: 6px;
 }
 
-:is(#section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .bili-section-head h2 {
+:is(#section-v2-factcheck, #section-v2-qzone) .bili-section-head h2 {
   margin: 0;
   font-size: 15.5px;
   font-weight: 650;
@@ -1942,7 +1942,7 @@
   gap: 6px;
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .bili-switch-grid {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .bili-switch-grid {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -1952,7 +1952,7 @@
   overflow: hidden;
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) label.bili-switch-item {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) label.bili-switch-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1962,22 +1962,22 @@
   cursor: pointer;
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) label.bili-switch-item:hover {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) label.bili-switch-item:hover {
   background: var(--bg-hover, #F8F9FB);
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .bili-switch-item strong {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .bili-switch-item strong {
   display: block;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-primary);
 }
 
-:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .bili-switch-item .meta {
+:is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) .bili-switch-item .meta {
   margin-top: 2px;
 }
 
-:is(#section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .ts-addon-params-tray {
+:is(#section-v2-factcheck, #section-v2-qzone) .ts-addon-params-tray {
   margin-top: 12px;
   padding: 12px 14px;
   border-radius: 12px;
@@ -1988,7 +1988,7 @@
   gap: 10px;
 }
 
-:is(#section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .row > div > label {
+:is(#section-v2-factcheck, #section-v2-qzone) .row > div > label {
   display: block;
   font-size: 12px;
   font-weight: 550;
@@ -1996,11 +1996,11 @@
   margin-bottom: 5px;
 }
 
-:is(#section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .row > div > :is(input, select) {
+:is(#section-v2-factcheck, #section-v2-qzone) .row > div > :is(input, select) {
   width: 100%;
 }
 
-:is(#section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) .tool-log-table {
+:is(#section-v2-factcheck, #section-v2-qzone) .tool-log-table {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2061,7 +2061,7 @@
 }
 
 @media (max-width: 560px) {
-  :is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg) {
+  :is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone) {
     padding: 16px;
   }
   #section-social-v2 .eco-seg,
@@ -2077,9 +2077,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg, #slangQuickSwitches) *,
-  :is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg, #slangQuickSwitches) *::before,
-  :is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #section-v2-trpg, #slangQuickSwitches) *::after {
+  :is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #slangQuickSwitches) *,
+  :is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #slangQuickSwitches) *::before,
+  :is(#section-social-v2, #section-v2-factcheck, #section-v2-qzone, #slangQuickSwitches) *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }

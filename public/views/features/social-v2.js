@@ -534,9 +534,6 @@ async function loadV2Config(options = {}) {
   if (typeof fillTtsConfigForm === 'function' && c.voice?.tts) {
     fillTtsConfigForm(c.voice.tts);
   }
-  if (typeof fillTrpgConfigForm === 'function' && c.trpg) {
-    fillTrpgConfigForm(c.trpg);
-  }
   if (typeof fillFactCheckConfigForm === 'function' && c.factCheck) {
     fillFactCheckConfigForm(c.factCheck);
   }

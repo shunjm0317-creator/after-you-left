@@ -1522,6 +1522,40 @@ export function createDouyinCdpController({
     } catch {}
   }
 
+  async function readVideoComments({ maxComments = 6 } = {}) {
+    const cap = Math.max(1, Math.min(12, Math.round(Number(maxComments) || 6)));
+    try {
+      const s = await ensureConnectedPage();
+      const expr = `(() => {
+        const selectors = [
+          '[data-e2e="comment-item"]',
+          '[data-e2e="comment-list"] [class*="comment-item"]',
+          '[class*="comment-mainContent"] [class*="item"]',
+          '[class*="CommentItem"]',
+        ];
+        const out = [];
+        const seen = new Set();
+        for (const sel of selectors) {
+          for (const node of document.querySelectorAll(sel)) {
+            const raw = String(node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim();
+            if (!raw || raw.length < 3) continue;
+            const cleaned = raw.replace(/(?:回复|展开\\d+条回复|分享|赞|踩|\\d+(?:\\.\\d+)?万?)$/g, '').trim().slice(0, 140);
+            if (!cleaned || cleaned.length < 2 || seen.has(cleaned)) continue;
+            seen.add(cleaned);
+            out.push(cleaned);
+            if (out.length >= ${cap}) break;
+          }
+          if (out.length >= ${cap}) break;
+        }
+        return out;
+      })()`;
+      const list = await s.evalJs(expr, { timeoutMs: 4500 });
+      return Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x.trim()).slice(0, cap) : [];
+    } catch {
+      return [];
+    }
+  }
+
   async function captureVideoAudio({ seconds = 8 } = {}) {
     const safeSec = Math.min(10, Math.max(1, Math.round(Number(seconds) || 8)));
     const s = await ensureConnectedPage();
@@ -2400,6 +2434,7 @@ export function createDouyinCdpController({
     setMuted: (...a) => withPageLock(() => setMuted(...a)),
     capturePreviewFrame: (...a) => withPageLock(() => capturePreviewFrame(...a)),
     observeVideo: (...a) => withPageLock(() => observeVideo(...a)),
+    readVideoComments: (...a) => withPageLock(() => readVideoComments(...a)),
     captureVideoAudio: (...a) => withPageLock(() => captureVideoAudio(...a)),
     listChatContacts: (...a) => withPageLock(() => listChatContacts(...a)),
     forwardCurrentVideo: (...a) => withPageLock(() => forwardCurrentVideo(...a)),

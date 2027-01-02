@@ -115,7 +115,7 @@ export function startConsoleAndTransports(ctx) {
 
   const {
     ACTIVE_WAIT_LEASE_MS, isAgyBackend, api, fetchModelCatalog, extensionManager, sharedMemory,
-    identity, isOwnerBiliSessionKey, v2ToolEnabled, biliClient, musicClient, trpgStore,
+    identity, isOwnerBiliSessionKey, v2ToolEnabled, biliClient, musicClient,
     factCheckStore, reminderStore, botPermissions, silenceJudge, runtimeMetrics, promptAudit,
     afterYouLife, sqliteMemory, runtimeDb, slowWorkerPool, semanticAndRollover, mediaPipeline,
     groupMemberResolver, auditAndToolLog, stickerLibrary, companionAndSlow, wakeAndRoleHelpers,
@@ -347,7 +347,7 @@ export function startConsoleAndTransports(ctx) {
       petBridge: petSessionBridge, petTactile: petTactileEngine, petScreen: petScreenWatch,
       perceptionHub, mobileWebhookHandler, sceneSocialHooks, xPersonalConnector, xWatchAndReader, douyinPersonalConnector,
       onebotLauncher, onebotPortWatchdog, localTtsManager, autonomyV3, autonomyKernel,
-      priceTable: tokenAndMode.priceTable, extensionManager, trpgStore, factCheckStore,
+      priceTable: tokenAndMode.priceTable, extensionManager, factCheckStore,
       reminderStore, musicClient, ncmTogether: companionAndSlow.ncmTogether,
       autoHealWatchdog: companionAndSlow.autoHealWatchdog,
       drainSlowRuntimeQueue: companionAndSlow.drainSlowRuntimeQueue,

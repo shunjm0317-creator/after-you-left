@@ -247,7 +247,6 @@ function setV2MainTab(targetTab, { animate = true, subTarget = '' } = {}) {
   document.getElementById('v2MainTabs')?.__lgSeg?.sync();
   const v2Sec = document.getElementById('section-social-v2');
   const factSec = document.getElementById('section-v2-factcheck');
-  const trpgSec = document.getElementById('section-v2-trpg');
   const qzoneSec = document.getElementById('section-v2-qzone');
   const slangSec = document.getElementById('section-slang');
   const sessionsJumpNav = document.getElementById('sessionsJumpNav');
@@ -261,7 +260,6 @@ function setV2MainTab(targetTab, { animate = true, subTarget = '' } = {}) {
     if (!p.hidden) prevPanels.push(p);
   });
   if (factSec && !factSec.hidden) prevPanels.push(factSec);
-  if (trpgSec && !trpgSec.hidden) prevPanels.push(trpgSec);
   if (qzoneSec && !qzoneSec.hidden) prevPanels.push(qzoneSec);
   if (slangSec && !slangSec.hidden) prevPanels.push(slangSec);
   for (const el of sessionsEls) {
@@ -284,7 +282,6 @@ function setV2MainTab(targetTab, { animate = true, subTarget = '' } = {}) {
       if (match) shownPanel = panel;
     });
     if (factSec) factSec.hidden = !showAddons;
-    if (trpgSec) trpgSec.hidden = !showAddons;
     if (qzoneSec) qzoneSec.hidden = !showAddons;
     if (slangSec) slangSec.hidden = !showSlang;
     if (showSessions) {
@@ -343,7 +340,7 @@ function setV2MainTab(targetTab, { animate = true, subTarget = '' } = {}) {
       nextEls: () => (
         showSessions
           ? sessionsEls.filter((el) => el && !el.hidden)
-          : (showAddons ? [factSec, qzoneSec, trpgSec].filter(Boolean) : (showSlang ? [slangSec].filter(Boolean) : [shownPanel].filter(Boolean)))
+          : (showAddons ? [factSec, qzoneSec].filter(Boolean) : (showSlang ? [slangSec].filter(Boolean) : [shownPanel].filter(Boolean)))
       ),
       dir: motion.dir,
       span: motion.span,

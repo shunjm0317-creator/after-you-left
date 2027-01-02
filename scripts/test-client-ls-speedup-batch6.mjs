@@ -995,7 +995,6 @@ test('Batch6-3: 入站消息段单遍并发去重解析（消除 3 次串行解�
     agyDailySchedule: null,
     ncmTogether: null,
     extensionManager: null,
-    trpgStore: null,
     repeatChain: null,
     factCheckStore: null,
     factCheckAutoCooldown: new Map(),

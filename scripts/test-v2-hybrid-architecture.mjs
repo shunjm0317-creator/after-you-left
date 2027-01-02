@@ -2127,7 +2127,6 @@ test('Wake rate-limit floor (ambient=1, direct=5, owner DM=6), idleResetMinutes=
     agyDailySchedule: null,
     ncmTogether: null,
     extensionManager: null,
-    trpgStore: null,
     convKey: (kind, id, ch = 'qq') => `${ch}:${kind}:${id}`,
     matchesPlatformScopedList: () => false,
     modeAllowed: () => true,

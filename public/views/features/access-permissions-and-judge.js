@@ -18,7 +18,6 @@ const PERM_UI_ACTIONS = [
   ['collectSticker', '偷图收藏群表情', false],
   ['fetchExternalMedia', '抓取外链媒体（防 SSRF）', false],
   ['readBilibili', '解析 B 站视频 / 分镜', false],
-  ['trpgRoll', 'TRPG 跑团投骰', false],
   ['manageReminders', '创建 / 管理持久化提醒', false],
   ['atAll', '@ 全体成员', true],
   ['kickMember', '踢出群成员', true],

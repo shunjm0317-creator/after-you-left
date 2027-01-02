@@ -19,6 +19,7 @@
  */
 
 import { ensureConfigStore } from '../kernel/config-store.js';
+import { clearXInteractionCircuit, getXInteractionLedger } from '../perception/x-watch-and-reader.js';
 
 const MAX_ACTIVE_SSE_STREAMS = 12;
 
@@ -426,6 +427,136 @@ export function createAutonomyRoutes(ctx) {
     if (alarmDelM && req.method === 'DELETE') {
       const r = v3.cancelAlarm(decodeURIComponent(alarmDelM[1]), '控制台自驱中心取消');
       sendJson({ ...r, snapshot: v3.getLiveSnapshot(Date.now()) }, r?.ok === false ? 404 : 200);
+      return true;
+    }
+
+    // ── 三平台统一冲浪、X 草稿待发箱、24h 熔断解除与冲浪流行梗管理
+    if (p === '/api/v3/autonomy/surf/status' && req.method === 'GET') {
+      const nowMs = Date.now();
+      sendJson({
+        ok: true,
+        status: v3.getSurfStatusSummary?.({ nowMs }) || null,
+        digest: v3.listSurfDigest?.({ limit: 24, nowMs }) || [],
+        drafts: v3.repo?.listSurfXDrafts?.({ limit: 30 }) || [],
+        memes: v3.listSurfMemes?.({ limit: 60 }) || [],
+        xLedger: getXInteractionLedger(v3.repo, nowMs),
+      });
+      return true;
+    }
+
+    if (p === '/api/v3/autonomy/surf/trigger' && req.method === 'POST') {
+      const body = (await readBody()) || {};
+      const plat = ['douyin', 'bili', 'x'].includes(String(body.platform || '').toLowerCase())
+        ? String(body.platform).toLowerCase()
+        : 'douyin';
+      if (typeof v3.triggerSurfNow !== 'function') {
+        sendJson({ ok: false, error: '统一冲浪调度器未就绪' }, 503);
+        return true;
+      }
+      const res = await v3.triggerSurfNow(plat);
+      sendJson({ ...res, snapshot: v3.getLiveSnapshot(Date.now()) }, res?.ok === false ? 400 : 200);
+      return true;
+    }
+
+    if (p === '/api/v3/autonomy/surf/x-drafts' && req.method === 'GET') {
+      const nowMs = Date.now();
+      sendJson({
+        ok: true,
+        drafts: v3.repo?.listSurfXDrafts?.({ limit: 40 }) || [],
+        xLedger: getXInteractionLedger(v3.repo, nowMs),
+      });
+      return true;
+    }
+
+    const xDraftSendM = /^\/api\/v3\/autonomy\/surf\/x-drafts\/([^/]+)\/send$/.exec(p);
+    if (xDraftSendM && req.method === 'POST') {
+      const draftId = decodeURIComponent(xDraftSendM[1]);
+      const body = (await readBody()) || {};
+      const xWatcher = ctx.services?.optional?.('perception.xWatch') || ctx.services?.optional?.('perception.xWatchAndReader') || ctx.xWatchAndReader || null;
+      if (!xWatcher?.sendPendingXDraft) {
+        sendJson({ ok: false, error: 'X 评论发送执行器未就绪' }, 503);
+        return true;
+      }
+      const res = await xWatcher.sendPendingXDraft({
+        draftId,
+        replyText: body.replyText,
+        repo: v3.repo,
+        nowMs: Date.now(),
+      });
+      sendJson({
+        ...res,
+        drafts: v3.repo?.listSurfXDrafts?.({ limit: 40 }) || [],
+        xLedger: getXInteractionLedger(v3.repo, Date.now()),
+        snapshot: v3.getLiveSnapshot(Date.now()),
+      }, res?.ok ? 200 : 400);
+      return true;
+    }
+
+    const xDraftItemM = /^\/api\/v3\/autonomy\/surf\/x-drafts\/([^/]+)$/.exec(p);
+    if (xDraftItemM && req.method === 'PATCH') {
+      const draftId = decodeURIComponent(xDraftItemM[1]);
+      const body = (await readBody()) || {};
+      const updated = v3.repo?.updateSurfXDraft?.(draftId, {
+        replyText: body.replyText,
+        status: body.status,
+      }, { nowMs: Date.now() });
+      sendJson({
+        ok: Boolean(updated),
+        draft: updated,
+        drafts: v3.repo?.listSurfXDrafts?.({ limit: 40 }) || [],
+      }, updated ? 200 : 404);
+      return true;
+    }
+    if (xDraftItemM && req.method === 'DELETE') {
+      const draftId = decodeURIComponent(xDraftItemM[1]);
+      const ok = Boolean(v3.repo?.deleteSurfXDraft?.(draftId));
+      sendJson({
+        ok,
+        drafts: v3.repo?.listSurfXDrafts?.({ limit: 40 }) || [],
+      }, ok ? 200 : 404);
+      return true;
+    }
+
+    if (p === '/api/v3/autonomy/surf/x-circuit/clear' && req.method === 'POST') {
+      const ledger = clearXInteractionCircuit(v3.repo, Date.now());
+      v3.repo?.appendAudit?.({
+        eventType: 'surf',
+        lane: 'surf:x',
+        reasonCode: 'x_circuit_cleared',
+        message: '管理员已在控制台解除 X 互动 24h 熔断保护',
+        nowMs: Date.now(),
+      });
+      sendJson({ ok: true, xLedger: ledger, snapshot: v3.getLiveSnapshot(Date.now()) });
+      return true;
+    }
+
+    if (p === '/api/v3/autonomy/surf/memes' && req.method === 'GET') {
+      sendJson({ ok: true, memes: v3.listSurfMemes?.({ limit: 80 }) || [] });
+      return true;
+    }
+
+    const memeTierM = /^\/api\/v3\/autonomy\/surf\/memes\/([^/]+)\/tier$/.exec(p);
+    if (memeTierM && req.method === 'POST') {
+      const memeId = decodeURIComponent(memeTierM[1]);
+      const body = (await readBody()) || {};
+      const res = v3.setSurfMemeTier?.(memeId, String(body.permTier || ''), { nowMs: Date.now() }) || { ok: false, error: '冲浪学梗引擎未就绪' };
+      sendJson({ ...res, memes: v3.listSurfMemes?.({ limit: 80 }) || [] }, res?.ok ? 200 : 400);
+      return true;
+    }
+
+    const memeArchiveM = /^\/api\/v3\/autonomy\/surf\/memes\/([^/]+)\/archive$/.exec(p);
+    if (memeArchiveM && req.method === 'POST') {
+      const memeId = decodeURIComponent(memeArchiveM[1]);
+      const res = v3.archiveSurfMemeToL2?.(memeId, { reason: 'manual_archive', nowMs: Date.now() }) || { ok: false, error: '冲浪学梗引擎未就绪' };
+      sendJson({ ...res, memes: v3.listSurfMemes?.({ limit: 80 }) || [] }, res?.ok ? 200 : 400);
+      return true;
+    }
+
+    const memeDelM = /^\/api\/v3\/autonomy\/surf\/memes\/([^/]+)$/.exec(p);
+    if (memeDelM && req.method === 'DELETE') {
+      const memeId = decodeURIComponent(memeDelM[1]);
+      const ok = Boolean(v3.repo?.deleteSurfMeme?.(memeId));
+      sendJson({ ok, memes: v3.listSurfMemes?.({ limit: 80 }) || [] }, ok ? 200 : 404);
       return true;
     }
 

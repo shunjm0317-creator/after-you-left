@@ -791,7 +791,7 @@ window.revealSectionInSubTabs = function (page, sectionOrTargetId) {
       setV2MainTab('slang', { animate: false });
     } else if (sectionOrTargetId === 'section-whitelist-hub' || sectionOrTargetId === 'section-sessions' || sectionOrTargetId === 'section-sessions-v2-tools') {
       setV2MainTab('sessions', { animate: false, subTarget: sectionOrTargetId });
-    } else if (sectionOrTargetId === 'section-v2-factcheck' || sectionOrTargetId === 'section-v2-trpg' || sectionOrTargetId === 'section-v2-qzone') {
+    } else if (sectionOrTargetId === 'section-v2-factcheck' || sectionOrTargetId === 'section-v2-qzone') {
       setV2MainTab('addons', { animate: false });
     }
     return;

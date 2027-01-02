@@ -351,7 +351,6 @@ function resolveActivePanelsForSubTabTrack(track) {
       'wlSaveBar',
       'section-v2-factcheck',
       'section-v2-qzone',
-      'section-v2-trpg',
       'section-slang',
     ]) {
       const el = document.getElementById(extId);

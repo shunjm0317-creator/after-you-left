@@ -1184,7 +1184,7 @@ export async function createStandbyClientLsCascade({
 }
 
 /**
- * 当用户在控制台修改工具开关、极速路径配置或 B站/抖音/跑团子系统开关并保存时，
+ * 当用户在控制台修改工具开关、极速路径配置或 B站/抖音子系统开关并保存时，
  * 自动通知运行中的 Antigravity 客户端 Language Server 热重载 OneBot MCP Schema，使 client_ls_slim 瘦身策略即刻生效。
  */
 export async function refreshClientLsOnebotMcp({ fetchImpl = fetch, homeDir = os.homedir(), log = () => {} } = {}) {

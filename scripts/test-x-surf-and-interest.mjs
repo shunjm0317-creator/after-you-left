@@ -21,7 +21,7 @@ import {
 } from '../src/perception/x-watch-and-reader.js';
 import { createPerceptionRoutes } from '../src/routes/perception.js';
 import { resolveMcpToolRegistrationPolicy } from '../src/mcp-onebot-safe.js';
-import { sniffWakePromptIntents } from '../src/v2-hybrid-speedup.js';
+import { sniffWakePromptIntents, buildXPromptHints } from '../src/v2-hybrid-speedup.js';
 
 function makeTmpRoot() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'ayl-x-interest-'));
@@ -351,4 +351,114 @@ test('T4: qq_read_x_tweet 群聊与主人私聊均放行，qq_x_watchlist_manage
   assert.equal(normalizeXWatchlist([{ kind: 'user', target: '@OpenAI' }])[0].target, 'OpenAI');
 
   fs.rmSync(tmpRoot, { recursive: true, force: true });
+});
+
+test('T5: qq_browse_x 主动刷推荐流/搜索(top|live)/博主主页、45s 缓存、xBrowseHome 门控与群聊 403 隔离', async () => {
+  const cdpCalls = [];
+  let browseHomeEnabled = true;
+  let fakeNow = 1_700_000_000_000;
+
+  const xWatch = createXWatchAndReaderController({
+    getConfig: () => ({ socialWatch: { xBrowseHome: browseHomeEnabled } }),
+    now: () => fakeNow,
+    xChromeCdp: {
+      fetchTimelineFeed: async (opts) => {
+        cdpCalls.push(opts);
+        if (opts.mode === 'search') {
+          return {
+            ok: true,
+            posts: [
+              { id: '9001', url: 'https://x.com/dev/status/9001', authorName: 'Dev', handle: 'dev', text: `关于 ${opts.query} 的热门讨论 (${opts.tab})`, createdAtMs: fakeNow - 120_000, likeText: '320', images: ['https://pbs.twimg.com/media/a.jpg'] },
+            ],
+          };
+        }
+        if (opts.mode === 'profile') {
+          return {
+            ok: true,
+            posts: [
+              { id: '9002', url: `https://x.com/${opts.handle}/status/9002`, authorName: opts.handle, handle: opts.handle, text: '博主最新动态', createdAtMs: fakeNow - 300_000, likeText: '1.2K', images: [] },
+            ],
+          };
+        }
+        return {
+          ok: true,
+          posts: [
+            { id: '9003', url: 'https://x.com/homeuser/status/9003', authorName: 'HomeUser', handle: 'homeuser', text: '首页推荐流测试动态', createdAtMs: fakeNow - 60_000, likeText: '88', images: [] },
+          ],
+        };
+      },
+    },
+  });
+
+  const handler = createPerceptionRoutes({
+    xWatchAndReader: xWatch,
+    isOwnerAgentToken: (tok) => tok === 'owner_tok',
+  });
+
+  const invoke = async (tok, body) => {
+    let outStatus = 200;
+    let outData = null;
+    await handler(
+      { method: 'POST', headers: tok ? { 'x-agent-token': tok } : {} },
+      {},
+      new URL('http://127.0.0.1/api/perception/agent/x-browse'),
+      {
+        readBody: async () => body,
+        sendJson: (d, st = 200) => { outData = d; outStatus = st; },
+      },
+    );
+    return { status: outStatus, data: outData };
+  };
+
+  // 1) 群聊 / 非主人调用 -> 严格 403 Fail-Closed
+  const grpRes = await invoke('group_tok', { mode: 'home' });
+  assert.equal(grpRes.status, 403);
+
+  // 2) 主人私聊刷首页推荐流 -> 200 成功，二次命中 45s 短缓存，forceRefresh 穿透缓存
+  const home1 = await invoke('owner_tok', { mode: 'home', limit: 5 });
+  assert.equal(home1.status, 200);
+  assert.equal(home1.data.ok, true);
+  assert.equal(home1.data.fromCache, false);
+  assert.equal(home1.data.posts.length, 1);
+  assert.equal(home1.data.posts[0].id, '9003');
+
+  const home2 = await invoke('owner_tok', { mode: 'home', limit: 5 });
+  assert.equal(home2.data.fromCache, true);
+  assert.equal(cdpCalls.length, 1);
+
+  const home3 = await invoke('owner_tok', { mode: 'home', limit: 5, forceRefresh: true });
+  assert.equal(home3.data.fromCache, false);
+  assert.equal(cdpCalls.length, 2);
+
+  // 3) 主人私聊搜索（默认 top 热门，支持 live 最新）与看博主主页
+  const searchTop = await invoke('owner_tok', { mode: 'search', query: '#反重力' });
+  assert.equal(searchTop.status, 200);
+  assert.equal(searchTop.data.tab, 'top');
+  assert.equal(searchTop.data.posts[0].imageCount, 1);
+  assert.equal(cdpCalls.at(-1).tab, 'top');
+  assert.equal(cdpCalls.at(-1).query, '反重力');
+
+  const searchLive = await invoke('owner_tok', { mode: 'search', query: 'AI', tab: 'live' });
+  assert.equal(searchLive.status, 200);
+  assert.equal(searchLive.data.tab, 'live');
+  assert.equal(cdpCalls.at(-1).tab, 'live');
+
+  const profRes = await invoke('owner_tok', { mode: 'profile', handle: '@openai' });
+  assert.equal(profRes.status, 200);
+  assert.equal(profRes.data.handle, 'openai');
+
+  // 4) 控制台关闭 xBrowseHome 时仅拦截 home，不影响 search
+  browseHomeEnabled = false;
+  const homeBlocked = await invoke('owner_tok', { mode: 'home' });
+  assert.equal(homeBlocked.status, 400);
+  assert.equal(homeBlocked.data.reason, 'x_browse_home_disabled');
+  const searchStillOk = await invoke('owner_tok', { mode: 'search', query: 'Claude' });
+  assert.equal(searchStillOk.status, 200);
+
+  // 5) MCP 策略隔离与提示词引导校验
+  assert.equal(resolveMcpToolRegistrationPolicy('qq_browse_x', { selfKey: 'group:12345' }).allowed, false);
+  assert.equal(resolveMcpToolRegistrationPolicy('qq_browse_x', { mcpHost: 'client-ls', selfKey: '' }).allowed, true);
+  assert.match(buildXPromptHints({ contextQuery: '老婆你现在能自己刷X吗', isOwnerPrivate: true }), /qq_browse_x/);
+  assert.match(buildXPromptHints({ contextQuery: '帮我在推特上搜一下反重力', isOwnerPrivate: true }), /qq_browse_x/);
+  assert.equal(buildXPromptHints({ contextQuery: '帮我在推特上搜一下反重力', isOwnerPrivate: false }).includes('qq_browse_x'), false);
 });

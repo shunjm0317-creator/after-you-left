@@ -168,14 +168,45 @@ export function createDefaultAutonomyV3Config() {
       },
       surf: {
         enabled: true,
-        dailyCap: 5,
+        dailyCap: 10,
         cooldownMin: 40,
+        allowGroupProactiveMeme: false,
+        douyin: {
+          enabled: true,
+          dailyCap: 3,
+          budgetPoints: 6,
+          maxSkips: 8,
+          maxMin: 12,
+          weight: 0.9,
+          window: [8, 23],
+        },
+        bili: {
+          enabled: false,
+          dailyCap: 3,
+          budgetPoints: 6,
+          maxSkips: 8,
+          weight: 0.7,
+          window: [10, 23],
+        },
+        x: {
+          enabled: false,
+          dailyCap: 3,
+          maxPosts: 5,
+          maxWatchPosts: 2,
+          weight: 0.85,
+          window: [9, 23],
+          allowLike: false,
+          dailyLikeCap: 6,
+          allowComment: false,
+          commentMode: 'draft',
+          dailyCommentCap: 2,
+        },
         douyinEnabled: true,
-        douyinMaxMin: 10,
+        douyinMaxMin: 12,
         douyinWeight: 0.9,
         douyinWindow: [8, 23],
         biliEnabled: false,
-        biliMaxMin: 8,
+        biliMaxMin: 12,
         biliWeight: 0.7,
         biliWindow: [10, 23],
         xEnabled: false,
@@ -374,25 +405,81 @@ export function normalizeAutonomyV3Config(raw = {}, base = null) {
         airGuardMaxTurns: clampInt(src.lanes?.group?.airGuardMaxTurns, 1, 10, 3),
         airGuardCooldownSec: clampInt(src.lanes?.group?.airGuardCooldownSec, 30, 600, 150),
       },
-      surf: {
-        enabled: src.lanes?.surf?.enabled !== false,
-        dailyCap: clampInt(src.lanes?.surf?.dailyCap, 0, 30, 5),
-        cooldownMin: clampInt(src.lanes?.surf?.cooldownMin, 5, 360, 40),
-        douyinEnabled: src.lanes?.surf?.douyinEnabled !== false,
-        douyinMaxMin: clampInt(src.lanes?.surf?.douyinMaxMin, 1, 30, 10),
-        douyinWeight: Math.round(clampNum(src.lanes?.surf?.douyinWeight, 0.1, 3.0, 0.9) * 10) / 10,
-        douyinWindow: normalizeWindow(src.lanes?.surf?.douyinWindow, [8, 23]),
-        biliEnabled: src.lanes?.surf?.biliEnabled === true,
-        biliMaxMin: clampInt(src.lanes?.surf?.biliMaxMin, 1, 30, 8),
-        biliWeight: Math.round(clampNum(src.lanes?.surf?.biliWeight, 0.1, 3.0, 0.7) * 10) / 10,
-        biliWindow: normalizeWindow(src.lanes?.surf?.biliWindow, [10, 23]),
-        xEnabled: src.lanes?.surf?.xEnabled === true,
-        xWeight: Math.round(clampNum(src.lanes?.surf?.xWeight, 0.1, 3.0, 0.85) * 10) / 10,
-        xWindow: normalizeWindow(src.lanes?.surf?.xWindow, [9, 23]),
-        blockedInterestKeywords: Array.isArray(src.lanes?.surf?.blockedInterestKeywords)
-          ? [...new Set(src.lanes.surf.blockedInterestKeywords.map((x) => String(x || '').trim().slice(0, 24)).filter(Boolean))].slice(0, 60)
-          : [],
-      },
+      surf: (() => {
+        const rawSurf = src.lanes?.surf || {};
+        const patchSurf = raw?.lanes?.surf && typeof raw.lanes.surf === 'object' ? raw.lanes.surf : {};
+        const rawDy = rawSurf.douyin && typeof rawSurf.douyin === 'object' ? rawSurf.douyin : {};
+        const rawBl = rawSurf.bili && typeof rawSurf.bili === 'object' ? rawSurf.bili : {};
+        const rawX = rawSurf.x && typeof rawSurf.x === 'object' ? rawSurf.x : {};
+        const dyEnabled = (patchSurf.douyin?.enabled === undefined && patchSurf.douyinEnabled !== undefined)
+          ? patchSurf.douyinEnabled !== false
+          : (rawDy.enabled !== undefined ? rawDy.enabled !== false : rawSurf.douyinEnabled !== false);
+        const dyMaxMin = clampInt(rawDy.maxMin ?? rawSurf.douyinMaxMin, 1, 30, 12);
+        const dyWeight = Math.round(clampNum(rawDy.weight ?? rawSurf.douyinWeight, 0.1, 3.0, 0.9) * 10) / 10;
+        const dyWindow = normalizeWindow(rawDy.window ?? rawSurf.douyinWindow, [8, 23]);
+        const blEnabled = (patchSurf.bili?.enabled === undefined && patchSurf.biliEnabled !== undefined)
+          ? patchSurf.biliEnabled === true
+          : (rawBl.enabled !== undefined ? rawBl.enabled === true : rawSurf.biliEnabled === true);
+        const blMaxMin = clampInt(rawBl.maxMin ?? rawSurf.biliMaxMin, 1, 30, 12);
+        const blWeight = Math.round(clampNum(rawBl.weight ?? rawSurf.biliWeight, 0.1, 3.0, 0.7) * 10) / 10;
+        const blWindow = normalizeWindow(rawBl.window ?? rawSurf.biliWindow, [10, 23]);
+        const xEnabled = (patchSurf.x?.enabled === undefined && patchSurf.xEnabled !== undefined)
+          ? patchSurf.xEnabled === true
+          : (rawX.enabled !== undefined ? rawX.enabled === true : rawSurf.xEnabled === true);
+        const xWeight = Math.round(clampNum(rawX.weight ?? rawSurf.xWeight, 0.1, 3.0, 0.85) * 10) / 10;
+        const xWindow = normalizeWindow(rawX.window ?? rawSurf.xWindow, [9, 23]);
+        const commentMode = rawX.commentMode === 'auto' ? 'auto' : 'draft';
+        return {
+          enabled: rawSurf.enabled !== false,
+          dailyCap: clampInt(rawSurf.dailyCap, 0, 30, 10),
+          cooldownMin: clampInt(rawSurf.cooldownMin, 5, 360, 40),
+          allowGroupProactiveMeme: rawSurf.allowGroupProactiveMeme === true,
+          douyin: {
+            enabled: dyEnabled,
+            dailyCap: clampInt(rawDy.dailyCap, 0, 15, 3),
+            budgetPoints: clampInt(rawDy.budgetPoints, 2, 16, 6),
+            maxSkips: clampInt(rawDy.maxSkips, 3, 20, 8),
+            maxMin: dyMaxMin,
+            weight: dyWeight,
+            window: dyWindow,
+          },
+          bili: {
+            enabled: blEnabled,
+            dailyCap: clampInt(rawBl.dailyCap, 0, 15, 3),
+            budgetPoints: clampInt(rawBl.budgetPoints, 2, 16, 6),
+            maxSkips: clampInt(rawBl.maxSkips, 3, 20, 8),
+            weight: blWeight,
+            window: blWindow,
+          },
+          x: {
+            enabled: xEnabled,
+            dailyCap: clampInt(rawX.dailyCap, 0, 15, 3),
+            maxPosts: clampInt(rawX.maxPosts, 1, 10, 5),
+            maxWatchPosts: clampInt(rawX.maxWatchPosts, 0, 5, 2),
+            weight: xWeight,
+            window: xWindow,
+            allowLike: rawX.allowLike === true,
+            dailyLikeCap: clampInt(rawX.dailyLikeCap, 0, 20, 6),
+            allowComment: rawX.allowComment === true,
+            commentMode,
+            dailyCommentCap: clampInt(rawX.dailyCommentCap, 0, 10, 2),
+          },
+          douyinEnabled: dyEnabled,
+          douyinMaxMin: dyMaxMin,
+          douyinWeight: dyWeight,
+          douyinWindow: dyWindow,
+          biliEnabled: blEnabled,
+          biliMaxMin: blMaxMin,
+          biliWeight: blWeight,
+          biliWindow: blWindow,
+          xEnabled,
+          xWeight,
+          xWindow,
+          blockedInterestKeywords: Array.isArray(rawSurf.blockedInterestKeywords)
+            ? [...new Set(rawSurf.blockedInterestKeywords.map((x) => String(x || '').trim().slice(0, 24)).filter(Boolean))].slice(0, 60)
+            : [],
+        };
+      })(),
     },
     judge: {
       enabled: src.judge?.enabled !== false,

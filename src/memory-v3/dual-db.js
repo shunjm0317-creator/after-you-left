@@ -186,22 +186,23 @@ CREATE TABLE IF NOT EXISTS card_embeddings (
 CREATE INDEX IF NOT EXISTS idx_emb_scope_model ON card_embeddings(scope, model_id);
 
 CREATE TABLE IF NOT EXISTS profiles_l3 (
-  scope            TEXT NOT NULL,
-  uin              TEXT NOT NULL,
-  entity_id        TEXT,
-  display_name     TEXT NOT NULL,
-  aliases_json     TEXT NOT NULL DEFAULT '[]',
-  relation         TEXT NOT NULL DEFAULT '',
-  color            TEXT NOT NULL DEFAULT '#38BDF8',
-  summary_body     TEXT NOT NULL DEFAULT '',
-  tags_json        TEXT NOT NULL DEFAULT '[]',
-  affection_score  REAL NOT NULL DEFAULT 0,
-  trust_score      REAL NOT NULL DEFAULT 0,
-  intimacy_score   REAL NOT NULL DEFAULT 0,
-  interaction_cnt  INTEGER NOT NULL DEFAULT 0,
-  updated_at       TEXT NOT NULL,
-  updated_at_ms    INTEGER NOT NULL,
-  file_path        TEXT NOT NULL,
+  scope                  TEXT NOT NULL,
+  uin                    TEXT NOT NULL,
+  entity_id              TEXT,
+  display_name           TEXT NOT NULL,
+  aliases_json           TEXT NOT NULL DEFAULT '[]',
+  relation               TEXT NOT NULL DEFAULT '',
+  color                  TEXT NOT NULL DEFAULT '#38BDF8',
+  summary_body           TEXT NOT NULL DEFAULT '',
+  tags_json              TEXT NOT NULL DEFAULT '[]',
+  relational_script_json TEXT NOT NULL DEFAULT '{}',
+  affection_score        REAL NOT NULL DEFAULT 0,
+  trust_score            REAL NOT NULL DEFAULT 0,
+  intimacy_score         REAL NOT NULL DEFAULT 0,
+  interaction_cnt        INTEGER NOT NULL DEFAULT 0,
+  updated_at             TEXT NOT NULL,
+  updated_at_ms          INTEGER NOT NULL,
+  file_path              TEXT NOT NULL,
   PRIMARY KEY (scope, uin)
 );
 
@@ -522,6 +523,27 @@ CREATE TABLE IF NOT EXISTS member_relations (
   updated_at_ms INTEGER NOT NULL,
   UNIQUE(scope, from_uin, to_uin)
 );
+
+-- 三态私人暗号 / 共同典故（严格按 scope 物理隔离，seed -> confirmed -> dormant，永不删档）
+CREATE TABLE IF NOT EXISTS private_lore (
+  lore_id               TEXT PRIMARY KEY,
+  scope                 TEXT NOT NULL,
+  cue_key               TEXT NOT NULL,
+  origin_summary        TEXT NOT NULL,
+  metaphor_hint         TEXT NOT NULL DEFAULT '',
+  stage                 TEXT NOT NULL DEFAULT 'seed' CHECK (stage IN ('seed','confirmed','dormant')),
+  human_echo_count      INTEGER NOT NULL DEFAULT 1,
+  proactive_count       INTEGER NOT NULL DEFAULT 0,
+  cold_count            INTEGER NOT NULL DEFAULT 0,
+  created_at_ms         INTEGER NOT NULL,
+  confirmed_at_ms       INTEGER NOT NULL DEFAULT 0,
+  last_human_mention_ms INTEGER NOT NULL DEFAULT 0,
+  last_proactive_ms     INTEGER NOT NULL DEFAULT 0,
+  dormant_at_ms         INTEGER NOT NULL DEFAULT 0,
+  updated_at_ms         INTEGER NOT NULL,
+  UNIQUE(scope, cue_key)
+);
+CREATE INDEX IF NOT EXISTS idx_private_lore_scope_stage ON private_lore(scope, stage, updated_at_ms DESC);
 `;
 
 export function openDualDatabases(memoryRoot) {
@@ -578,6 +600,14 @@ export function openDualDatabases(memoryRoot) {
       if (!cardCols.has(col)) {
         shadowDb.exec(`ALTER TABLE memory_cards ADD COLUMN ${col} ${def}`);
       }
+    }
+  } catch {}
+
+  // 兼容存量 shadow.sqlite 无损补列（profiles_l3.relational_script_json）
+  try {
+    const profCols = new Set(shadowDb.prepare('PRAGMA table_info(profiles_l3)').all().map((c) => c.name));
+    if (!profCols.has('relational_script_json')) {
+      shadowDb.exec("ALTER TABLE profiles_l3 ADD COLUMN relational_script_json TEXT NOT NULL DEFAULT '{}'");
     }
   } catch {}
 

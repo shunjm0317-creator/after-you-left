@@ -144,6 +144,33 @@ export function createPerceptionRoutes(ctx) {
       return true;
     }
 
+    // 1.8) 主人私聊专属主动刷 X 推荐流 / 搜推文 / 看博主主页 qq_browse_x（群聊严格 403 Fail-Closed）
+    if (req.method === 'POST' && p === '/api/perception/agent/x-browse') {
+      const agentTok = String(req.headers['x-agent-token'] || '').trim();
+      const ownerOk = agentTok && typeof ctx.isOwnerAgentToken === 'function'
+        ? ctx.isOwnerAgentToken(agentTok)
+        : false;
+      if (!ownerOk) {
+        sendJson({ ok: false, error: '主动刷 X 推荐流与搜推文仅限主人私聊会话可用' }, 403);
+        return true;
+      }
+      if (!xWatcher?.browseXFeed) {
+        sendJson({ ok: false, error: 'X 主动刷推模块尚未初始化' }, 503);
+        return true;
+      }
+      const body = (await readBody()) || {};
+      const res = await xWatcher.browseXFeed({
+        mode: body.mode || 'home',
+        query: body.query || '',
+        handle: body.handle || '',
+        tab: body.tab || 'top',
+        limit: body.limit,
+        forceRefresh: body.forceRefresh === true,
+      });
+      sendJson(res, res?.ok ? 200 : 400);
+      return true;
+    }
+
     // 其余全部接口严格仅限控制台管理员（禁 Agent Token）
     if (req.headers['x-agent-token'] || req.headers['x-agent-call'] !== undefined) {
       sendJson({ ok: false, error: '该接口仅控制台管理员可用' }, 403);
